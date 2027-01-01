@@ -26,6 +26,7 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -96,6 +97,8 @@ public class ShroomlordPlaythroughTest extends Playthrough {
 				step("shroomlord shoots " + kind.id(), () -> filmSpores(kind));
 				step("shroomlord shoots you with " + kind.id(), () -> filmSporesThroughYourEyes(kind));
 			}
+
+			step("shroomlord blows you out of a boat", this::blowOutOfABoat);
 
 			step("shroomlord smashes", this::filmSmash);
 			step("shroomlord smashes you", this::filmSmashThroughYourEyes);
@@ -414,6 +417,33 @@ public class ShroomlordPlaythroughTest extends Playthrough {
 			check(countStems() >= 8, "Only " + countStems() + " stems grew");
 			photographWithHud("shroom-lord-locked-in");
 		}
+	}
+
+	private void blowOutOfABoat() {
+		arena();
+		command("time set noon");
+		Shroomlord lord = onServer(level -> statue(level, 0.5, 10.0, 180.0F));
+		stand(0.5, 0.5, -6.0F);
+		Entity boat = onServer(level -> {
+			Entity spawned = EntityTypes.OAK_BOAT.create(level, EntitySpawnReason.COMMAND);
+			spawned.setPos(0.5, FLOOR, 0.5);
+			level.addFreshEntity(spawned);
+			check(player().startRiding(spawned), "The player did not get into the boat");
+			return spawned;
+		});
+		context.waitTicks(10);
+		server(level -> {
+			lord.setTarget(player());
+			lord.charge(MushroomType.WARPED);
+		});
+		context.waitTicks(60);
+		Vec3 way = onServer(level -> player().position().subtract(boat.position()));
+		double apart = context.computeOnClient(client -> client.player.position()).distanceTo(onServer(level -> player().position()));
+		System.out.println("PLAYTHROUGH measured: a warped spore threw the player out of a boat, and " + way + " away from it");
+		check(onServer(level -> !player().isPassenger()) && context.computeOnClient(client -> !client.player.isPassenger()), "The player still sits in the boat");
+		check(way.z < -3.0 && way.z > -9.0 && Math.abs(way.x) < 1.5, "The player was pushed " + way);
+		check(apart < 0.5, "For the player he is " + apart + " blocks from there");
+		server(level -> boat.discard());
 	}
 
 	private void filmSmash() {

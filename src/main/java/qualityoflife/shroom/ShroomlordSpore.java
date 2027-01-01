@@ -9,10 +9,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
@@ -283,11 +285,18 @@ public class ShroomlordSpore extends Projectile {
 		way = way.normalize();
 		double speed = (victim.onGround() ? PUSH : PUSH_IN_AIR) * strength;
 		// Nothing that he rides holds him.
+		boolean rode = victim.isPassenger();
 		victim.stopRiding();
-		// Shortly after another hit the game would not tell his client.
 		victim.setDeltaMovement(way.x * speed, Math.max(victim.getDeltaMovement().y, LIFT * strength), way.z * speed);
 		victim.needsSync = true;
 		victim.syncVelocity = true;
+
+		if (victim instanceof ServerPlayer player) {
+			// The game would only tell his client after the first tick, when the ground has taken half of it. Whoever rode something has to learn first that he does not any more.
+			player.connection.send(new ClientboundSetEntityMotionPacket(player));
+			player.syncVelocity = rode;
+		}
+
 		Vec3 middle = victim.getBoundingBox().getCenter();
 
 		for (int i = 0; i < 14; i++) {
