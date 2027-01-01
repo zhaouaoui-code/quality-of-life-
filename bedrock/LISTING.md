@@ -100,7 +100,7 @@ Smelt ferrite dust into **purest iron**. 2 ingots and a wave rod make a **Slash 
 
 ### Ferrite caves and thermite
 
-Below every second cherry grove lies a cave of dark **ferrite**. Look for an opening with moss and petals, or for a **small spike of thermite** in the grass. In its walls sits **iron ferrite**, and each piece smelts into a whole **purest iron ingot**. **Thermite** turns into **lava** when burning gunpowder touches it, and lights all other thermite beside it. With cheats on, `/ferritecave` brings you to the nearest cave.
+Below every second cherry grove and every fifth pale garden lies a cave of dark **ferrite**. Look for an opening with moss and petals, or for a **small spike of thermite** in the grass. In its walls sits **iron ferrite**, and each piece smelts into a whole **purest iron ingot**. Normal **ores** are there too, in patches of cobblestone. **Thermite** turns into **lava** when burning gunpowder touches it, and lights all other thermite beside it. With cheats on, `/ferritecave` brings you to the nearest cave.
 
 ### Purest iron boots
 
@@ -142,7 +142,7 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 - New: ferrite dust, purest iron and two katanas, the Slash Katana and the Dash Katana. With a katana in each hand your clicks become a swing, two cuts and three cuts, and each cut hits one enemy.
 - New: two katanas can be crossed to block. Use the Slash Katana, and for 2.5 seconds they stop what a shield stops. When they go down, they shove enemies back. Then they rest for 15 seconds.
 - New: with the Dash Katana in your main hand you cross them and dash 7 blocks through your enemies instead. Nothing hurts you meanwhile, and they bleed for 2 seconds. Then it rests for 10 seconds.
-- New: ferrite caves below cherry groves that nobody has explored yet, with iron ferrite that smelts into purest iron ingots. Some have an opening, and some a small spike of thermite in the grass. `/ferritecave` brings you to the nearest one, if cheats are on.
+- New: ferrite caves below cherry groves and, less often, pale gardens that nobody has explored yet, with iron ferrite that smelts into purest iron ingots, and normal ores in patches of cobblestone. Some have an opening, and some a small spike of thermite in the grass. `/ferritecave` brings you to the nearest one, if cheats are on.
 - New: the Purest Iron Gremlin. 1 of 10 gremlins in ferrite caves is one, and it drops 3 to 6 purest iron nuggets. All the other gremlins of the Overworld live there too.
 - New: corn mazes beside villages of plains and taiga forests that nobody has explored yet. `/cornmaze` brings you to the nearest one, if cheats are on.
 - New: corn, which grows on farmland from kernels and gets two blocks high, and corn stalks to build a maze of your own.

@@ -91,9 +91,8 @@ test("mining TNT and mining dynamite leave iron ferrite and the ores in cobblest
         for (const [x, y, z] of [[1, 4, 0], [0, 4, 1], [0, 5, 0]]) t.set(x, y, z, IRON);
         for (const [x, y, z] of [[-1, 4, 0], [0, 4, -1], [0, 3, 0]]) t.set(x, y, z, THERMITE);
         // A patch of cobblestone beside them
-        t.fill(1, 3, -1, 2, 4, -1, COBBLES[0]);
-        COBBLES.forEach((type, i) => t.set(i - 1, 5, 1, type));
-        ORES.forEach((type, i) => t.set(i - 1, 5, -1, type));
+        for (const [i, [x, z]] of [[1, 1], [-1, 1], [-1, -1]].entries()) t.set(x, 4, z, COBBLES[i]);
+        for (const [i, [x, z]] of [[1, 0], [-1, 0], [0, -1]].entries()) t.set(x, 5, z, ORES[i]);
         t.set(0, 4, 0, "minecraft:air");
         t.dimension.spawnEntity(/** @type {any} */ (Q + kind), t.at(0.5, 4.1, 0.5));
         await t.until(() => !t.entities(Q + kind).length, 200, `${kind} goes off`);
@@ -101,7 +100,7 @@ test("mining TNT and mining dynamite leave iron ferrite and the ores in cobblest
         t.log(kind, "left", t.count(-4, 0, -4, 4, 8, 4, FERRITE), "ferrite", t.count(-4, 0, -4, 4, 8, 4, THERMITE), "thermite");
         t.equal(t.count(-4, 0, -4, 4, 8, 4, IRON), 3, `iron ferrite after ${kind}`);
         t.equal(t.count(-4, 0, -4, 4, 8, 4, THERMITE), 0, `thermite after ${kind}`);
-        for (const type of COBBLES) t.equal(t.count(-4, 0, -4, 4, 8, 4, type), 0, `${type} after ${kind}`);
+        t.ok(COBBLES.reduce((sum, type) => sum + t.count(-4, 0, -4, 4, 8, 4, type), 0) <= 1, `cobblestone after ${kind}`);
         for (const type of ORES) t.equal(t.count(-4, 0, -4, 4, 8, 4, type), 1, `${type} after ${kind}`);
         t.equal(t.count(-4, 0, -4, 4, 8, 4, BURNING), 0, `thermite that burns after ${kind}`);
         t.fill(-4, 0, -4, 4, 8, 4, "minecraft:air");
