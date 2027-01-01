@@ -32,6 +32,7 @@ public final class Katanas {
 
 	public static void initialize() {
 		TwoKatanas.initialize();
+		Slashes.initialize();
 		Guard.initialize();
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.INGREDIENTS).register(tab -> {
 			tab.insertAfter(Items.IRON_NUGGET, FERRITE_DUST, PUREST_IRON_NUGGET);

@@ -31,20 +31,21 @@ abstract class FirstPersonHandsAndItemsRendererMixin {
 			return;
 		}
 
-		if (player.avatarRenderState == null || !SmashPose.hold(player.avatarRenderState, arm, pose) && !BoltPose.hold(player.avatarRenderState, arm, pose)) {
+		if (player.avatarRenderState == null || !TwoKatanasPose.isMoving(player.avatarRenderState, arm) && !SmashPose.hold(player.avatarRenderState, arm, pose) && !BoltPose.hold(player.avatarRenderState, arm, pose)) {
 			swingArm.call(renderer, progress, pose, side, arm);
 		}
 	}
 
 	@Inject(method = "submitArmWithItem", at = @At("HEAD"))
-	private void qualityOfLife$raise(CallbackInfo info, @Local(argsOnly = true) InteractionHand hand, @Local(argsOnly = true) PoseStack pose, @Local(argsOnly = true) PlayerRenderState player) {
+	private void qualityOfLife$raise(CallbackInfo info, @Local(argsOnly = true) InteractionHand hand, @Local(argsOnly = true) PoseStack pose, @Local(argsOnly = true) PlayerRenderState player,
+			@Local(argsOnly = true, ordinal = 3) float lowered) {
 		pose.pushPose();
 		GuardPose.raise(hand, player.avatarRenderState, pose);
 		PoseStack.Pose crossed = pose.last().copy();
 		BoltPose.raise(hand, pose);
 		LeapPose.raise(hand, pose);
 		PanPose.raise(hand, player.avatarRenderState, pose);
-		TwoKatanasPose.raise(hand, player.avatarRenderState, pose);
+		TwoKatanasPose.raise(hand, player.avatarRenderState, lowered, pose);
 		GuardPose.calm(player.avatarRenderState, crossed, pose);
 	}
 

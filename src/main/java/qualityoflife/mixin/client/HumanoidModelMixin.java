@@ -17,14 +17,9 @@ import qualityoflife.client.lightning.SmashPose;
 abstract class HumanoidModelMixin {
 	@Inject(method = "setupAttackAnimation", at = @At("HEAD"), cancellable = true)
 	private void qualityOfLife$smash(HumanoidRenderState state, CallbackInfo info) {
-		if (PanPose.apply((HumanoidModel<?>) (Object) this, state) || LeapPose.apply((HumanoidModel<?>) (Object) this, state) || SmashPose.apply((HumanoidModel<?>) (Object) this, state) || BoltPose.apply((HumanoidModel<?>) (Object) this, state)) {
+		if (PanPose.apply((HumanoidModel<?>) (Object) this, state) || LeapPose.apply((HumanoidModel<?>) (Object) this, state) || SmashPose.apply((HumanoidModel<?>) (Object) this, state) || BoltPose.apply((HumanoidModel<?>) (Object) this, state)
+				|| TwoKatanasPose.apply((HumanoidModel<?>) (Object) this, state)) {
 			info.cancel();
 		}
-	}
-
-	// The game has nothing more to do here as long as the swing of the other arm stands at 0.
-	@Inject(method = "setupAttackAnimation", at = @At("RETURN"))
-	private void qualityOfLife$finishSwing(HumanoidRenderState state, CallbackInfo info) {
-		TwoKatanasPose.apply((HumanoidModel<?>) (Object) this, state);
 	}
 }

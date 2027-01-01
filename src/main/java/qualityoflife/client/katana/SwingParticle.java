@@ -14,14 +14,15 @@ import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-import qualityoflife.katana.TwoKatanas;
+import qualityoflife.katana.Slashes;
 
-/** The path of a katana around somebody, from one side to the other and a little downwards. Unlike the sweep of the game it lies in the world. */
-public class SlashParticle extends SingleQuadParticle {
+/** The way of a katana around somebody, from one side to the other. Unlike the sweep of the game it lies in the world. */
+public class SwingParticle extends SingleQuadParticle {
 	/** In blocks, from the fighter to the edge of the picture. */
-	private static final float SIZE = 2.0F;
-	private static final int LIFETIME = 5;
-	private static final float TILT = 20.0F * Mth.DEG_TO_RAD;
+	private static final float SIZE = 2.7F;
+	private static final int LIFETIME = 6;
+	/** A little down in front, or the fighter would hardly see it from above. */
+	private static final float PITCH = 8.0F * Mth.DEG_TO_RAD;
 
 	private final SpriteSet sprites;
 	private final boolean isFromTheRight;
@@ -30,7 +31,7 @@ public class SlashParticle extends SingleQuadParticle {
 	/** From below, left and right of the picture are exchanged. */
 	private boolean isSeenFromBelow;
 
-	private SlashParticle(ClientLevel level, double x, double y, double z, Vector3f look, SpriteSet sprites, boolean isFromTheRight) {
+	private SwingParticle(ClientLevel level, double x, double y, double z, Vector3f look, SpriteSet sprites, boolean isFromTheRight) {
 		super(level, x, y, z, sprites.first());
 		this.sprites = sprites;
 		this.isFromTheRight = isFromTheRight;
@@ -38,18 +39,18 @@ public class SlashParticle extends SingleQuadParticle {
 		this.lifetime = LIFETIME;
 		Vector3f right = new Vector3f(-look.z, 0.0F, look.x).normalize();
 		// The picture shows the fighter in the middle, and ahead is up.
-		this.above = new Quaternionf().setFromNormalized(new Matrix3f(right, look, right.cross(look, new Vector3f()))).rotateY(isFromTheRight ? -TILT : TILT);
+		this.above = new Quaternionf().setFromNormalized(new Matrix3f(right, look, right.cross(look, new Vector3f()))).rotateX(-PITCH);
 		this.below = new Quaternionf(this.above).rotateY(Mth.PI);
 		setSpriteFromAge(sprites);
 	}
 
-	public static void initialize() {
-		ParticleProviderRegistry.getInstance().register(TwoKatanas.SLASH_FROM_THE_RIGHT, sprites -> provider(sprites, true));
-		ParticleProviderRegistry.getInstance().register(TwoKatanas.SLASH_FROM_THE_LEFT, sprites -> provider(sprites, false));
+	static void initialize() {
+		ParticleProviderRegistry.getInstance().register(Slashes.SWING_FROM_THE_RIGHT, sprites -> provider(sprites, true));
+		ParticleProviderRegistry.getInstance().register(Slashes.SWING_FROM_THE_LEFT, sprites -> provider(sprites, false));
 	}
 
 	private static ParticleProvider<SimpleParticleType> provider(SpriteSet sprites, boolean isFromTheRight) {
-		return (type, level, x, y, z, xLook, yLook, zLook, random) -> new SlashParticle(level, x, y, z, new Vector3f((float) xLook, (float) yLook, (float) zLook).normalize(), sprites, isFromTheRight);
+		return (type, level, x, y, z, xLook, yLook, zLook, random) -> new SwingParticle(level, x, y, z, new Vector3f((float) xLook, (float) yLook, (float) zLook).normalize(), sprites, isFromTheRight);
 	}
 
 	@Override

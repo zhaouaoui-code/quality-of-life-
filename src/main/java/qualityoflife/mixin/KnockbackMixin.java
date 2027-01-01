@@ -13,7 +13,7 @@ import qualityoflife.katana.TwoKatanas;
 abstract class KnockbackMixin {
 	@Inject(method = "knockback(DDDLnet/minecraft/world/damagesource/DamageSource;FZ)V", at = @At("HEAD"), cancellable = true)
 	private void qualityOfLife$stayInReach(double strength, double x, double z, DamageSource source, float damage, boolean blocked, CallbackInfo info) {
-		if (TwoKatanas.isSecondHit(source)) {
+		if (TwoKatanas.isPushless(source)) {
 			info.cancel();
 		}
 	}

@@ -197,7 +197,7 @@ Some have an opening between the trees. For others a **small spike of thermite**
 Smelt **ferrite dust**, which you find while panning in rivers near cherry groves, into nuggets of **purest iron**. 9 of them make an ingot, and **2 ingots above a stick are a katana**.
 
 - One katana is as good as an iron sword.
-- **With a katana in each hand your clicks become a strike, a one-two and another one-two.** Each one-two hits twice, once from each hand, and both hits land on everyone within reach in front of you, but not on villagers, golems and pets. Together they do twice the damage of one, even to a single target.
+- **With a katana in each hand your clicks become a swing, two cuts and three cuts.** The big level swing sweeps everybody beside its target. Each of the steep cuts hits one enemy with full damage: first the one you point at, and then the nearest others in front of you, but not villagers, golems and pets. If nobody else is there, all of them hit the same one. So 3 clicks are 6 hits, and you click faster too.
 - Each katana uses its own enchantments, for example Smite in one hand and Looting in the other.
 
 ### Purest Iron Boots
@@ -283,7 +283,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - New: cafés in savannas, in newly generated land, each with a barista, a French press and 2 chests. `/teleport cafe` and `/tp cafe` bring you to the nearest one. You need cheats for that.
 - New: panning for gold and iron. Hold right-click with the pan at the water of a river: near deserts and mesas for gold, and near cherry groves for iron and ferrite dust. A part of a river is empty after 40 scoops and fills up again within a day. Put the pan down and right-click it to take everything out.
 - New: goats can be tamed with coffee berries. They follow you and ram your enemies. Wild goats are the same as before.
-- New: the katana, made of 2 purest iron ingots above a stick. Purest iron comes from ferrite dust in a furnace. One katana is like an iron sword. With one in each hand, your clicks become a strike and two one-twos, which hit twice and everyone within reach in front of you.
+- New: the katana, made of 2 purest iron ingots above a stick. Purest iron comes from ferrite dust in a furnace. One katana is like an iron sword. With one in each hand, your clicks become a big swing that sweeps, two cuts for up to 2 enemies, and three cuts for up to 3 enemies.
 - New: purest iron boots, made of 4 purest iron ingots. They are like iron boots, and let you jump again on water, twice. That gets you over a river without getting wet.
 - New: ferrite caves below about every second cherry grove, in newly generated land, in all sizes and shapes. Some have an opening, and some a small spike of thermite in the grass above them. `/teleport ferrite_cave` and `/tp ferrite_cave` bring you to the nearest one. You need cheats for that.
 - New: iron ferrite, an ore in these caves. 1 makes a purest iron ingot in a furnace.

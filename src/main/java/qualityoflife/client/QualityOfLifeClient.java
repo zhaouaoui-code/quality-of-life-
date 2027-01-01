@@ -8,7 +8,7 @@ import net.minecraft.world.item.ItemStack;
 import qualityoflife.client.coffee.CoffeeClient;
 import qualityoflife.client.katana.GuardKey;
 import qualityoflife.client.katana.GuardPose;
-import qualityoflife.client.katana.SlashParticle;
+import qualityoflife.client.katana.KatanaClicks;
 import qualityoflife.client.katana.SparkParticle;
 import qualityoflife.client.katana.WaterJumper;
 import qualityoflife.client.lightning.LightningClient;
@@ -60,7 +60,7 @@ public final class QualityOfLifeClient implements ClientModInitializer {
 		LightningClient.initialize();
 		ShroomClient.initialize();
 		WaterJumper.initialize();
-		SlashParticle.initialize();
+		KatanaClicks.initialize();
 		SparkParticle.initialize();
 		GuardKey.initialize();
 		GuardPose.initialize();

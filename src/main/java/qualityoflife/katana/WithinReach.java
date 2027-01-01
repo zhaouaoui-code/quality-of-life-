@@ -29,7 +29,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 import qualityoflife.Foes;
 
-/** Whom a one-two hits besides the one that the player points at. */
+/** Whom a cut can hit that looks for somebody by itself. */
 final class WithinReach {
 	/** How far from the surface of somebody a place on them is, as a part of their size. */
 	private static final double INSET = 0.1;
@@ -49,29 +49,26 @@ final class WithinReach {
 	private WithinReach() {
 	}
 
-	/**
-	 * Everyone once, also those with several parts, and the nearest ones first.
-	 *
-	 * @param aimed the one that the player points at, who isn't among them
-	 */
-	static List<Entity> of(ServerPlayer player, Entity aimed) {
+	/** Everyone once, also those with several parts, and the nearest ones first. */
+	static List<Entity> of(ServerPlayer player) {
 		Vec3 eyes = player.getEyePosition();
 		Vec3 ahead = Vec3.directionFromRotation(0.0F, player.getYRot());
 		Map<Entity, Entity> nearest = new LinkedHashMap<>();
 		player.level().getEntities(player, new AABB(eyes, eyes).inflate(player.entityInteractionRange()), EntitySelector.CAN_BE_PICKED).stream()
-				.filter(entity -> Foes.bodyOf(entity) != aimed && Foes.bodyOf(entity) instanceof LivingEntity body && body.isAlive() && !isSpared(player, body)
-						&& isAhead(eyes, ahead, entity.getBoundingBox()) && canHit(player, eyes, entity.getBoundingBox()))
+				.filter(entity -> Foes.bodyOf(entity) instanceof LivingEntity body && body.isAlive() && !isSpared(player, body)
+						&& !body.isInvulnerableTo(player.level(), player.damageSources().playerAttack(player)) && isAhead(eyes, ahead, entity.getBoundingBox()) && canHit(player, eyes, entity.getBoundingBox()))
 				.sorted(Comparator.comparingDouble(entity -> entity.getBoundingBox().distanceToSqr(eyes)))
 				.forEach(entity -> nearest.putIfAbsent(Foes.bodyOf(entity), entity));
 		return List.copyOf(nearest.values());
 	}
 
-	private static boolean isSpared(Player player, LivingEntity entity) {
+	/** Who only gets hit by somebody who points at them. */
+	static boolean isSpared(Player player, LivingEntity entity) {
 		return entity instanceof ArmorStand || entity instanceof AbstractVillager
 				|| entity instanceof AbstractGolem && !(entity instanceof Enemy)
 				|| entity instanceof OwnableEntity pet && pet.getOwnerReference() != null
 				|| entity instanceof Leashable animal && animal.isLeashed()
-				|| entity instanceof Player other && !player.canHarmPlayer(other)
+				|| entity instanceof Player other && (other.hasInfiniteMaterials() || !player.canHarmPlayer(other))
 				|| player.isAlliedTo(entity) || player.isPassengerOfSameVehicle(entity);
 	}
 

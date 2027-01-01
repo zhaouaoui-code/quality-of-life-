@@ -4,6 +4,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -13,6 +14,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.Connection;
@@ -33,12 +35,14 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.ChatVisiblity;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.CraftingMenu;
@@ -46,6 +50,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.phys.AABB;
@@ -62,9 +67,10 @@ public class KatanaPlaythroughTest extends Playthrough {
 	private static final int MOST_PICTURES = 190;
 	/** What the sheets of a longer clip are called. */
 	private static final List<String> PARTS = List.of("", "-goes-on", "-ends");
-	private static final int PATTERN_TICKS = 48;
 	/** Almost as fast as two katanas can. */
 	private static final int CLICK_TICKS = 11;
+	/** A swing, two cuts and three cuts. */
+	private static final int PATTERN = 3;
 	/** Of the window that the recipe book opens in. */
 	private static final int WINDOW_WIDTH = 176;
 	private static final int WINDOW_HEIGHT = 166;
@@ -102,10 +108,14 @@ public class KatanaPlaythroughTest extends Playthrough {
 			step("on the ground", this::photographGround);
 			step("holding them", this::hold);
 			step("somebody else holds them", this::watchHolding);
-			step("hitting twice", this::hitTwice);
+			step("one husk", this::killHusk);
 			step("ten clicks", this::clickTenTimes);
-			step("the pattern", this::strikeOneTwoOneTwo);
+			step("the pattern", this::showPattern);
 			step("the pattern from the side", this::watchPattern);
+			step("three husks", this::hitThree);
+			step("three husks from the side", this::watchThree);
+			step("the pattern while walking", this::walk);
+			step("other fighters", this::watchOthers);
 			step("a fight", this::fight);
 			step("a fight from the side", this::watchFight);
 		}
@@ -414,13 +424,18 @@ public class KatanaPlaythroughTest extends Playthrough {
 
 	/** Another player, because nobody can see themselves from the side. */
 	private ServerPlayer samurai(ServerLevel level, Vec3 pos, float yaw) {
-		CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.nameUUIDFromBytes(new byte[] {7}), "Samurai"), false);
+		return samurai(level, pos, yaw, UUID.nameUUIDFromBytes(new byte[] {7}), HumanoidArm.RIGHT);
+	}
+
+	private ServerPlayer samurai(ServerLevel level, Vec3 pos, float yaw, UUID id, HumanoidArm arm) {
+		CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(id, "Samurai"), false);
 		ServerPlayer samurai = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation());
 		Connection connection = new Connection(PacketFlow.SERVERBOUND);
 		new EmbeddedChannel(connection);
 		level.getServer().getPlayerList().placeNewPlayer(connection, samurai, cookie);
 		samurai.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
 		samurai.setGameMode(GameType.SURVIVAL);
+		samurai.setMainArm(arm);
 		samurai.snapTo(pos.x, pos.y, pos.z, yaw, 0.0F);
 		samurai.setYHeadRot(yaw);
 		samurai.setYBodyRot(yaw);
@@ -472,8 +487,8 @@ public class KatanaPlaythroughTest extends Playthrough {
 		return mob;
 	}
 
-	/** A strike and a one-two at somebody with a helmet, and then the whole pattern at somebody who falls from it. */
-	private void hitTwice() {
+	/** A swing and two cuts at somebody with a helmet, and then the whole pattern at somebody who falls from it. */
+	private void killHusk() {
 		clear();
 		Mob zombie = onServer(level -> {
 			Mob mob = victim(level, EntityTypes.ZOMBIE, at(0.5, 0.0, 3.2), 180.0F);
@@ -492,14 +507,14 @@ public class KatanaPlaythroughTest extends Playthrough {
 		}
 
 		// It has 2 points of armor, and 2 more from the helmet.
-		System.out.println("PLAYTHROUGH measured: on a zombie with a helmet, a strike did " + lost[0] + " and a one-two " + (lost[1] - lost[0]));
+		System.out.println("PLAYTHROUGH measured: on a zombie with a helmet, the swing did " + lost[0] + " and the two cuts " + (lost[1] - lost[0]));
 		check(lost[0] > 4.7F && lost[0] < 6.0F && Math.abs(lost[1] - 3.0F * lost[0]) < 0.1F, "The zombie lost " + lost[0] + " and then " + lost[1]);
 
 		clear();
 		server(level -> victim(level, EntityTypes.HUSK, at(0.5, 0.0, 3.2), 180.0F));
 		stand(at(0.5, 0.0, 0.9), at(0.5, 1.3, 3.2), katana(), katana());
 		this.frames = 0;
-		String clip = "katana-hits-twice";
+		String clip = "katana-one-husk";
 		roll(clip, 5);
 
 		for (int i = 0; i < 3; i++) {
@@ -510,7 +525,7 @@ public class KatanaPlaythroughTest extends Playthrough {
 		}
 
 		roll(clip, 10);
-		check(onServer(level -> level.getEntitiesOfClass(Mob.class, player().getBoundingBox().inflate(8.0)).stream().noneMatch(Entity::isAlive)), "The husk is still there after five hits");
+		check(onServer(level -> level.getEntitiesOfClass(Mob.class, player().getBoundingBox().inflate(8.0)).stream().noneMatch(Entity::isAlive)), "The husk is still there after the whole pattern");
 	}
 
 	/** As fast as the indicator allows. No hit may get lost, also on the way from a real client to the server. */
@@ -528,15 +543,20 @@ public class KatanaPlaythroughTest extends Playthrough {
 		this.frames = 0;
 
 		for (int i = 0; i < 10; i++) {
+			SwingAnimation expected = qualityoflife.katana.Step.values()[i % PATTERN].animation();
 			context.getInput().pressKey(options -> options.keyAttack);
-			roll("katana-ten-clicks", 9);
+			roll("katana-ten-clicks", 4);
+			LivingEntity.SwingDescription seen = context.computeOnClient(client -> client.player.getCurrentSwing());
+			LivingEntity.SwingDescription done = onServer(level -> player().getCurrentSwing());
+			check(seen != null && seen.animation().equals(expected) && done != null && done.animation().equals(expected), "Click " + i + " looks like " + seen + " and does " + done);
+			roll("katana-ten-clicks", 5);
 		}
 
 		context.waitTicks(10);
 		float lost = onServer(level -> husk.getMaxHealth() - husk.getHealth());
 		System.out.println("PLAYTHROUGH measured: ten clicks of a real client did " + lost);
-		check(lost == 96.0F, "Ten clicks did " + lost);
-		check(onServer(level -> player().getMainHandItem().getDamageValue() == 10 && player().getOffhandItem().getDamageValue() == 6), "They did not wear out by 10 and 6");
+		check(lost == 114.0F, "Ten clicks did " + lost);
+		check(onServer(level -> player().getMainHandItem().getDamageValue() == 13 && player().getOffhandItem().getDamageValue() == 6), "They did not wear out by 13 and 6");
 	}
 
 	/** Somebody who takes a lot, and hardly moves. */
@@ -548,31 +568,59 @@ public class KatanaPlaythroughTest extends Playthrough {
 		return husk;
 	}
 
-	/** A strike, a one-two and a one-two, with three pictures of each tick. */
-	private void strikeOneTwoOneTwo() {
-		clear();
-		Mob husk = onServer(level -> strongHusk(level, at(0.5, 0.0, 3.0)));
-		stand(at(0.5, 0.0, 0.7), at(0.5, 1.3, 3.0), katana(), katana());
+	/** Three pictures of each tick. Returns when the last movement is over. */
+	private void filmPattern(String clip, int clicks, Runnable everyTick) {
 		this.frames = 0;
 
-		for (int tick = 0; tick < PATTERN_TICKS; tick++) {
-			if (tick % CLICK_TICKS == 3) {
-				if (tick < 3 * CLICK_TICKS) {
-					context.getInput().holdKey(options -> options.keyAttack);
-				}
+		for (int tick = 0; tick < 3 + clicks * CLICK_TICKS + 4; tick++) {
+			everyTick.run();
+
+			if (tick % CLICK_TICKS == 3 && tick < clicks * CLICK_TICKS) {
+				context.getInput().holdKey(options -> options.keyAttack);
 			} else {
 				context.getInput().releaseKey(options -> options.keyAttack);
 			}
 
-			filmTick("katana-pattern", 3);
+			filmTick(clip, 3);
+			context.waitTick();
+		}
+	}
+
+	private void checkWear(ServerPlayer player, int patterns) {
+		String wear = onServer(level -> player.getMainHandItem().getDamageValue() + " and " + player.getOffhandItem().getDamageValue());
+		check(wear.equals(4 * patterns + " and " + 2 * patterns), "The film doesn't show a swing, two cuts and three cuts: the katanas wore out by " + wear);
+	}
+
+	/** Twice in a row, at somebody who survives it. */
+	private void showPattern() {
+		clear();
+		server(level -> strongHusk(level, at(0.5, 0.0, 3.0)));
+		stand(at(0.5, 0.0, 0.7), at(0.5, 1.3, 3.0), katana(), katana());
+		filmPattern("katana-pattern", 2 * PATTERN, () -> {
+		});
+		checkWear(player(), 2);
+	}
+
+	/** What a samurai does, whose pattern has to start over before that. */
+	private void watchPattern(String clip, ServerPlayer samurai, Mob husk, int clicks) {
+		for (int i = 0; i < 35; i++) {
+			server(level -> samurai.doTick());
 			context.waitTick();
 		}
 
-		check(onServer(level -> player().getMainHandItem().getDamageValue() == 3 && player().getOffhandItem().getDamageValue() == 2), "The film doesn't show a strike and two one-twos");
-		check(onServer(level -> husk.isAlive()), "The husk is dead");
+		this.frames = 0;
+
+		for (int tick = 0; tick < 3 + clicks * CLICK_TICKS + 4; tick++) {
+			if (tick % CLICK_TICKS == 3 && tick < clicks * CLICK_TICKS) {
+				server(level -> click(samurai, husk));
+			}
+
+			server(level -> samurai.doTick());
+			filmTick(clip, 3);
+			context.waitTick();
+		}
 	}
 
-	/** The same by somebody else. */
 	private void watchPattern() {
 		clear();
 		zoom(45);
@@ -580,35 +628,100 @@ public class KatanaPlaythroughTest extends Playthrough {
 		ServerPlayer samurai = onServer(level -> samurai(level, at(0.5, 0.0, 0.7), 0.0F));
 		Mob husk = onServer(level -> strongHusk(level, at(0.5, 0.0, 3.0)));
 		context.getInput().pressKey(InputConstants.KEY_F1);
-
-		for (String clip : List.of("katana-pattern-from-the-side", "katana-pattern-from-the-front")) {
-			if (clip.endsWith("front")) {
-				watch(at(3.5, 1.7, 2.8), at(0.5, 1.0, 1.7));
-			}
-
-			// Until the pattern starts over.
-			for (int i = 0; i < 35; i++) {
-				server(level -> samurai.doTick());
-				context.waitTick();
-			}
-
-			this.frames = 0;
-
-			for (int tick = 0; tick < PATTERN_TICKS; tick++) {
-				if (tick % CLICK_TICKS == 3 && tick < 3 * CLICK_TICKS) {
-					server(level -> click(samurai, husk));
-				}
-
-				server(level -> samurai.doTick());
-				filmTick(clip, 3);
-				context.waitTick();
-			}
-		}
-
+		watchPattern("katana-pattern-from-the-side", samurai, husk, 2 * PATTERN);
+		watch(at(3.5, 1.7, 2.8), at(0.5, 1.0, 1.7));
+		watchPattern("katana-pattern-from-the-front", samurai, husk, 2 * PATTERN);
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		zoom(70);
-		check(onServer(level -> samurai.getMainHandItem().getDamageValue() == 6 && samurai.getOffhandItem().getDamageValue() == 4), "The films don't show a strike and two one-twos");
+		checkWear(samurai, 4);
 		leave(samurai);
+	}
+
+	/** Side by side, and the one in the middle comes first. */
+	private static List<Mob> threeHusks(ServerLevel level) {
+		return List.of(strongHusk(level, at(0.5, 0.0, 2.8)), strongHusk(level, at(1.55, 0.0, 2.8)), strongHusk(level, at(-0.6, 0.0, 2.8)));
+	}
+
+	private void checkThree(List<Mob> husks) {
+		List<Integer> hits = onServer(level -> husks.stream().map(husk -> Math.round((husk.getMaxHealth() - husk.getHealth()) / 5.4F)).toList());
+		check(hits.equals(List.of(3, 2, 1)), "The film shows so many full hits for each husk: " + hits);
+	}
+
+	private void hitThree() {
+		clear();
+		List<Mob> husks = onServer(KatanaPlaythroughTest::threeHusks);
+		stand(at(0.5, 0.0, 0.7), at(0.5, 1.3, 2.8), katana(), katana());
+		filmPattern("katana-three-husks", PATTERN, () -> {
+		});
+		checkWear(player(), 1);
+		checkThree(husks);
+	}
+
+	private void watchThree() {
+		clear();
+		zoom(50);
+		watch(at(-3.0, 2.3, 0.0), at(0.4, 0.9, 1.9));
+		ServerPlayer samurai = onServer(level -> samurai(level, at(0.5, 0.0, 0.7), 0.0F));
+		List<Mob> husks = onServer(KatanaPlaythroughTest::threeHusks);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		watchPattern("katana-three-husks-from-the-side", samurai, husks.getFirst(), PATTERN);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		zoom(70);
+		checkWear(samurai, 1);
+		checkThree(husks);
+		leave(samurai);
+	}
+
+	/** Around a husk, in all three views, and with the other hand as the main hand and a view that doesn't sway. */
+	private void walk() {
+		for (String clip : List.of("katana-walking", "katana-walking-left-handed", "katana-walking-from-behind", "katana-walking-from-ahead")) {
+			clear();
+			boolean isLeft = clip.endsWith("handed");
+			context.runOnClient(client -> {
+				client.options.mainHand().set(isLeft ? HumanoidArm.LEFT : HumanoidArm.RIGHT);
+				client.options.bobView().set(!isLeft);
+				client.options.broadcastOptions();
+				client.options.setCameraType(clip.endsWith("behind") ? CameraType.THIRD_PERSON_BACK : clip.endsWith("ahead") ? CameraType.THIRD_PERSON_FRONT : CameraType.FIRST_PERSON);
+			});
+			Mob husk = onServer(level -> strongHusk(level, at(0.5, 0.0, 3.0)));
+			server(level -> husk.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1.0));
+			stand(at(0.5, 0.0, 0.7), at(0.5, 1.3, 3.0), katana(), katana());
+			context.getInput().holdKey(options -> options.keyLeft);
+			filmPattern(clip, PATTERN, () -> {
+				float[] angles = angles(context.computeOnClient(client -> client.player.getEyePosition()), at(0.5, 1.25, 3.0));
+				context.getInput().lookAt(angles[0], angles[1]);
+			});
+			context.getInput().releaseKey(options -> options.keyLeft);
+			checkWear(player(), 1);
+		}
+
+		context.runOnClient(client -> {
+			client.options.mainHand().set(HumanoidArm.RIGHT);
+			client.options.bobView().set(true);
+			client.options.broadcastOptions();
+			client.options.setCameraType(CameraType.FIRST_PERSON);
+		});
+	}
+
+	/** With thin arms: one who holds the main katana in the left hand, and one who sneaks. */
+	private void watchOthers() {
+		UUID thin = context.computeOnClient(client -> Stream.iterate(1L, i -> i + 1).map(i -> new UUID(0L, i)).filter(id -> DefaultPlayerSkin.get(id).model() == PlayerModelType.SLIM).findFirst().orElseThrow());
+
+		for (HumanoidArm arm : HumanoidArm.values()) {
+			boolean sneaks = arm == HumanoidArm.RIGHT;
+			clear();
+			zoom(45);
+			watch(at(3.5, 1.7, 2.8), at(0.5, 1.0, 1.7));
+			ServerPlayer samurai = onServer(level -> samurai(level, at(0.5, 0.0, 0.7), 0.0F, thin, arm));
+			Mob husk = onServer(level -> strongHusk(level, at(0.5, 0.0, 3.0)));
+			server(level -> samurai.setShiftKeyDown(sneaks));
+			context.getInput().pressKey(InputConstants.KEY_F1);
+			watchPattern(sneaks ? "katana-sneaking-with-thin-arms" : "katana-left-handed-with-thin-arms", samurai, husk, PATTERN);
+			context.getInput().pressKey(InputConstants.KEY_F1);
+			zoom(70);
+			checkWear(samurai, 1);
+			leave(samurai);
+		}
 	}
 
 	private static void click(ServerPlayer samurai, Mob target) {
@@ -681,7 +794,7 @@ public class KatanaPlaythroughTest extends Playthrough {
 		int ticks = 0;
 		int after = 0;
 
-		for (; ticks < 200 && after < 12; ticks++) {
+		for (; ticks < 280 && after < 12; ticks++) {
 			Vec3 aim = onServer(level -> {
 				target[0] = target(level, player(), target[0]);
 				return target[0] == null ? null : target[0].position().add(0.0, 1.25, 0.0);
@@ -718,7 +831,7 @@ public class KatanaPlaythroughTest extends Playthrough {
 		System.out.println("PLAYTHROUGH measured: " + clicks + " clicks and " + ticks + " ticks against six husks, " + left + " left, the player has " + onServer(level -> player().getHealth()) + " health");
 		check(left == 0 && onServer(level -> player().isAlive()), left + " husks are left");
 		// One after the other, each of them would take four hits.
-		check(clicks < 15, "It took " + clicks + " clicks, and so the one-twos did not hit several");
+		check(clicks < 20, "It took " + clicks + " clicks, and so the cuts did not hit several");
 		server(level -> player().getInventory().clearContent());
 	}
 
@@ -741,7 +854,7 @@ public class KatanaPlaythroughTest extends Playthrough {
 		int[] clicks = {0};
 		int after = 0;
 
-		for (int tick = 0; tick < 200 && after < 12; tick++) {
+		for (int tick = 0; tick < 280 && after < 12; tick++) {
 			server(level -> {
 				target[0] = target(level, samurai, target[0]);
 
@@ -771,6 +884,6 @@ public class KatanaPlaythroughTest extends Playthrough {
 		float health = onServer(level -> samurai.getHealth());
 		System.out.println("PLAYTHROUGH measured: the samurai needed " + clicks[0] + " clicks and has " + health + " health");
 		leave(samurai);
-		check(left == 0 && health > 0.0F && clicks[0] < 15, left + " husks are left, and the samurai has " + health + " health after " + clicks[0] + " clicks");
+		check(left == 0 && health > 0.0F && clicks[0] < 20, left + " husks are left, and the samurai has " + health + " health after " + clicks[0] + " clicks");
 	}
 }

@@ -498,14 +498,16 @@ A sword out of purest iron, and the only one that is worth holding in both hands
 
 - **Purest iron:** smelt **ferrite dust**, which you pan for in rivers near cherry groves, in a furnace or a blast furnace. Each makes a purest iron nugget, and 9 nuggets are an ingot. Or smelt iron ferrite from ferrite caves: 1 makes a whole ingot. Purest iron is not iron: recipes that need iron don't take it, and the other way round.
 - **Katana:** 2 purest iron ingots above a stick. One katana is like an iron sword: as much damage, as fast, the same enchantments, and it lasts as long. Purest iron ingots repair it in an anvil.
-- **A katana in each hand:** your clicks follow a pattern: **strike, one-two, one-two**, and then over again.
-  - A strike is a hit of your main hand, just like the one of a sword. It sweeps, too.
-  - A one-two hits with your main hand, and with your other hand 3 ticks later, a seventh of a second. Both hits land on **everyone within your reach** in front of you, each with full damage, critical ones included.
-  - A one-two spares villagers, baristas, wandering traders, golems, pets and tamed animals, animals on a lead, armor stands, players who can't be hurt, and whatever you ride, unless you point right at them. It doesn't go through walls.
-  - You are also faster: 2 clicks in a second at full strength instead of 1.6. Altogether two katanas do twice the damage of one to a single target, 20 in a second, and as much to everybody beside it with the one-twos.
-  - The pattern goes on if your next click comes within a second and a half, also at somebody else. If you click before the indicator is full, you get a single weak hit, and the pattern waits for you. So it does if you click into the air.
-  - Each katana uses its own enchantments, on everyone it hits. So one can have Sharpness and the other one Smite or Looting. Only the first hit of a one-two pushes its targets back, so Knockback only helps in your main hand. The second one still reaches targets that were pushed up to 1.5 blocks out of your reach.
-  - Each katana wears out by one with each of its hits, no matter how many it strikes. Change what you hold before the second hit, and there is none, and the pattern starts over.
+- **A katana in each hand:** your clicks follow a pattern: **a swing, two cuts, three cuts**, and then over again.
+  - The **swing** is one big level swing of your main hand. It hits like a sword, and sweeps like one: everybody beside the target gets pushed back a little and 1 damage, more with Sweeping Edge. Unlike a sword it also does that while you run or jump.
+  - **Two cuts:** your main hand cuts steeply down, and 3 ticks later your other hand does, for 2 enemies at most.
+  - **Three cuts:** the same two, and after 3 more ticks your main hand cuts once more, straight down, for 3 enemies at most.
+  - Each cut hits one enemy, with the full damage of the katana that makes it. The first one goes to whoever you point at, and each further one to somebody new: the nearest one within your reach, in front of you and not behind a wall. If there is nobody new, it hits the same one again. Nobody else notices a cut.
+  - Neither the swing beside its target nor the further cuts hit villagers, baristas, wandering traders, golems, armor stands, whoever belongs to somebody, is on a lead or on your team, players whom you can't hurt, or what you ride. Everybody else can be next, and a cow too.
+  - Only a click at full strength that hurts somebody counts. The next one goes on with the pattern if it comes within 1.5 seconds. Otherwise, or if you put a katana away, it starts over with the swing. If you click before the indicator is full, you get a single weak hit, and the pattern waits for you. So it does if you click into the air.
+  - You are also faster: 2 clicks in a second at full strength instead of 1.6. 10 clicks are 19 hits, and do 114 damage to a single target without armor instead of 60.
+  - Each katana uses its own enchantments, on the one it cuts. So one can have Sharpness and the other one Smite or Looting. Only the first cut of a click can be a critical hit, and only the first one that hits somebody pushes them back. Who was hit already can be up to 1.5 blocks out of your reach for the next cut.
+  - Each katana wears out by one with the swing and with each of its cuts. Change what you hold before the last cut, and the others don't come.
 - A katana in your other hand alone does nothing.
 
 ### Purest Iron Boots

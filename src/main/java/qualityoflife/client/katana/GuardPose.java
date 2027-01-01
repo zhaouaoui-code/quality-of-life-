@@ -241,7 +241,7 @@ public final class GuardPose {
 		}
 	}
 
-	private static float lift(@Nullable ArmedEntityRenderState state) {
+	static float lift(@Nullable ArmedEntityRenderState state) {
 		Held held = state == null ? null : state.getData(HELD);
 		return held == null ? 0.0F : held.lift;
 	}

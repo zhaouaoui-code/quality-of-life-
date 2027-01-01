@@ -62,6 +62,7 @@
 		"client.KeyboardInputMixin",
 		"client.LocalPlayerMixin",
 		"client.ModelBlockRendererMixin",
+		"client.MultiPlayerGameModeMixin",
 		"client.RecipeDisplayEntryMixin",
 		"client.SkyRendererMixin",
 		"client.WaterJumpMixin"

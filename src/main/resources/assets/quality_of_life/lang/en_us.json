@@ -351,7 +351,7 @@
   "item.quality_of_life.purest_iron_boots": "Purest Iron Boots",
   "item.quality_of_life.purest_iron_boots.jumps": "Jump again on water, twice",
   "item.quality_of_life.katana": "Katana",
-  "tooltip.quality_of_life.katana": "One in each hand: strike, one-two, one-two",
+  "tooltip.quality_of_life.katana": "One in each hand: a swing, two cuts, three cuts",
   "tooltip.quality_of_life.katana.guard": "%s: cross them to block for 2.5 seconds",
   "item.quality_of_life.katana.rests": "Ready again in %s seconds",
   "item.quality_of_life.katana.rests_one": "Ready again in 1 second",
