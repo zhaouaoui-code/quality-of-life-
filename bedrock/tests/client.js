@@ -117,7 +117,9 @@ test("a real player", async (t) => {
     t.log("joined", p.location);
     await t.wait(40);
     p.teleport(t.at(0.5, 0, 0.5));
+    await t.wait(60);
     t.set(1, 0, 1, "minecraft:crafting_table");
+    await t.wait(10);
     const say = (what, how) => p.sendMessage(`DO ${what} ${how ? JSON.stringify(how) : ""}`);
     let tick = 0;
     const log = (...parts) => t.log(`+${system.currentTick - tick}`, ...parts);

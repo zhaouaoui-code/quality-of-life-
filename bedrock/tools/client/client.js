@@ -46,7 +46,22 @@ client.on("item_stack_response", (p) => {
 });
 let position = { x: 0, y: 0, z: 0 };
 client.on("start_game", (p) => { position = p.player_position; });
-client.on("move_player", (p) => { if (String(p.runtime_id) === String(client.entityId)) position = p.position; });
+let teleported = false;
+client.on("move_player", (p) => { if (String(p.runtime_id) === String(client.entityId)) { position = p.position; teleported = true; } });
+/** The numbers of the blocks that changed since this player came. */
+const blocks = new Map();
+client.on("update_block", (p) => blocks.set(`${p.position.x} ${p.position.y} ${p.position.z}`, p.block_runtime_id));
+client.on("disconnect", (p) => say("is told to go", p));
+client.on("packet_violation_warning", (p) => say("warning", p));
+let tick = 0n;
+client.on("spawn", () => setInterval(() => {
+    if (client.status === 0) return;
+    const none = { x: 0, z: 0 };
+    client.write("player_auth_input", { pitch: 60, yaw: 0, position, move_vector: none, head_yaw: 0, input_data: teleported ? ["handled_teleport", "block_breaking_delay_enabled"] : ["block_breaking_delay_enabled"], input_mode: "mouse", play_mode: "screen", interaction_model: "crosshair", interact_rotation: none,
+        tick: tick++, delta: { x: 0, y: 0, z: 0 }, transaction: undefined, item_stack_request: undefined, block_action: undefined, vehicle_rotation: undefined, predicted_vehicle: undefined,
+        analogue_move_vector: none, camera_orientation: { x: 0, y: 0, z: 1 }, raw_move_vector: none });
+    teleported = false;
+}, 50));
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const kinds = ["take", "place", "swap", "drop", "destroy", "consume", "create", "lab_table_combine", "beacon_payment", "mine_block", "craft_recipe", "craft_recipe_auto", "craft_creative", "optional", "craft_grindstone_request", "craft_loom_request", "craft_disc_press", "non_implemented", "results_deprecated"];
@@ -83,10 +98,11 @@ async function request(actions, title) {
 const does = {
     /** Uses a block, such as a crafting table. */
     async use({ x, y, z }) {
+        say("uses", x, y, z, blocks.get(`${x} ${y} ${z}`), "from", position);
         client.write("inventory_transaction", { transaction: {
             legacy: { legacy_request_id: 0, legacy_transactions: undefined }, transaction_type: "item_use", actions: [],
             transaction_data: { action_type: "click_block", trigger_type: "player_input", block_position: { x, y, z }, face: 1, hotbar_slot: 0, hand: "main_hand", held_item: have.inventory[0] ?? empty,
-                player_pos: position, click_pos: { x: 0.5, y: 1, z: 0.5 }, block_runtime_id: 0, client_prediction: "success", client_cooldown_state: "off" },
+                player_pos: position, click_pos: { x: 0.5, y: 1, z: 0.5 }, block_runtime_id: blocks.get(`${x} ${y} ${z}`) ?? 0, client_prediction: "success", client_cooldown_state: "off" },
         } });
     },
     async close() { client.write("container_close", { window_id: window?.window_id ?? "inventory", window_type: window?.window_type ?? "inventory", server: false }); window = undefined; },
@@ -99,9 +115,8 @@ const does = {
         const found = recipes.get(recipe);
         if (!found) return say("no recipe", recipe);
         const ingredients = found.input.filter((one) => one.type === "valid").map((one) => ({ type: "name", legacy_type: 1, name: one.name, metadata: one.metadata, count: one.count }));
-        const output = { type: "name", legacy_type: 1, name: "quality_of_life:shuriken_pouch", metadata: 0, count: 1, block_runtime_id: 0, extra: empty.extra };
         const first = auto ? { type_id: "craft_recipe_auto", recipe_network_id: found.network_id, times_crafted: 1, ingredients } : { type_id: "craft_recipe", recipe_network_id: found.network_id, times_crafted: 1 };
-        await request([first, { type_id: "results_deprecated", result_items: [output], times_crafted: 1 },
+        await request([first,
             ...from.map(([where, count]) => ({ type_id: "consume", count, source: place(where) })),
             { type_id: to === "cursor" ? "take" : "place", count: 1, source: place("result"), destination: place(to) }], `craft ${auto ? "from the book" : "from the grid"}`);
     },
