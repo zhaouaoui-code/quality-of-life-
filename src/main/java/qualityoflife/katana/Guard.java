@@ -187,6 +187,8 @@ public final class Guard {
 		player.setAttached(RESTS, REST);
 		player.setSprinting(false);
 		TwoKatanas.startOver(player);
+		// Why it didn't work a moment ago.
+		player.sendOverlayMessage(Component.empty());
 		return true;
 	}
 
@@ -199,12 +201,13 @@ public final class Guard {
 			player.sendOverlayMessage(why);
 		}
 
-		tellOver(player);
+		// Their client only hears from the server what is in the other hand after a swap. Until then it asks for the wrong thing.
+		tellOver(player, Dash.holdsIt(player));
 	}
 
-	private static void tellOver(ServerPlayer player) {
+	private static void tellOver(ServerPlayer player, boolean dashes) {
 		if (ServerPlayNetworking.canSend(player, GuardOver.TYPE)) {
-			ServerPlayNetworking.send(player, new GuardOver());
+			ServerPlayNetworking.send(player, new GuardOver(dashes));
 		}
 	}
 
@@ -233,7 +236,7 @@ public final class Guard {
 		player.removeAttached(CROSSED);
 		player.setAttached(RESTS, REST);
 		showRest(player, REST);
-		tellOver(player);
+		tellOver(player, false);
 	}
 
 	/** For all Slash Katanas, because it is the player who has to rest. */

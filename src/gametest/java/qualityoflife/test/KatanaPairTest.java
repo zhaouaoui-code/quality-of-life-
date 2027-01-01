@@ -48,6 +48,8 @@ import static qualityoflife.test.KatanaTest.target;
 public class KatanaPairTest {
 	private static final int FULL = 20;
 	private static final List<String> NEEDS_TWO = List.of("one_of_each");
+	/** When it works, whatever they read before is gone. */
+	private static final List<String> NOTHING_MORE = List.of("");
 
 	private record Pair(boolean isMainDash, boolean isOffDash) {
 		private static final List<Pair> ALL = List.of(new Pair(false, false), new Pair(true, true), new Pair(false, true), new Pair(true, false));
@@ -93,7 +95,7 @@ public class KatanaPairTest {
 			helper.assertTrue(TwoKatanas.holdsTwo(player) && TwoKatanas.holdsOneOfEach(player) == (!pair.blocks() && !pair.dashes()), pair + " is taken for something else");
 			helper.assertTrue(Guard.start(player) == pair.blocks() && Guard.isOn(player) == pair.blocks(), pair + " blocks: " + Guard.isOn(player));
 			List<String> heard = heard(player);
-			helper.assertTrue(heard.equals(TwoKatanas.holdsOneOfEach(player) ? NEEDS_TWO : List.of()), "Whoever wants to block with " + pair + " reads " + heard);
+			helper.assertTrue(heard.equals(pair.blocks() ? NOTHING_MORE : pair.dashes() ? List.of() : NEEDS_TWO), "Whoever wants to block with " + pair + " reads " + heard);
 			helper.assertTrue(player.hasAttached(Guard.RESTS) == pair.blocks(), "After a block " + pair + " rests");
 			player.removeAttached(Guard.CROSSED);
 			player.removeAttached(Guard.RESTS);
@@ -101,8 +103,9 @@ public class KatanaPairTest {
 			for (DashMessage.Kind kind : List.of(DashMessage.Kind.ASKS, DashMessage.Kind.CROSSES)) {
 				Dash.hear(player, new DashMessage(kind));
 				heard = heard(player);
-				helper.assertTrue(heard.equals(TwoKatanas.holdsOneOfEach(player) ? NEEDS_TWO : List.of()), "Whoever wants to dash with " + pair + " reads " + heard);
-				helper.assertTrue(Dash.isOn(player) == (pair.dashes() && kind == DashMessage.Kind.CROSSES), pair + " dashes: " + Dash.isOn(player));
+				boolean dashes = pair.dashes() && kind == DashMessage.Kind.CROSSES;
+				helper.assertTrue(heard.equals(dashes ? NOTHING_MORE : TwoKatanas.holdsOneOfEach(player) ? NEEDS_TWO : List.of()), "Whoever wants to dash with " + pair + " reads " + heard);
+				helper.assertTrue(Dash.isOn(player) == dashes, pair + " dashes: " + Dash.isOn(player));
 			}
 
 			helper.assertTrue(player.hasAttached(Dash.RESTS) == pair.dashes() && player.getCooldowns().isOnCooldown(dashKatana()) == pair.dashes(), "After a dash " + pair + " rests");
@@ -284,7 +287,7 @@ public class KatanaPairTest {
 				heard(player[0]);
 				helper.assertTrue(Guard.start(player[0]) == now.blocks(), "With " + now + " they block: " + Guard.isOn(player[0]));
 				List<String> heard = heard(player[0]);
-				helper.assertTrue(heard.equals(now.blocks() ? List.of() : NEEDS_TWO), "With " + now + " they read " + heard);
+				helper.assertTrue(heard.equals(now.blocks() ? NOTHING_MORE : NEEDS_TWO), "With " + now + " they read " + heard);
 				husk[0].discard();
 				leave(player[0]);
 			}).thenIdle(2);

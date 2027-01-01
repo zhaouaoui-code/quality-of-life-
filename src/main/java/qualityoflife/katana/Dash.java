@@ -239,6 +239,8 @@ public final class Dash {
 		rest(player, DashWay.TICKS + REST);
 		// Their own client has played it already.
 		player.level().playSound(player, player.getX(), player.getEyeY(), player.getZ(), CROSS_SOUND, SoundSource.PLAYERS, 1.0F, 1.0F);
+		// Why it didn't work a moment ago.
+		player.sendOverlayMessage(Component.empty());
 
 		if (Guard.getsHungry(player)) {
 			SilverHunger.eatUp(player, FOOD);

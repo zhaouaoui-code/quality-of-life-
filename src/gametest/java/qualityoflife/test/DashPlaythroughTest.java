@@ -350,7 +350,7 @@ public class DashPlaythroughTest extends Playthrough {
 		context.waitTicks(3);
 		tap();
 		context.waitTicks(4);
-		check(onServer(level -> Guard.isOn(player())), "They can't block while the dash rests");
+		check(onServer(level -> Guard.isOn(player())) && ActionBar.text.isEmpty(), "They can't block while the dash rests, or they still read " + ActionBar.text);
 		photographWithHud("dash-rests-and-block");
 		context.waitTicks(Guard.TICKS);
 		server(level -> player().getInventory().setItem(Inventory.SLOT_OFFHAND, dashKatana()));

@@ -15,15 +15,20 @@ import qualityoflife.lightning.ShockEffect;
 /**
  * With a Slash Katana in each hand, the key of the hammer crosses them. The arms come up at once, without waiting for the server,
  * which says no only if it knows something that the client doesn't. With one of each the arms stay down, and the server says why.
+ * Right after a swap of the hands it may know better what they hold, and then they block or dash as soon as it has answered.
  */
 public final class GuardKey {
 	/** If the server hasn't said anything for so many ticks, it never will. */
 	private static final int PATIENCE = Guard.TICKS;
+	/** What is in the hands comes together with the answer of the server, but it can be a little later. In ticks. */
+	private static final int LATE = 5;
 
 	/** Whether the server is asked at the end of this tick. */
 	private static boolean asks;
 	/** For how many ticks the server has not answered. */
 	private static int waiting;
+	/** For how many more ticks they dash as soon as they hold two Dash Katanas. */
+	private static int dashes;
 
 	private GuardKey() {
 	}
@@ -31,7 +36,10 @@ public final class GuardKey {
 	public static void initialize() {
 		// By then the server knows what is in the hands.
 		ClientTickEvents.END_CLIENT_TICK.register(GuardKey::tick);
-		ClientPlayNetworking.registerGlobalReceiver(GuardOver.TYPE, (over, context) -> context.player().removeAttached(Guard.EXPECTED));
+		ClientPlayNetworking.registerGlobalReceiver(GuardOver.TYPE, (over, context) -> {
+			context.player().removeAttached(Guard.EXPECTED);
+			dashes = over.dashes() ? LATE : dashes;
+		});
 		// This also stops a hand that is already digging.
 		ClientPreAttackCallback.EVENT.register((client, player, clicks) -> Guard.isOn(player));
 	}
@@ -68,12 +76,17 @@ public final class GuardKey {
 
 		if (player == null) {
 			asks = false;
+			dashes = 0;
 			return;
 		}
 
 		if (asks) {
 			ClientPlayNetworking.send(new GuardRequest());
 			asks = false;
+		}
+
+		if (dashes > 0) {
+			dashes = DashKey.press(player, 1) ? 0 : dashes - 1;
 		}
 
 		if (player.hasAttached(Guard.EXPECTED) && (player.hasAttached(Guard.CROSSED) || !Guard.holdsIt(player) || ++waiting >= PATIENCE)) {

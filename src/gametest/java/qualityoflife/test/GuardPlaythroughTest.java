@@ -52,6 +52,7 @@ import qualityoflife.katana.Dash;
 import qualityoflife.katana.DashWay;
 import qualityoflife.katana.Guard;
 import qualityoflife.katana.Katanas;
+import qualityoflife.katana.TwoKatanas;
 import qualityoflife.lightning.Lightning;
 import qualityoflife.lightning.LightningCharge;
 
@@ -60,8 +61,6 @@ public class GuardPlaythroughTest extends Playthrough {
 	private static final int FLOOR = -60;
 	/** Until somebody can do it again, with some time for the messages. */
 	private static final int RESTED = Guard.REST + 10;
-	/** A message above the hotbar stays for 60 ticks, and the film showed a part of them already. */
-	private static final int UNTIL_IT_FADED = 42;
 	private static final Vec3 HERE = at(0.5, 0.0, 0.5);
 	private static final Vec3 AHEAD = at(0.5, 1.5, 10.0);
 
@@ -297,7 +296,7 @@ public class GuardPlaythroughTest extends Playthrough {
 		check(!hasChat() && ActionBar.text.equals("You are too hungry"), "Without food it says " + ActionBar.text);
 	}
 
-	/** Two of the same are crossed, to block or to dash. With one of each the arms stay down, the chat stays closed, and the player reads why. */
+	/** Two of the same are crossed, to block or to dash, and what the player read before is gone. With one of each the arms stay down, the chat stays closed, and the player reads why. */
 	private void tryPairs() {
 		clear();
 
@@ -306,7 +305,7 @@ public class GuardPlaythroughTest extends Playthrough {
 				String pair = (isMainDash ? "a Dash Katana" : "a Slash Katana") + " and " + (isOffDash ? "a Dash Katana" : "a Slash Katana");
 				boolean isOneOfEach = isMainDash != isOffDash;
 				stand(HERE, AHEAD, isMainDash ? dashKatana() : katana(), isOffDash ? dashKatana() : katana());
-				ActionBar.text = "";
+				ActionBar.text = "Something else";
 				Vec3 before = place();
 				boolean blocks = false;
 				boolean dashes = false;
@@ -395,20 +394,17 @@ public class GuardPlaythroughTest extends Playthrough {
 		filmOn(8, 1);
 		filmKey(InputConstants.KEY_T, 22);
 		check(!isOn() && !isDashing() && ActionBar.text.equals("You need two of the same katana"), "With one of each they read " + ActionBar.text);
-		context.waitTicks(UNTIL_IT_FADED);
 
 		filmKey(InputConstants.KEY_2, 8);
 		filmKey(InputConstants.KEY_T, 20);
-		check(isOn() && isOnServer(), "Two Slash Katanas don't block");
+		check(isOn() && isOnServer() && ActionBar.text.isEmpty(), "Two Slash Katanas don't block, or they still read " + ActionBar.text);
 
-		ActionBar.text = "";
 		filmKey(InputConstants.KEY_1, 1);
 		check(!isOn(), "With a Dash Katana in the middle of it the arms stay up");
 		filmOn(7, 1);
 		check(!isOnServer(), "With a Dash Katana in the middle of it the server goes on");
 		filmKey(InputConstants.KEY_T, 18);
 		check(!isOn() && !isDashing() && !hasChat() && ActionBar.text.equals("You need two of the same katana"), "After changing one of them they read " + ActionBar.text);
-		context.waitTicks(UNTIL_IT_FADED);
 
 		// The Dash Katana goes into the other hand, and the next one into the main hand.
 		filmKey(InputConstants.KEY_F, 6);
@@ -420,7 +416,7 @@ public class GuardPlaythroughTest extends Playthrough {
 		double way = place().distanceTo(before);
 		int rest = onServer(level -> player().getAttachedOrElse(Guard.RESTS, 0));
 		measured("after they changed one of them in the middle of a block, and then the other one, they dash %.1f blocks far with %d ticks of the other rest left", way, rest);
-		check(way > 6.9 && rest > Guard.REST / 2, "They get " + way + " blocks far, and still rest for " + rest);
+		check(way > 6.9 && rest > Guard.REST / 2 && ActionBar.text.isEmpty(), "They get " + way + " blocks far, still rest for " + rest + ", and read " + ActionBar.text);
 	}
 
 	private void passSlowly(int ticks) {
@@ -496,9 +492,75 @@ public class GuardPlaythroughTest extends Playthrough {
 			}
 
 			check(ActionBar.text.equals("You need two of the same katana"), "From far away they read " + ActionBar.text);
+			changeHandsAndPress(delay, dashKatana(), katana());
+			changeHandsAndPress(delay, katana(), dashKatana());
+			pressAndChangeHands(delay);
 		} finally {
 			SlowConnection.setDelay(0);
 		}
+	}
+
+	private void pressSlowly(int key) {
+		context.getInput().holdKey(key);
+		passSlowly(1);
+		context.getInput().releaseKey(key);
+	}
+
+	/** They take two others, and press the key before their own client knows what is in the other hand. It works as soon as the server has answered. */
+	private void changeHandsAndPress(int delay, ItemStack now, ItemStack before) {
+		boolean isDash = now.is(Katanas.DASH_KATANA);
+		SlowConnection.setDelay(0);
+		stand(HERE, AHEAD, before.copy(), before.copy());
+		server(level -> {
+			player().getInventory().setItem(1, now.copy());
+			player().getInventory().setItem(2, now.copy());
+		});
+		context.waitTicks(3);
+		SlowConnection.setDelay(delay);
+		passSlowly(2 * delay + 5);
+		ActionBar.text = "";
+		Vec3 place = place();
+
+		for (int key : new int[] {InputConstants.KEY_2, InputConstants.KEY_F, InputConstants.KEY_3, InputConstants.KEY_T}) {
+			pressSlowly(key);
+		}
+
+		check(context.computeOnClient(client -> TwoKatanas.holdsOneOfEach(client.player)), "Their own client already knows what is in the other hand");
+		int ticks = 0;
+
+		for (; !(isDash ? isDashing() : isOn()) && ticks < 40; ticks++) {
+			check(!hasChat() && !isDashing() && !isOn(), "Something else happens");
+			passSlowly(1);
+		}
+
+		passSlowly(DashWay.TICKS + 2 * delay + 6);
+		double way = place().distanceTo(place);
+		boolean agrees = onServer(level -> player().position()).distanceTo(place()) < 0.01 && isOnServer() == !isDash && onServer(level -> player().hasAttached(Dash.RESTS)) == isDash;
+		measured("with %d ms to the server, and the key right after a change to two %ss, it begins after %d ticks, and they get %.1f blocks far", delay * 50, now.getHoverName().getString(), ticks, way);
+		check(ticks <= 2 * delay + 3 && way > 6.9 == isDash && agrees && ActionBar.text.isEmpty(), "After " + ticks + " ticks they get " + way + " blocks far, the server agrees: " + agrees + ", and they read " + ActionBar.text);
+	}
+
+	/** What counts is what they held when they pressed it. A Dash Katana that comes too late lets nobody dash who doesn't press it again. */
+	private void pressAndChangeHands(int delay) {
+		SlowConnection.setDelay(0);
+		stand(HERE, AHEAD, katana(), dashKatana());
+		server(level -> player().getInventory().setItem(1, dashKatana()));
+		context.waitTicks(3);
+		SlowConnection.setDelay(delay);
+		passSlowly(2 * delay + 5);
+		ActionBar.text = "";
+		pressSlowly(InputConstants.KEY_T);
+		pressSlowly(InputConstants.KEY_2);
+
+		for (int tick = 0; tick < 3 * delay; tick++) {
+			check(context.computeOnClient(client -> Dash.holdsIt(client.player)) && !isDashing(), "They dash without the key");
+			passSlowly(1);
+		}
+
+		check(ActionBar.text.equals("You need two of the same katana"), "They read " + ActionBar.text);
+		tap();
+		check(isDashing(), "They don't dash with the key either");
+		passSlowly(DashWay.TICKS + 2 * delay);
 	}
 
 	/** The tooltip, also with another key, and the name of the key in the controls. */
