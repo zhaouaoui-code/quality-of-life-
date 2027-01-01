@@ -19,6 +19,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
@@ -44,6 +45,8 @@ public class CafePiece extends BuildingPiece {
 	/** Where the ground in front of the terrace begins, and how far it goes to each side. */
 	private static final int WAY = 5;
 	private static final int WAY_SIDE = 3;
+	/** So deep is no slope next to a café, but a cave that comes up to the surface. */
+	private static final int HOLE = 3;
 
 	/** How far above the building no tree may be. */
 	private static final int SKY = 4;
@@ -105,6 +108,9 @@ public class CafePiece extends BuildingPiece {
 				level.setBlock(floor, Blocks.GRASS_BLOCK.defaultBlockState(), UPDATE);
 			}
 
+			fillBelow(level, floor, Blocks.DIRT);
+		} else if (floor.getY() - level.getHeight(Heightmap.Types.OCEAN_FLOOR, floor.getX(), floor.getZ()) >= HOLE) {
+			level.setBlock(floor, Blocks.GRASS_BLOCK.defaultBlockState(), UPDATE);
 			fillBelow(level, floor, Blocks.DIRT);
 		} else if (state.is(Blocks.DIRT)) {
 			level.setBlock(floor, Blocks.GRASS_BLOCK.defaultBlockState(), UPDATE);

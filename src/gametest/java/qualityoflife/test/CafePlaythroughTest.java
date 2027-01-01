@@ -160,17 +160,21 @@ public class CafePlaythroughTest extends Playthrough {
 		check(problems.isEmpty(), String.join("; ", problems));
 	}
 
-	/** How much there is in the way in front of it. */
+	/** How much there is in the way in front of it, and how even the land is there and around it. */
 	private static int bumps(ServerLevel level, CafePiece cafe) {
 		int bumps = 0;
 
 		for (int x = -12; x <= 13; x++) {
-			for (int z = 7; z <= 24; z++) {
+			for (int z = -6; z <= 24; z++) {
+				if (z < 7 && x >= -4 && x <= 5) {
+					continue;
+				}
+
 				BlockPos pos = at(cafe, x, 0, z);
 				int ground = ground(level, pos);
-				boolean isTree = level.getHeight(Heightmap.Types.MOTION_BLOCKING, pos.getX(), pos.getZ()) != ground;
+				boolean isTree = z >= 7 && level.getHeight(Heightmap.Types.MOTION_BLOCKING, pos.getX(), pos.getZ()) != ground;
 				// Nobody can walk up there.
-				boolean isHole = x >= -1 && x <= 5 && Math.abs(ground - ground(level, at(cafe, x, 0, z - 1))) > 1;
+				boolean isHole = x >= -1 && x <= 5 && z > 7 && Math.abs(ground - ground(level, at(cafe, x, 0, z - 1))) > 1;
 				bumps += Math.abs(ground - 1 - pos.getY()) + (isTree ? 20 : 0) + (isHole ? 200 : 0);
 			}
 		}

@@ -216,6 +216,8 @@ public class CafeTest {
 			level.setBlockAndUpdate(ground.above(), Blocks.LAVA.defaultBlockState());
 			level.setBlockAndUpdate(ground.above().north(9), Blocks.LAVA.defaultBlockState());
 			BlockPos.betweenClosed(ground.offset(-9, 1, -9), ground.offset(-5, 6, -5)).forEach(pos -> level.setBlockAndUpdate(pos, Blocks.DIRT.defaultBlockState()));
+			// A cave that comes up next to it.
+			BlockPos.betweenClosed(ground.offset(5, -3, -5), ground.offset(5, 0, -5)).forEach(pos -> level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()));
 			List<BlockPos> through = growTree(level, ground.above().south(2), Direction.EAST);
 			List<BlockPos> beside = growTree(level, ground.offset(9, 1, 5), Direction.WEST);
 			List<BlockPos> away = growTree(level, ground.offset(4, 1, -11), Direction.NORTH);
@@ -223,6 +225,8 @@ public class CafeTest {
 			String where = " with " + rotation;
 			assertCafe(helper, level, cafe, ground.getY(), where);
 			Predicate<BlockPos> isTree = pos -> level.getBlockState(pos).is(Blocks.ACACIA_LOG) || level.getBlockState(pos).is(Blocks.ACACIA_LEAVES);
+			BlockPos hole = middle.offset(5, 0, -5);
+			helper.assertTrue(level.getBlockState(hole).is(Blocks.GRASS_BLOCK) && level.getBlockState(hole.below()).is(Blocks.DIRT), "There is a hole next to it" + where);
 			helper.assertTrue(through.stream().noneMatch(isTree), "A tree grows through it" + where);
 			helper.assertTrue(beside.stream().noneMatch(isTree), "A part of a tree is left beside it" + where);
 			helper.assertTrue(away.stream().allMatch(isTree), "A tree that is not in the way is gone" + where);
@@ -568,7 +572,7 @@ public class CafeTest {
 				// A narrow cave may come up to the surface there. The foundation fills it.
 				int lowest = ground[10];
 				int highest = ground[ground.length - 1];
-				holes += BlockPos.betweenClosedStream(box.inflatedBy(2, 0, 2)).filter(pos -> pos.getY() == box.minY()).anyMatch(pos -> world.ground(pos.getX(), pos.getZ()) < lowest - 4) ? 1 : 0;
+				holes += ground[0] < lowest - 3 ? 1 : 0;
 				helper.assertTrue(lowest >= world.generator().getSeaLevel(), "In the water, from " + lowest + " to " + highest + where);
 				// Between the places that it looked at there may be a bump or a hole.
 				helper.assertTrue(highest - lowest <= 6 && middle.getY() >= lowest - 1 && middle.getY() <= highest + 1, "The land goes from " + lowest + " to " + highest + where);
@@ -599,10 +603,9 @@ public class CafeTest {
 		}
 
 		Collections.sort(distances);
-		System.out.println("Café: " + all + ", " + holes + " of them next to a hole, for " + squares + " chunks in savannas, " + directions + ", the next one is " + distances.get(distances.size() / 10) + " to "
+		System.out.println("Café: " + all + ", " + holes + " of them over a cave, for " + squares + " chunks in savannas, " + directions + ", the next one is " + distances.get(distances.size() / 10) + " to "
 				+ distances.get(distances.size() * 9 / 10) + " blocks away, mostly " + distances.get(distances.size() / 2));
 		helper.assertTrue(all > squares / 2, "Only " + all + " cafés for " + squares + " chunks in savannas");
-		helper.assertTrue(holes < all / 25, holes + " of " + all + " cafés are next to a hole");
 		helper.assertTrue(directions.size() == 4, "Only in the directions " + directions);
 		helper.assertTrue(distances.getFirst() > 90, "Two are only " + distances.getFirst() + " blocks apart");
 		helper.succeed();

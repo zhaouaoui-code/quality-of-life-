@@ -53,9 +53,6 @@ public class CafeStructure extends BuildingStructure {
 	/** How many blocks the land may go up and down below a café. Less than that is good enough to look no further. */
 	private static final int MAX_SLOPE = 3;
 	private static final int GOOD_SLOPE = 1;
-	/** Narrow caves come up to the surface between these places. How far to both sides of the middle there is none, and how close one looks for them. */
-	private static final int HOLE_DISTANCE = 8;
-	private static final int HOLE_STEP = 2;
 	/** How many chunks away the next village or outpost has to be, whose houses reach far, and how many everything else. */
 	private static final int VILLAGE_DISTANCE = 7;
 	private static final int OTHER_DISTANCE = 3;
@@ -169,20 +166,7 @@ public class CafeStructure extends BuildingStructure {
 			}
 		}
 
-		return best == null || !isAnywhere && hasHole(context, x, z, lowest - MAX_SLOPE) ? null : best;
-	}
-
-	/** Whether the land goes down below this height somewhere around a café. */
-	private static boolean hasHole(GenerationContext context, int middleX, int middleZ, int lowest) {
-		for (int x = -HOLE_DISTANCE; x <= HOLE_DISTANCE; x += HOLE_STEP) {
-			for (int z = -HOLE_DISTANCE; z <= HOLE_DISTANCE; z += HOLE_STEP) {
-				if (height(context, middleX + x, middleZ + z) < lowest) {
-					return true;
-				}
-			}
-		}
-
-		return false;
+		return best;
 	}
 
 	/** Also for the chunks around it, whose trees come later. */
