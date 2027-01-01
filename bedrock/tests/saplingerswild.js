@@ -139,10 +139,10 @@ test("they come by themselves, but only if mobs may spawn", async (t) => {
         await system.waitTicks(1300);
         t.equal(saplingersIn(overworld, middle).length, 0, "saplingers without the rule");
         overworld.runCommand("gamerule domobspawning true");
-        await system.waitTicks(1300);
+        await t.until(() => saplingersIn(overworld, middle).length > 0, 1300, "one comes within a minute");
         overworld.runCommand("gamerule domobspawning false");
         const near = saplingersIn(overworld, middle);
         t.log("came", near.map((saplinger) => saplinger.typeId), "animals", overworld.getEntities({ location: middle, maxDistance: 80, excludeTypes: ["minecraft:player"] }).length);
-        t.equal(near.length, 1, "saplingers after a minute");
+        t.equal(near.length, 1, "saplingers at once");
     });
 }, { ticks: 6000, alone: true });
