@@ -174,7 +174,7 @@ def add_events(events):
         {"trigger": full("goat_follows")},
     ]}
     events[full("goat_follows")] = {"sequence": change(["goat_follows", "goat_rams"], all_states, "follows")}
-    events[full("goat_stays")] = {"sequence": change(["goat_stays"], all_states, "stays")}
+    events[full("goat_stays")] = {"sequence": [{"filters": does("runs"), "trigger": full("goat_raises_head")}, *change(["goat_stays"], all_states, "stays")]}
     # Only after these there is something to read
     events[full("goat_told_to_follow")] = {"trigger": full("goat_follows")}
     events[full("goat_told_to_stay")] = {"trigger": full("goat_stays")}

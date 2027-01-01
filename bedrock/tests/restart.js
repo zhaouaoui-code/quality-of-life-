@@ -200,7 +200,7 @@ restartTest("things that fly", async (t) => {
 });
 
 restartTest("tame goats", async (t) => {
-    const player = t.player(0, 0, 0, { name: "goatherd" });
+    const player = t.player(0, 0, 0);
     for (const [name, x, health] of [["follows", 3, 17], ["stays", -3, 25]]) {
         const goat = t.spawn("minecraft:goat", x, 0, 0);
         await t.wait(3);
@@ -210,23 +210,17 @@ restartTest("tame goats", async (t) => {
         goat.triggerEvent(`${Q}goat_${name}`);
         goat.getComponent("minecraft:health").setCurrentValue(health);
     }
-    const wolf = t.spawn("minecraft:wolf", 0, 0, 3);
-    await t.wait(3);
-    wolf.getComponent("minecraft:tameable").tame(player);
     await t.together();
-    return player.id;
-}, async (t, before) => {
-    const player = t.player(0, 0, 0, { name: "goatherd" });
+}, async (t) => {
+    const player = t.player(0, 0, 0);
     await t.wait(20);
     const goats = ["follows", "stays"].map((name) => t.entities("minecraft:goat").find((goat) => goat.nameTag === name));
     t.ok(goats.every((goat) => goat), "they are gone");
-    for (const one of [...goats, ...t.entities("minecraft:wolf")]) t.log(one.typeId, ["tameable", "is_tamed"].map((name) => { const c = one.getComponent(`minecraft:${name}`); return [name, c?.isTamed, c?.tamedToPlayerId, c?.tamedToPlayer?.name, one.hasComponent(`minecraft:${name}`)]; }), before, player.id);
     for (const goat of goats) {
         t.equal(goat.getProperty(`${Q}goat`), goat.nameTag, "what it does");
         t.equal(goat.getComponent("minecraft:health").effectiveMax, 30, "its health at most");
     }
     t.equal(goats.map((goat) => t.health(goat)).join(), "17,25", "health");
-    t.log("the same player", player.id === before);
     goats[1].triggerEvent("minecraft:born_default");
     await t.wait(3);
     t.equal(goats[1].getProperty(`${Q}goat`), "follows", "it is still tame for the game");
