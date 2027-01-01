@@ -1,14 +1,14 @@
 package qualityoflife.coffee;
 
-import java.util.ArrayDeque;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
@@ -30,6 +30,7 @@ import net.minecraft.world.phys.Vec3;
 import qualityoflife.QualityOfLife;
 import qualityoflife.building.Building;
 import qualityoflife.building.BuildingPiece;
+import qualityoflife.building.Felling;
 
 /** The whole café. Its blocks are in the file structure/cafe.nbt, which src/main/structures/make.py makes out of cafe.json. */
 public class CafePiece extends BuildingPiece {
@@ -52,8 +53,6 @@ public class CafePiece extends BuildingPiece {
 	private static final int SKY = 4;
 	/** How many blocks around it lava could set it on fire. */
 	private static final int FIRE = 4;
-	/** More than any tree has. */
-	private static final int MAX_TREE = 500;
 	private static final int UPDATE = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
 	public CafePiece(StructureTemplateManager templates, BlockPos middle, Rotation rotation) {
@@ -129,6 +128,7 @@ public class CafePiece extends BuildingPiece {
 		StructurePlaceSettings everywhere = placeSettings.copy().setBoundingBox(null);
 		Map<BlockPos, Block> posts = Stream.of(CoffeeWood.LOG, CoffeeWood.STRIPPED_LOG).flatMap(block -> template.filterBlocks(templatePosition, everywhere, block).stream())
 				.collect(Collectors.toMap(StructureBlockInfo::pos, info -> info.state().getBlock()));
+		Set<BlockPos> inTheWay = new HashSet<>();
 
 		for (BlockPos pos : BlockPos.betweenClosed(whole.minX() - FIRE, whole.minY() - FIRE, whole.minZ() - FIRE, whole.maxX() + FIRE, whole.maxY() + SKY, whole.maxZ() + FIRE)) {
 			if (!isInReach(level, chunk, pos)) {
@@ -136,48 +136,19 @@ public class CafePiece extends BuildingPiece {
 			}
 
 			if (whole.isInside(pos.atY(Math.min(pos.getY(), whole.maxY())))) {
-				removeTree(level, chunk, pos.immutable(), posts);
+				inTheWay.add(pos.immutable());
 			}
 
 			if (level.getFluidState(pos).is(FluidTags.LAVA)) {
 				level.setBlock(pos, Blocks.DIRT.defaultBlockState(), UPDATE);
 			}
 		}
+
+		Felling.fell(level, inTheWay, pos -> isInReach(level, chunk, pos), pos -> level.getBlockState(pos).is(posts.get(pos)));
 	}
 
 	/** While the game builds a chunk, it only lets it change the chunks around it. */
 	private static boolean isInReach(WorldGenLevel level, ChunkPos chunk, BlockPos pos) {
 		return ChunkPos.containing(pos).getChessboardDistance(chunk) <= 1 && level.isInsideBuildHeight(pos);
-	}
-
-	private static boolean isTree(WorldGenLevel level, BlockPos pos, Map<BlockPos, Block> posts) {
-		BlockState state = level.getBlockState(pos);
-		return (state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES)) && !state.is(posts.get(pos));
-	}
-
-	private static void removeTree(WorldGenLevel level, ChunkPos chunk, BlockPos start, Map<BlockPos, Block> posts) {
-		if (!isTree(level, start, posts)) {
-			return;
-		}
-
-		ArrayDeque<BlockPos> waiting = new ArrayDeque<>();
-		waiting.add(start);
-
-		for (int removed = 0; removed < MAX_TREE && !waiting.isEmpty(); removed++) {
-			BlockPos pos = waiting.poll();
-
-			if (!isTree(level, pos, posts)) {
-				continue;
-			}
-
-			level.setBlock(pos, Blocks.AIR.defaultBlockState(), UPDATE);
-
-			if (level.getBlockState(pos.below()).is(Blocks.DIRT)) {
-				level.setBlock(pos.below(), Blocks.GRASS_BLOCK.defaultBlockState(), UPDATE);
-			}
-
-			BlockPos.betweenClosedStream(pos.offset(-1, -1, -1), pos.offset(1, 1, 1)).filter(next -> isInReach(level, chunk, next) && isTree(level, next, posts))
-					.map(BlockPos::immutable).forEach(waiting::add);
-		}
 	}
 }
