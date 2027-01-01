@@ -1,6 +1,6 @@
 # The Dash Katana
 
-A katana for those who go right through the middle. With one in your main hand and any katana in the other one you **cross the blades and dash 7 blocks ahead, through your enemies**. Nothing hurts you on the way, and whoever you cut bleeds.
+A katana for those who go right through the middle. With one in each hand you **cross the blades and dash 7 blocks ahead, through your enemies**. Nothing hurts you on the way, and whoever you cut bleeds.
 
 ## How to make it
 
@@ -8,11 +8,11 @@ A katana for those who go right through the middle. With one in your main hand a
 
 It does what the Slash Katana does: the same damage, 250 hits, the same enchantments, and purest iron ingots or another Dash Katana repair it. Your clicks follow the same pattern with any two katanas, also with one of each.
 
-**The katana in your main hand decides** what happens when you use it: the Slash Katana [blocks](katanaguard.md), and the Dash Katana dashes. Each of them has its own recharge, so somebody who carries both can block, swap hands and dash.
+**To dash you need two Dash Katanas.** Two Slash Katanas [block](katanaguard.md) instead, and with one of each you can do neither: then it says "You need two of the same katana". The block and the dash recharge on their own.
 
 ## How to do it
 
-Hold a katana in each hand and **use** the Dash Katana: right-click, the left trigger of a controller, or the button "Dash" on a touch screen. Doors, chests, buttons, villagers, boats, horses and pets go first. On a touch screen a tap on the ground or on a wall does nothing, so nothing starts when your finger misses an enemy.
+Hold a Dash Katana in each hand and **use** it: right-click, the left trigger of a controller, or the button "Dash" on a touch screen. Doors, chests, buttons, villagers, boats, horses and pets go first. On a touch screen a tap on the ground or on a wall does nothing, so nothing starts when your finger misses an enemy.
 
 1. Your blades cross in front of your chest, which takes a tenth of a second.
 2. You shoot 7 blocks forward, to where you look, in a third of a second. It always goes level, no matter how far up or down you look.
@@ -42,7 +42,7 @@ Each enemy whom you touch, up to half a block beside you, gets a cut of both bla
 - Milk and a totem end it. Whoever bleeds to death was killed by you, with everything that they drop. Looting helps with that in either hand.
 - The wither, the Ender Dragon, wardens, elder guardians and the Shroom Lord get the 6 damage, but they don't bleed.
 
-**All enchantments count.** Each cut is like a hit with the Dash Katana in your main hand:
+**All enchantments count.** Each cut is like a hit with the one in your main hand:
 
 | Enchantment | What it does in a dash |
 | --- | --- |
@@ -50,7 +50,7 @@ Each enemy whom you touch, up to half a block beside you, gets a cut of both bla
 | Smite, Bane of Arthropods | 2 more with level I and 12 more with level V, against undead mobs, or against spiders and other bugs, which also get slower |
 | Fire Aspect | Sets them on fire for 4 seconds with level I, and for 8 with level II |
 | Knockback | Pushes them out of your way, a little more than a block to the side with level I, and 2 blocks with level II. A sword throws them 3 and 6 blocks |
-| Looting | More drops, also if only the other katana has it |
+| Looting | More drops, also if only the one in your other hand has it |
 | Unbreaking, Mending | Both katanas last longer, or get repaired by experience |
 
 Apart from Looting, the enchantments of the other katana don't count for the cuts, but they do for your clicks. They don't change the bleeding. You can put every enchantment on both katanas that an iron sword takes, with an enchanting table or with books in an anvil. Strength makes the cuts stronger too, and Weakness makes them weaker.
@@ -62,12 +62,12 @@ Whoever you only go past doesn't burn and isn't pushed, and neither is anybody w
 ## What it costs
 
 - **Half a drumstick** of food. Without any food it says "You are too hungry". In creative mode and in peaceful it costs no food.
-- Each of the two katanas wears out by **2**, and by 1 more for each enemy whom you hit. Unbreaking helps, and in creative mode it costs nothing. If one breaks, you still get to the end.
-- Then you need **10 seconds** until you can do it again. Dash Katanas show it in gray, and you hear a soft sound when they are ready. Other katanas don't help, and neither does dying, leaving or another dimension.
+- Each of the two Dash Katanas wears out by **2**, and by 1 more for each enemy whom you hit. Unbreaking helps, and in creative mode it costs nothing. If one breaks, you still get to the end.
+- Then you need **10 seconds** until you can do it again. Dash Katanas show it in gray, and you hear a soft sound when they are ready. Other Dash Katanas don't help, and neither does dying, leaving or another dimension.
 
 ## Different from Java
 
-- You use the katana instead of pressing T.
+- You use the Dash Katana instead of pressing T.
 - The server pushes you, not your own game. With a slow connection you start a moment later, and you stay unhurt until you are really there. That works for up to half a second. With a slower one than that, something can hurt you at the end of the way.
 - If you run while you dash, or if the server is slow, you get up to 7.7 blocks far.
 - A boat or a shulker is as solid as a block in Bedrock. You jump past it in one go if there is room behind it, and otherwise it stops you.

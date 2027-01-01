@@ -1,17 +1,18 @@
 # Crossed katanas
 
-With a [katana](katana.md) in each hand and the **Slash Katana** in your main hand you can cross them in front of you. For two and a half seconds the two blades stop what a shield would stop, and when they go down they shove your enemies back.
+With a **Slash Katana** in each hand you can cross them in front of you. For two and a half seconds the two blades stop what a shield would stop, and when they go down they shove your enemies back.
 
 ## How to do it
 
-Hold a Slash Katana in your main hand and any katana in the other one, and **use** it: right-click, the left trigger of a controller, or the button "Cross katanas" on a touch screen. Once is enough, you don't have to hold anything.
+Hold a [Slash Katana](katana.md) in each hand, and **use** it: right-click, the left trigger of a controller, or the button "Cross katanas" on a touch screen. Once is enough, you don't have to hold anything.
 
 - It starts at once, and it ends by itself after **2.5 seconds**. In the last half second the blades tremble a little.
 - You can use it in the air, or on anything that doesn't do something by itself. Doors, chests, buttons, villagers, boats, horses and pets go first.
 - On a **touch screen** a tap on the ground or on a wall does nothing, so nothing starts when your finger misses an enemy. The button works wherever you look.
 - You walk as fast as always and you can jump. You can't run, hit, dig or use anything meanwhile.
-- It ends earlier if you take a katana out of your hand, go to another dimension, die, or get stunned by a charged weapon or an electrified floor. There is no other way to stop it.
-- With only one katana there is nothing of this, and with a [Dash Katana](katanadash.md) in your main hand you dash instead. On a touch screen the button is there with a single katana too, and then it only says that you need one in each hand.
+- It ends earlier if you take one of the two out of your hand, also for another katana, and if you go to another dimension, die, or get stunned by a charged weapon or an electrified floor. There is no other way to stop it.
+- With two [Dash Katanas](katanadash.md) you dash instead. **With one of each you can do neither**, no matter which hand holds which, and it says "You need two of the same katana". Your clicks still are a swing, two cuts and three cuts then.
+- With only one katana there is nothing of this. On a touch screen the button is there with a single katana too, and then it only says that you need two of the same.
 
 ## What it stops
 
@@ -25,12 +26,12 @@ It doesn't stop what gets past a shield: anything from behind, falls, fire, drow
 
 For **each hit** that the blades stop:
 
-- each of the two katanas wears out by **2**. Unbreaking helps.
+- each of the two Slash Katanas wears out by **2**. Unbreaking helps.
 - you lose **half a drumstick** of food, at most 3 drumsticks each time that you cross them.
 
 Something that would do 10 damage or more counts as three hits, such as a creeper. Somebody who hits you again and again, like a slime, counts twice in a second at most. If nothing hits you, it costs nothing.
 
-If one of the katanas breaks, it is over, but that hit is still stopped. Without any food it doesn't start at all. In creative mode it costs nothing, and in peaceful it costs no food.
+If one of them breaks, it is over, but that hit is still stopped. Without any food it doesn't start at all. In creative mode it costs nothing, and in peaceful it costs no food.
 
 ## When the blades go down
 
@@ -44,12 +45,12 @@ After the 2.5 seconds you sweep the blades apart, and that **shoves every enemy 
 
 ## The rest afterwards
 
-Then you need **15 seconds** until you can do it again. Slash Katanas show it in gray, and you hear a soft sound when they are ready. Other katanas don't help, and neither does dying, leaving or another dimension. You can hit as always meanwhile, and the next click is the first one of the pattern.
+Then you need **15 seconds** until you can do it again. Slash Katanas show it in gray, and you hear a soft sound when they are ready. Other Slash Katanas don't help, and neither does dying, leaving or another dimension. You can hit as always meanwhile, and the next click is the first one of the pattern.
 
 ## Different from Java
 
-- You use the katana instead of pressing T.
-- If you use it in the air or with the button while the katanas rest, nothing says how long it still takes, because the game doesn't tell the add-on about it. You see the gray, and a click on a block says "Ready again in 7 seconds".
+- You use the Slash Katana instead of pressing T.
+- If you use it in the air or with the button while your Slash Katanas rest, nothing says how long it still takes, because the game doesn't tell the add-on about it. You see the gray, and a click on a block says "Ready again in 7 seconds".
 - If you hold the key for running, you still see the field of view of somebody who runs, but you are only as fast as somebody who walks, also while you jump.
 - An animal or a golem that is angry with you only counts as an enemy once it has hit you, or you have hit it.
 - Arrows from a crossbow with Piercing are stopped too, because the game doesn't tell which ones those are.

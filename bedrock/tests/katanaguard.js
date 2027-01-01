@@ -1188,20 +1188,19 @@ test("whoever hits them goes back a little", async (t) => {
 });
 
 test("arrows that only touch a side", async (t) => {
-    const player = await brave(t), wrong = [], passes = {}, seen = new Map();
-    const hooks = [world.beforeEvents.entityHurt.subscribe(({ hurtEntity, damageSource: { damagingProjectile: shot } }) => {
+    const player = await brave(t), wrong = [], passes = {};
+    /** Those that got through: from where and how fast they flew, and where they touched the player. One doesn't hear of the others here. @type {{from: number, fast: number, at: number[]}[]} */
+    let through = [];
+    const hook = world.beforeEvents.entityHurt.subscribe(({ hurtEntity, damageSource: { damagingProjectile: shot } }) => {
         if (hurtEntity.id !== player.id || !shot?.isValid) return;
-        const speed = shot.getVelocity(), { x, z } = shot.location, all = seen.get(shot.id) ?? { hits: [], passed: false };
-        all.hits.push({ tick: system.currentTick, from: Math.round(Math.atan2(speed.x, -speed.z) * 180 / Math.PI), fast: round(Math.hypot(speed.x, speed.z)), at: [round(x - player.location.x), round(z - player.location.z)] });
-        seen.set(shot.id, all);
-    }), world.afterEvents.entityHurt.subscribe(({ hurtEntity, damageSource: { damagingProjectile: shot } }) => {
-        if (hurtEntity.id === player.id && shot && seen.has(shot.id)) seen.get(shot.id).passed = true;
-    })];
-    t.cleanup.push(() => world.beforeEvents.entityHurt.unsubscribe(hooks[0]), () => world.afterEvents.entityHurt.unsubscribe(hooks[1]));
+        const speed = shot.getVelocity(), { x, z } = shot.location;
+        through.push({ from: round(Math.atan2(speed.x, -speed.z) * 180 / Math.PI), fast: round(Math.hypot(speed.x, speed.z)), at: [round(x - player.location.x), round(z - player.location.z)] });
+    });
+    t.cleanup.push(() => world.beforeEvents.entityHurt.unsubscribe(hook));
     let begins = -Infinity;
-    /** One arrow from somewhere, to a place so far beside the middle of the player. @param {number} angle @param {number} aside @param {number} far @param {boolean} isStraight whether it flies along, or comes from one place */
+    /** One arrow from somewhere, to a place so far beside the middle of the player. Tells how often it was stopped and how it got through, or nothing if it missed. @param {number} angle @param {number} aside @param {number} far @param {boolean} isStraight whether it flies along, or comes from one place */
     const shoot = async (angle, aside, far, isStraight, fast = 1.6) => {
-        if (system.currentTick - begins > 36) {
+        if (system.currentTick - begins > 32) {
             await cross(t, player);
             begins = system.currentTick;
         }
@@ -1210,31 +1209,34 @@ test("arrows that only touch a side", async (t) => {
         const goal = { x: 0.5 + side.x, z: 0.5 + side.z }, from = { x: 0.5 + back.x * far + (isStraight ? side.x : 0), z: 0.5 + back.z * far + (isStraight ? side.z : 0) };
         const arrow = t.dimension.spawnEntity(`${M}arrow`, t.at(from.x, 1.1, from.z)), long = Math.hypot(goal.x - from.x, goal.z - from.z);
         arrow.getComponent("minecraft:projectile").shoot({ x: (goal.x - from.x) / long * fast, y: 0.05, z: (goal.z - from.z) / long * fast });
-        const { id } = arrow;
-        for (let i = 0; i < 9 && !seen.get(id); i++) await t.wait(1);
+        const before = wearOf(player)[0], stopped = () => (wearOf(player)[0] - before) / 2;
+        through = [];
+        for (let i = 0; i < 9 && !through.length && !stopped(); i++) await t.wait(1);
+        // It can come back
         await t.wait(4);
         if (arrow.isValid) arrow.remove();
-        const all = seen.get(id);
+        if (!through.length && !stopped()) return undefined;
         // Whoever was hurt can't be hurt again for a moment
-        if (all?.passed) {
+        if (through.length) {
             await t.wait(8);
             healthOf(player).resetToMaxValue();
         }
-        return all;
+        return { aside, stopped: stopped(), through };
     };
-    for (const angle of [0, 30, 45, 60, 85, -30, -60, -85, 95, 110, 135, 180]) for (const [name, far, isStraight] of /** @type {[string, number, boolean][]} */ ([["along", 5, true], ["from 2", 2, false], ["from 6", 6, false]])) {
+    for (const angle of [0, 30, 45, 60, 85, -30, -60, -85, 95, 110, 135, 180]) for (const [name, far, isStraight, fast] of /** @type {[string, number, boolean, number?][]} */ ([["along", 5, true], ["from 2", 2, false], ["from 6", 6, false], ["fast, from 6", 6, false, 3.2]])) {
         const found = [];
         for (const aside of [-0.5, -0.38, -0.2, 0.2, 0.38, 0.5, 0]) {
-            const all = await shoot(angle, aside, far, isStraight);
-            if (all) found.push({ aside, passed: all.passed, hits: all.hits });
+            const all = await shoot(angle, aside, far, isStraight, fast);
+            if (all) found.push(all);
         }
-        passes[`${angle} ${name}`] = `${found.filter(({ passed }) => passed).length}/${found.length}`;
-        t.log(angle, name, found.map(({ aside, passed, hits }) => `${aside}${passed ? " PASSES" : ""} ${hits.map(({ tick, from, fast, at }) => `${tick - hits[0].tick}:${from}deg ${fast} at ${at}`).join(" | ")}`).join("; "));
-        if (Math.abs(angle) < 90 && found.some(({ passed }) => passed)) wrong.push(`${angle} ${name}`);
+        const passed = found.filter(({ through }) => through.length);
+        passes[`${angle} ${name}`] = `${passed.length} of ${found.length}`;
+        t.log(angle, name, found.map(({ aside, stopped, through }) => `${aside}: ${stopped}${through.map(({ from, fast, at }) => ` THROUGH ${from} deg ${fast} at ${at}`).join()}`).join("; "));
+        if (Math.abs(angle) < 90 ? passed.length || found.some(({ stopped }) => stopped !== 1) : angle === 180 && passed.length < found.length) wrong.push(`${angle} ${name}`);
         t.ok(found.length >= 5, `only ${found.length} of the arrows ${angle} ${name} hit`);
     }
     t.log("so many of the arrows got through", passes);
-    t.equal(wrong.join(), "", "where arrows from the front got through");
+    t.equal(wrong.join(), "", "where it goes wrong");
 }, { ticks: 9000 });
 
 test("arrows bounce off", async (t) => {

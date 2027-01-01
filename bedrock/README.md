@@ -21,8 +21,8 @@ Mushroom huts, coffee trees, cafés, ferrite caves, Colories and corn mazes only
 | Hammer: ground slam | Tap T | Sneak in the air, close to the ground |
 | Hammer: leap | Tap T twice | Sneak and jump |
 | Hammer: lightning bolt | Hold T | Hold use for 2 seconds and let go |
-| Cross two katanas to block | Tap T | Use the Slash Katana, with a katana in each hand |
-| Cross two katanas and dash | Tap T | Use the Dash Katana, with a katana in each hand |
+| Cross two Slash Katanas to block | Tap T | Hold one in each hand and use it |
+| Cross two Dash Katanas and dash | Tap T | Hold one in each hand and use it |
 | To the mushroom hut | `/teleport mushroom_hut` | `/mushroom_hut` |
 | To the café | `/teleport cafe` | `/cafe` |
 | To the ferrite cave | `/teleport ferrite_cave` | `/ferritecave` |

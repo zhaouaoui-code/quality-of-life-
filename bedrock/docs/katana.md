@@ -1,6 +1,6 @@
 # The katanas
 
-Swords out of **purest iron**, and the only ones that are worth holding in both hands. There are two: the **Slash Katana** with a golden guard, and the **Dash Katana** with a green and brown handle. They cut in the same way. But with one in each hand you can also cross them, and then the Slash Katana in your main hand [blocks](katanaguard.md), and the Dash Katana [dashes through your enemies](katanadash.md).
+Swords out of **purest iron**, and the only ones that are worth holding in both hands. There are two: the **Slash Katana** with a golden guard, and the **Dash Katana** with a green and brown handle. They cut in the same way. But with two of the same kind you can also cross them: two Slash Katanas [block](katanaguard.md), and two Dash Katanas [dash through your enemies](katanadash.md).
 
 ## Purest iron
 
@@ -71,7 +71,7 @@ The pattern goes on if your next click hits somebody within a second and a half,
 - Whoever raises a shield in time stops a cut with it, and the shield has to bear that one.
 - Things that one click breaks, such as boats and armor stands, get just one hit, and they don't count for the pattern.
 
-**To block** with both of them, use the Slash Katana: see [Crossed katanas](katanaguard.md). **To dash**, use the Dash Katana: see [The Dash Katana](katanadash.md).
+**To block**, hold two Slash Katanas and use one: see [Crossed katanas](katanaguard.md). **To dash**, hold two Dash Katanas and use one: see [The Dash Katana](katanadash.md). With one of each you can't do either, only swing and cut.
 
 ## Different from Java
 
