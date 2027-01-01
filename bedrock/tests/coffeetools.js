@@ -29,7 +29,7 @@ export const carriedMetal = async (t, player) => (await ask(t, { player: player.
 export const metalAt = async (t, { dimension, location }) => (await ask(t, { dimension: dimension.id, ...location })).metal;
 
 /**
- * Lets somebody hold the button like on a real screen: first the block is asked, then the item is used, and when that ends the game begins with a new click.
+ * Lets somebody hold the button: it clicks on what they look at again and again, and the item is used, as often as that ends by itself.
  * Returns what lets go of it again.
  */
 export function press(t, player) {
@@ -43,28 +43,19 @@ export function press(t, player) {
         world.afterEvents.itemStopUse.unsubscribe(stopped);
     };
     t.cleanup.push(release);
-    // A simulated player needs a break between two things that it does
-    const often = async (action) => {
-        for (let i = 0; i < 20 && !isOver && !isUsing && !action(); i++) await t.wait(1);
-    };
+    player.startBuild(player.selectedSlotIndex);
     const held = (async () => {
         while (!isOver) {
-            if (!isUsing) {
-                const seen = player.getBlockFromViewDirection({ maxDistance: 12 });
-                if (seen) await often(() => player.useItemInSlotOnBlock(player.selectedSlotIndex, seen.block.location, seen.face));
-                await t.wait(1);
-                if (isPan(inHand(player))) await often(() => player.useItemInSlot(player.selectedSlotIndex));
-                await t.wait(3);
-            }
-            await t.wait(1);
+            await t.wait(3);
+            if (!isOver && !isUsing && isPan(inHand(player))) player.useItemInSlot(player.selectedSlotIndex);
         }
     })();
     return async () => {
         release();
         await held;
+        player.stopBuild();
         player.stopUsingItem();
-        player.stopInteracting();
-        await t.wait(15);
+        await t.wait(2);
     };
 }
 /** One click on a block, for as long as the game needs to see it. */

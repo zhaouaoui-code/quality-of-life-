@@ -30,8 +30,8 @@ const REACH = 6;
 const STEPS = 12;
 /** How high a pan is. */
 const HEIGHT = 0.25;
-/** When something comes into a pan, the game can end the use. Whoever still holds the button then clicks again, at least every so many ticks. */
-const HELD = 12;
+/** When something comes into a pan, the game can end the use. Whoever still holds the button then clicks again, at least every so many ticks, also with a slow connection. */
+const HELD = 20;
 
 /** @type {Record<Direction, Vector3>} */
 const NEXT = {
@@ -41,7 +41,7 @@ const NEXT = {
 
 /** Who holds the button with a pan, in which slot it is, which block they look at, for how many ticks, and what there can be in it. @type {Map<string, {player: Player, slot: number, at?: string, ticks: number, deposit?: Deposit}>} */
 const sifting = new Map();
-/** Until when a click only means that somebody still holds the button. @type {Map<string, number>} */
+/** Until when a click can come from a button that somebody held when they found something. @type {Map<string, number>} */
 const holding = new Map();
 
 /** Whether the game leaves it to putDown() to place a pan next to this block. @param {Block} block */
@@ -49,9 +49,13 @@ export const isLoose = (block) => block.hasTag("sand") || block.hasTag("gravel")
 /** @param {Player} player @param {Block} block */
 export const canSift = (player, block) => block.typeId in GROUND && mayBuild(player) && depositAt(block) !== undefined;
 
-/** Whether this click only comes because somebody goes on holding the button after a find. They don't want to put the pan down on the next best block. @param {Player} player */
-export function stillHolds(player) {
-    if (system.currentTick > (holding.get(player.id) ?? -1)) return false;
+/**
+ * Whether this click only comes because somebody goes on holding the button while they sift, or after a find. They don't want to put the pan down on the next best block.
+ * @param {Player} player @param {boolean} isFirstEvent whether they have just pressed it. That always means something, however soon it comes after a find.
+ */
+export function stillHolds(player, isFirstEvent) {
+    if (isFirstEvent) holding.delete(player.id);
+    if (isFirstEvent || !(sifting.has(player.id) || system.currentTick <= (holding.get(player.id) ?? -1))) return false;
     holding.set(player.id, system.currentTick + HELD);
     return true;
 }

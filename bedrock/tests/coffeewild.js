@@ -404,10 +404,12 @@ test("nothing in other rivers", async (t) => {
             look(above).setType("minecraft:water");
             player.lookAtBlock(block);
             await t.wait(5);
-            const letGo = press(t, player);
+            player.useItemInSlot(0);
             await t.wait(60);
-            await letGo();
-            t.equal(`${look(block).typeId} ${look(above).typeId}`, `minecraft:${ground} ${PAN}`, `on ${ground}`);
+            player.stopUsingItem();
+            t.equal(look(block).typeId, `minecraft:${ground}`, `holding the button on ${ground}`);
+            await click(t, player, block);
+            t.equal(`${look(block).typeId} ${look(above).typeId}`, `minecraft:${ground} ${PAN}`, `a click on ${ground}`);
         }
         t.equal(pansOf(player), 2, "pans left");
         const start = Date.now();

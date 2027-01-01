@@ -44,7 +44,8 @@ It works through the water: stand in it, swim, or reach in from the shore.
 Nothing else gets it out, except breaking the Pan where it stands. A Pan holds 64 of each, and what no longer fits falls down beside you. While there is metal in it, no berries go in, and it can't become a French Press.
 If you pan with a whole stack, one Pan keeps what you find, and the others go into your inventory.
 
-Sneak to put the Pan down on sand or gravel where there is something. On everything else, and in all other places, using it puts it down as usual. The Pan doesn't wear out. Visitors and players in adventure mode can't pan.
+Sneak to put the Pan down on sand or gravel where there is something. On everything else, and in all other places, using it puts it down as usual.
+As long as you hold on while panning, the Pan stays in your hand, whatever you look at. Press again to put it down. The Pan doesn't wear out. Visitors and players in adventure mode can't pan.
 
 ## Different from Java
 

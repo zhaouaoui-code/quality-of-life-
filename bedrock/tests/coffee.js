@@ -358,8 +358,6 @@ async function find(t, player, found) {
 async function holdFilled(t, player, found) {
     t.hold(player, PAN);
     await find(t, player, found);
-    // For a moment after a find the game can't know whether the button is still held
-    await t.wait(15);
 }
 const carriedMetal = async (t, player) => (await carriedBy(t, player)).join("/");
 const chestAt = (t, x, y, z) => t.block(x, y, z).getComponent("minecraft:inventory").container;
@@ -475,22 +473,28 @@ test("holding the button with a pan with metal", async (t) => {
     t.log(events);
     player.stopUsingItem();
     await t.wait(20);
-    // somebody who still holds the button doesn't put it down on the next best block
-    t.set(0, 0, 2, "minecraft:stone");
-    player.lookAtBlock(t.at(0, 0, 2));
-    await t.wait(4);
-    await find(t, player, [0, 0, 1, 0, 0]);
-    let clicks = 0;
-    for (let i = 0; i < 50; i++) {
-        if (player.useItemInSlotOnBlock(0, t.at(0, 0, 2), Direction.Up)) clicks++;
-        await t.wait(1);
+    // somebody who still holds the button doesn't put it down on the next best block, but as soon as they press it again
+    for (const found of [undefined, [0, 0, 1, 0, 0]]) {
+        t.hold(player, PAN);
+        player.lookAtLocation(t.at(0.5, 20, 3));
+        await t.wait(5);
+        player.startBuild(0);
+        await t.wait(5);
+        if (found) await find(t, player, found);
+        player.lookAtBlock(t.at(0, -1, 2));
+        await t.wait(50);
+        // Without a find it is like any other block
+        t.equal(`${t.block(0, 0, 2).typeId} ${await carriedMetal(t, player)}`, found ? `minecraft:air ${found.join("/")}` : `${PAN} 0/0/0/0/0`, `while the button is held, and ${found ? "something" : "nothing"} was found`);
+        player.stopBuild();
+        if (found) {
+            await t.wait(3);
+            await t.until(() => player.useItemInSlotOnBlock(0, t.at(0, -1, 2), Direction.Up), 20, "a new click");
+            await t.wait(2);
+            t.equal(await metalIn(t, 0, 0, 2), found.join("/"), "a new click");
+        }
+        t.set(0, 0, 2, "minecraft:air");
+        await t.wait(10);
     }
-    t.ok(clicks > 2, `only ${clicks} clicks`);
-    t.equal(`${t.block(0, 1, 2).typeId} ${await carriedMetal(t, player)}`, "minecraft:air 0/0/8/0/0", "while the button is held");
-    player.stopUsingItem();
-    await t.wait(20);
-    await use(t, player, 0, 0, 2);
-    t.equal(await metalIn(t, 0, 1, 2), "0/0/8/0/0", "a new click");
     // and doesn't empty it at once
     await holdFilled(t, player, [0, 0, 3, 0, 0]);
     player.lookAtBlock(t.at(0, -1, 3));
@@ -516,9 +520,9 @@ test("letting go after something was found", async (t) => {
     const isOpen = () => t.block(0, 0, 2).permutation.getState("open_bit");
     t.set(0, 0, 2, "minecraft:trapdoor");
     t.set(2, -1, 2, "minecraft:sand");
-    for (const [before, what] of [[[0, 0, 0, 0, 0], "a pan that looks different now"], [[0, 0, 1, 0, 0], "a pan that looks the same"]]) {
+    for (const [before, what] of [[0, "a pan that looks different now"], [1, "a pan that looks the same"]]) {
         t.hold(player, PAN);
-        if (before.some((amount) => amount)) await find(t, player, before);
+        if (before) await find(t, player, [0, 0, before, 0, 0]);
         await t.wait(20);
         player.lookAtLocation(t.at(0.5, 8, 6));
         await t.wait(3);
@@ -554,7 +558,6 @@ test("metal in creative mode", async (t) => {
         t.hold(player, PAN, 3);
         await find(t, player, [1, 0, 9, 0, 0]);
         t.equal(`${await carriedMetal(t, player)} ${t.carried(player, PAN)}`, "1/0/9/0/0 2", "one pan has it");
-        await t.wait(15);
         await use(t, player, x, -1, 2);
         t.equal(`${await metalIn(t, x, 0, 2)} ${t.held(player)?.typeId} ${t.held(player)?.amount}`, `1/0/9/0/0 ${PAN} 1`, `the pan in the hand is empty ${where}`);
     }
@@ -638,13 +641,11 @@ test("pans with metal and Silk Touch", async (t) => {
     }
     // until they lie on one pile
     await t.wait(40);
-    const lying = t.entities("minecraft:item").map((item) => item.getComponent("minecraft:item").itemStack).map((stack) => `${stack.typeId} ${stack.amount}`).join();
-    t.log("lying there", lying);
+    t.equal(`${t.dropped(PAN)} ${t.dropped(METAL_PAN)}`, "2 0", "normal pans, and others that a hopper could take");
     for (const item of t.entities("minecraft:item")) item.teleport(player.location);
     await t.until(() => t.entities("minecraft:item").length === 0, 100, "everything is picked up");
     await t.wait(2);
     t.equal(`${t.carried(player, PAN)} ${pocketed(t, player)}`, "2 2/0/21/6/0", "all of it");
-    t.ok(!lying.includes(METAL_PAN), "a hopper could get the block itself");
 }, { ticks: 500 });
 
 test("two players at one pan with metal", async (t) => {

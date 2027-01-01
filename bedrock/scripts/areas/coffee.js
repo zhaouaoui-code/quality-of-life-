@@ -27,7 +27,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry, itemComponentRe
 world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
     const { block, blockFace, isFirstEvent, itemStack: stack, player } = event;
     if (event.cancel || !stack) return;
-    if (isPan(stack.typeId) && stillHolds(player)) {
+    if (isPan(stack.typeId) && stillHolds(player, isFirstEvent)) {
         if (!canSift(player, block) || player.isSneaking) event.cancel = true;
     } else if (block.typeId === METAL_PAN ? !player.isSneaking : block.typeId === PAN && takes(player, block, stack)) {
         event.cancel = true;
@@ -44,11 +44,20 @@ world.afterEvents.itemStartUse.subscribe(({ itemStack, source }) => {
 });
 world.afterEvents.itemStopUse.subscribe(({ source }) => stopSifting(source.id));
 every(1, sift);
-// Whoever picks the block with metal in creative mode gets a normal pan
+// The block with metal is no item that anybody should have. Whoever picks it in creative mode gets a normal pan
 world.afterEvents.playerInventoryItemChange.subscribe(({ player, slot }) => {
-    const inSlot = player.getComponent("minecraft:inventory")?.container?.getSlot(slot);
-    if (inSlot?.getItem()?.typeId === METAL_PAN) inSlot.setItem(new ItemStack(PAN));
+    const inSlot = player.getComponent("minecraft:inventory")?.container?.getSlot(slot), stack = inSlot?.getItem();
+    if (stack?.typeId === METAL_PAN) inSlot?.setItem(new ItemStack(PAN, stack.amount));
 }, { includeItems: [METAL_PAN] });
+// and with Silk Touch the game drops the block itself instead of what its loot table says
+world.afterEvents.playerBreakBlock.subscribe(({ block, dimension }) => {
+    for (const item of dimension.getEntities({ type: "minecraft:item", location: block.center(), maxDistance: 2 })) {
+        const stack = item.getComponent("minecraft:item")?.itemStack;
+        if (stack?.typeId !== METAL_PAN) continue;
+        item.remove();
+        dimension.spawnItem(new ItemStack(PAN, stack.amount), block.center());
+    }
+}, { blockTypes: [METAL_PAN] });
 
 everyPlayer(1, rush);
 everyPlayer(20, countRush);
