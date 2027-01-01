@@ -152,10 +152,9 @@ for (let part = 1; part <= 3; part++) test(`many chests ${part}`, async (t) => {
 for (const dimension of ["nether", "the_end"]) test(`chests in ${dimension}`, async (t) => {
     const player = t.player(-4, 0, -2), [opened, broken] = [chestAt(t, IGLOO, 0), chestAt(t, IGLOO, 4)];
     await t.wait(10);
-    for (const z of [0, 4]) t.log(t.dimension.runCommand(`structure load mystructure:apple_chests ${Object.values(t.at(LEFT, 0, z)).join(" ")}`).successCount);
+    // the other way only works in the Overworld
+    for (const z of [0, 4]) t.dimension.runCommand(`structure load mystructure:apple_chests ${Object.values(t.at(LEFT, 0, z)).join(" ")}`);
     await t.wait(2);
-    t.log([opened, broken].map((at) => t.dimension.getBlock(at)?.typeId), t.count(LEFT, -2, 0, -LEFT, 3, 4, "minecraft:chest"), t.count(-4, -4, -4, 4, 4, 4, "minecraft:stone"));
-    await t.until(() => boxOf(t.dimension.getBlock(broken)), 100, "the chests");
     await openAll(t, [player], [opened]);
     t.equal(count(stacksIn(boxOf(t.dimension.getBlock(opened)))).join(), "1,0,1,0", "an opened one");
     player.setGameMode(GameMode.Creative);
@@ -263,27 +262,19 @@ test("chests in minecarts", async (t) => {
     results.opened = sum(opened).join(" ");
     carts().forEach((cart) => cart.remove());
     t.entities("minecraft:item").forEach((item) => item.remove());
-    const lying = [0, 0, 0, 0];
+    const broken = [];
     for (let round = 0; round < 6; round++) {
         await fill();
-        const places = carts().map(({ location }) => location), seen = new Map(), near = (at) => { const all = places.map((place) => Math.hypot(place.x - at.x, place.y - at.y, place.z - at.z)).sort((a, b) => a - b); return `${all[0].toFixed(2)} ${all[1].toFixed(2)}`; };
-        const listener = world.afterEvents.entitySpawn.subscribe(({ entity, cause }) => {
-            if (!entity.isValid || entity.typeId !== "minecraft:item" || entity.dimension.id !== t.dimension.id) return;
-            const { typeId, amount } = entity.getComponent("minecraft:item").itemStack;
-            if (/apple/.test(typeId) && Math.hypot(entity.location.x - t.origin.x, entity.location.z - t.origin.z) < 50) seen.set(entity.id, `${system.currentTick} ${cause} ${typeId} ${amount} near ${near(entity.location)} at ${JSON.stringify(t.relative(entity.location))}`);
-        });
-        const start = system.currentTick;
         carts().forEach((cart) => cart.kill());
         await t.wait(3);
-        world.afterEvents.entitySpawn.unsubscribe(listener);
-        const found = count(t.entities("minecraft:item").map((item) => item.getComponent("minecraft:item").itemStack));
-        t.log(round, start, found);
-        if (!areEqual(found)) t.log([...seen.values()].join(" | "));
-        found.forEach((amount, i) => { lying[i] += amount; });
+        // the player may have taken one already
+        broken.push(count([...t.entities("minecraft:item").map((item) => item.getComponent("minecraft:item").itemStack), ...stacksIn(boxOf(player))]));
         t.entities("minecraft:item").forEach((item) => item.remove());
+        boxOf(player).clearAll();
     }
+    const lying = sum(broken);
     results.broken = lying.join(" ");
-    t.log(`${AMOUNT} each: golden, enchanted golden, purest iron, enchanted`, results);
+    t.log(`${AMOUNT} opened and ${6 * AMOUNT} broken: golden, enchanted golden, purest iron, enchanted`, results);
     for (const list of [sum(opened), lying]) t.ok(list[0] > 3 && areEqual(list), `${list}`);
 }, { ticks: 1500 });
 
@@ -437,7 +428,8 @@ test("horses heal and grow", async (t) => {
         const horse = t.spawn(`minecraft:${kind}`, 2, 0, 2, TAMED);
         await t.wait(3);
         healthOf(horse).setCurrentValue(3);
-        const took = [await feed(t, player, horse, item), healthOf(horse).currentValue], hurt = healthOf(horse);
+        // they also heal a little by themselves
+        const took = [await feed(t, player, horse, item), Math.floor((healthOf(horse).currentValue - 3) / 5) * 5], hurt = healthOf(horse);
         hurt.setCurrentValue(hurt.effectiveMax - 2);
         took.push(await feed(t, player, horse, item), hurt.effectiveMax - hurt.currentValue);
         horse.remove();

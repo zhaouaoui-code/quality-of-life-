@@ -81,7 +81,7 @@ function scatter(items, known) {
 /** @param {Dimension} dimension @param {Vector3} block */
 const itemsIn = (dimension, block) => dimension.getEntities({ type: ITEM, location: block, volume: { x: 1, y: 1, z: 1 } });
 /** @param {Dimension} dimension @param {Vector3} location */
-const itemsAround = (dimension, location) => dimension.getEntities({ type: ITEM, location, maxDistance: 3 });
+const itemsAround = (dimension, location) => dimension.getEntities({ type: ITEM, location, maxDistance: 2 });
 /** @param {Entity[]} items */
 const idsOf = (items) => new Set(items.map(({ id }) => id));
 
