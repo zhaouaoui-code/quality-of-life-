@@ -1519,10 +1519,11 @@ final class CavePlan {
 		double size = Math.clamp((reach - 11) / 47, 0, 1);
 		long wanted = Math.round(3.2 + 24 * size * (1 - 0.35 * size) + between(-0.7, 0.7));
 
-		for (int attempt = 0; ores.size() < wanted && attempt < 900; attempt++) {
+		for (int attempt = 0; ores.size() < wanted && attempt < 1200; attempt++) {
 			int[] wall = wall(hollows[random.nextInt(count)], SIDES[random.nextInt(6)]);
 
-			if (!isNear(veins, wall[0], wall[1], wall[2], 6) && !isNear(ores, wall[0], wall[1], wall[2], attempt < 500 ? 12 : 9)
+			// Where there isn't much space they lie nearer to each other.
+			if (!isNear(veins, wall[0], wall[1], wall[2], attempt < 400 ? 6 : attempt < 800 ? 4.5 : 3) && !isNear(ores, wall[0], wall[1], wall[2], attempt < 400 ? 12 : attempt < 800 ? 9 : 7)
 					&& (look != CaveLook.SPIKE || Math.hypot(wall[0] - showX, wall[2] - showZ) > 8)) {
 				patch(wall);
 			}

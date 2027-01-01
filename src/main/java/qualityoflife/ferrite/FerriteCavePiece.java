@@ -41,6 +41,8 @@ public class FerriteCavePiece extends StructurePiece {
 	private static final int TOPSOIL = 6;
 	/** Of geodes and of the rooms with a spawner. If they belong to a chunk that was finished earlier, they may reach into this one already. */
 	private static final Set<Block> BUILT = Set.of(Blocks.SPAWNER, Blocks.CHEST, Blocks.COBBLESTONE, Blocks.MOSSY_COBBLESTONE, Blocks.SMOOTH_BASALT, Blocks.CALCITE, Blocks.AMETHYST_BLOCK, Blocks.BUDDING_AMETHYST);
+	/** What lush caves and pale gardens of chunks that were finished earlier have laid on the ground of this one, with plants on it. */
+	private static final Set<Block> GROWN = Set.of(Blocks.MOSS_BLOCK, Blocks.PALE_MOSS_BLOCK, Blocks.ROOTED_DIRT);
 	/** From anywhere in them one of their walls or the floor is nearer than this. */
 	private static final int BUILT_SIZE = 4;
 
@@ -129,22 +131,22 @@ public class FerriteCavePiece extends StructurePiece {
 	public void postProcess(WorldGenLevel level, StructureManager structures, ChunkGenerator generator, RandomSource random, BoundingBox box, ChunkPos chunkPos, BlockPos origin) {
 		ChunkAccess chunk = level.getChunk(chunkPos.x(), chunkPos.z());
 		byte[] kinds = new byte[model.sizeY];
-		List<BlockPos> dug = new ArrayList<>();
+		List<BlockPos> gone = new ArrayList<>();
 
 		for (int x = Math.max(box.minX(), model.minX - CaveModel.MARGIN); x <= Math.min(box.maxX(), model.minX + model.sizeX + CaveModel.MARGIN); x++) {
 			for (int z = Math.max(box.minZ(), model.minZ - CaveModel.MARGIN); z <= Math.min(box.maxZ(), model.minZ + model.sizeZ + CaveModel.MARGIN); z++) {
 				model.column(x, z, kinds);
-				new Column(level, chunk, x, z, kinds).make(dug);
+				new Column(level, chunk, x, z, kinds).make(gone);
 			}
 		}
 
-		dropLoose(level, chunk, dug);
-		dropHanging(level, dug);
+		dropLoose(level, chunk, gone);
+		dropHanging(level, gone);
 	}
 
-	/** Takes away what grew on the rock that is gone, such as dripstone that reached over from another chunk. */
-	private static void dropHanging(WorldGenLevel level, List<BlockPos> dug) {
-		ArrayDeque<BlockPos> holes = new ArrayDeque<>(dug);
+	/** Takes away what grew on the rock or the earth that is gone, such as dripstone that reached over from another chunk. */
+	private static void dropHanging(WorldGenLevel level, List<BlockPos> gone) {
+		ArrayDeque<BlockPos> holes = new ArrayDeque<>(gone);
 
 		while (!holes.isEmpty()) {
 			BlockPos hole = holes.poll();
@@ -164,12 +166,12 @@ public class FerriteCavePiece extends StructurePiece {
 	/**
 	 * Takes away small rocks that are left between this cave and others, and that nothing holds.
 	 *
-	 * @param dug all places where there is air now and was none before
+	 * @param gone all places where there is air now and was none before, and those where rock took the place of earth
 	 */
-	private void dropLoose(WorldGenLevel level, ChunkAccess chunk, List<BlockPos> dug) {
+	private void dropLoose(WorldGenLevel level, ChunkAccess chunk, List<BlockPos> gone) {
 		Set<BlockPos> known = new HashSet<>();
 
-		for (BlockPos hole : List.copyOf(dug)) {
+		for (BlockPos hole : List.copyOf(gone)) {
 			for (Direction direction : Direction.values()) {
 				BlockPos start = hole.relative(direction);
 
@@ -201,7 +203,7 @@ public class FerriteCavePiece extends StructurePiece {
 
 				if (isLoose) {
 					rock.forEach(pos -> level.setBlock(pos, CAVE_AIR, Block.UPDATE_CLIENTS));
-					dug.addAll(rock);
+					gone.addAll(rock);
 				} else {
 					known.addAll(rock);
 				}
@@ -295,7 +297,7 @@ public class FerriteCavePiece extends StructurePiece {
 			level.setBlock(pos, state, Block.UPDATE_CLIENTS);
 		}
 
-		private void make(List<BlockPos> dug) {
+		private void make(List<BlockPos> gone) {
 			int highest = model.minY + model.sizeY - 1;
 
 			while (highest >= model.minY && kind(highest) != CaveModel.OPEN) {
@@ -311,9 +313,9 @@ public class FerriteCavePiece extends StructurePiece {
 				byte kind = isOpen && y > highest ? CaveModel.OPEN : kind(y);
 
 				if (kind == CaveModel.LAND) {
-					keep(state);
+					keep(state, gone);
 				} else if (isLand(state) || state.isAir() || !state.getFluidState().isEmpty()) {
-					change(state, kind, dug);
+					change(state, kind, gone);
 				}
 			}
 
@@ -322,25 +324,29 @@ public class FerriteCavePiece extends StructurePiece {
 			}
 
 			if (isPale) {
-				keepTreesBack();
+				keepTreesBack(gone);
 			}
 
 			raiseSpike();
 		}
 
 		/** What lies around the cave. */
-		private void keep(BlockState state) {
+		private void keep(BlockState state, List<BlockPos> gone) {
 			if (!state.getFluidState().isEmpty()) {
 				if (model.isBesideCave(pos.getX(), pos.getY(), pos.getZ())) {
 					set(Ferrite.FERRITE.defaultBlockState());
 				}
-			} else if (pos.getY() <= ground - CaveModel.THIN && (isRock(state) || state.is(BlockTags.SUBSTRATE_OVERWORLD) && pos.getY() < ground - TOPSOIL)
-					&& model.isFerrite(pos.getX(), pos.getY(), pos.getZ())) {
+			} else if (pos.getY() <= ground - CaveModel.THIN && (isRock(state) || state.is(BlockTags.SUBSTRATE_OVERWORLD) && !GROWN.contains(state.getBlock()) && pos.getY() < ground - TOPSOIL)
+					&& (model.isFerrite(pos.getX(), pos.getY(), pos.getZ()) || model.isEnclosed(pos.getX(), pos.getY(), pos.getZ()))) {
 				set(Ferrite.FERRITE.defaultBlockState());
+
+				if (!isRock(state)) {
+					gone.add(pos.immutable());
+				}
 			}
 		}
 
-		private void change(BlockState state, byte kind, List<BlockPos> dug) {
+		private void change(BlockState state, byte kind, List<BlockPos> gone) {
 			if (state.isAir() && (kind == CaveModel.WATER || kind == CaveModel.ROCK) && isBuilt()) {
 				return;
 			}
@@ -352,7 +358,7 @@ public class FerriteCavePiece extends StructurePiece {
 				case CaveModel.AIR, CaveModel.OPEN -> {
 					if (!state.isAir() && (kind == CaveModel.OPEN || pos.getY() < ground - CaveModel.THIN)) {
 						set(CAVE_AIR);
-						dug.add(pos.immutable());
+						gone.add(pos.immutable());
 					}
 				}
 				case CaveModel.WATER -> set(Blocks.WATER.defaultBlockState());
@@ -378,7 +384,7 @@ public class FerriteCavePiece extends StructurePiece {
 				default -> {
 					if (!state.getFluidState().isEmpty()) {
 						set(Ferrite.FERRITE.defaultBlockState());
-					} else if (isSolid && (kind != CaveModel.MOSS || pos.getY() < ground)) {
+					} else if (isSolid && !GROWN.contains(state.getBlock()) && (kind != CaveModel.MOSS || pos.getY() < ground)) {
 						set(switch (kind) {
 							case CaveModel.IRON -> Ferrite.IRON_FERRITE.defaultBlockState();
 							case CaveModel.THERMITE -> Ferrite.THERMITE.defaultBlockState();
@@ -387,6 +393,10 @@ public class FerriteCavePiece extends StructurePiece {
 							case CaveModel.ORE -> ore(pos);
 							default -> Ferrite.FERRITE.defaultBlockState();
 						});
+
+						if (!isRock(state)) {
+							gone.add(pos.immutable());
+						}
 					}
 				}
 			}
@@ -399,7 +409,7 @@ public class FerriteCavePiece extends StructurePiece {
 		}
 
 		/** The trunks of pale oaks are two blocks wide, and only the first one of each needs earth. So there is rock where the others would hang over an edge. */
-		private void keepTreesBack() {
+		private void keepTreesBack(List<BlockPos> gone) {
 			pos.setY(ground);
 
 			while (pos.getY() > model.minY && !chunk.getBlockState(pos).isSolidRender()) {
@@ -408,6 +418,7 @@ public class FerriteCavePiece extends StructurePiece {
 
 			if (chunk.getBlockState(pos).is(BlockTags.SUBSTRATE_OVERWORLD) && IntStream.rangeClosed(1, 3).anyMatch(i -> model.openFloor(pos.getX() + (i & 1), pos.getZ() + (i >> 1)) < pos.getY() - 1)) {
 				set(Ferrite.FERRITE.defaultBlockState());
+				gone.add(pos.immutable());
 			}
 		}
 

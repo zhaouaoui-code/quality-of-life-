@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
@@ -18,9 +19,12 @@ import net.minecraft.world.entity.player.ChatVisiblity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
+
+import org.jspecify.annotations.Nullable;
 
 import qualityoflife.QualityOfLife;
 import qualityoflife.ferrite.CaveLook;
@@ -28,7 +32,7 @@ import qualityoflife.ferrite.FerriteCavePiece;
 
 /** What is needed to play in the ferrite caves of a real world. */
 abstract class CavePlaythrough extends Playthrough {
-	private static final int RADIUS = 480;
+	protected static final int RADIUS = 480;
 	/** Below cherry groves. */
 	protected List<FerriteCavePiece> caves = List.of();
 	/** Below pale gardens. */
@@ -103,8 +107,11 @@ abstract class CavePlaythrough extends Playthrough {
 				player().setGameMode(GameType.SPECTATOR);
 				Vec3 top = show.add(0.0, 1.5, 0.0);
 				// Where no tree is in front of it.
-				Vec3 pos = IntStream.range(0, 96).mapToObj(i -> show.add(Vec3.directionFromRotation(0.0F, i * 15.0F).scale(18.0 - 2.5 * (i / 24))).add(0.0, 10.0 + 3.0 * (i / 24), 0.0))
-						.max(Comparator.comparingDouble(eyes -> level.clip(new ClipContext(eyes, top, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty())).getLocation().distanceToSqr(eyes) - top.distanceToSqr(eyes))).orElseThrow();
+				Vec3 pos = Stream.concat(IntStream.range(0, 96).mapToObj(i -> show.add(Vec3.directionFromRotation(0.0F, i * 15.0F).scale(18.0 - 2.5 * (i / 24))).add(0.0, 10.0 + 3.0 * (i / 24), 0.0)),
+						// Or from below the crowns.
+						IntStream.range(0, 96).mapToObj(i -> show.add(Vec3.directionFromRotation(0.0F, i * 15.0F).scale(14.0 - 2.0 * (i / 24))).add(0.0, 5.0 - i / 24, 0.0)))
+						.max(Comparator.comparingDouble(eyes -> level.clip(new ClipContext(eyes, top, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty())).getLocation().distanceToSqr(eyes) - top.distanceToSqr(eyes)
+								- 500.0 * BlockPos.betweenClosedStream(AABB.ofSize(eyes, 2.5, 2.5, 2.5)).filter(near -> !level.getBlockState(near).isAir()).count())).orElseThrow();
 				player().teleportTo(pos.x, pos.y - 1.62, pos.z);
 			});
 			context.waitTicks(5);
@@ -126,9 +133,12 @@ abstract class CavePlaythrough extends Playthrough {
 			context.waitTicks(20);
 			number++;
 
+			Vec3[] first = null;
+
 			for (int view = 1; view <= 2; view++) {
-				int which = view;
-				Vec3[] best = onServer(level -> bestView(level, cave, which));
+				Vec3[] before = first;
+				Vec3[] best = onServer(level -> bestView(level, cave, before));
+				first = best;
 				server(level -> player().teleportTo(best[0].x, best[0].y - 1.62, best[0].z));
 				context.waitTicks(10);
 				lookAt(best[1]);
@@ -137,21 +147,25 @@ abstract class CavePlaythrough extends Playthrough {
 		}
 	}
 
-	/** The eyes and what they look at. */
-	private static Vec3[] bestView(ServerLevel level, FerriteCavePiece cave, int which) {
-		List<BlockPos> places = Caves.walk(level, cave.room(), cave.cave(), 1).keySet().stream().filter(cave::isHollow).sorted(Comparator.comparingInt(pos -> pos.hashCode() * 31 + which)).limit(400).toList();
+	/**
+	 * The eyes and what they look at.
+	 *
+	 * @param before another view of this cave, which should show something else
+	 */
+	private static Vec3[] bestView(ServerLevel level, FerriteCavePiece cave, Vec3 @Nullable [] before) {
+		List<BlockPos> places = Caves.walk(level, cave.room(), cave.cave(), 1).keySet().stream().filter(cave::isHollow).sorted(Comparator.comparingInt(pos -> pos.hashCode() * 31)).limit(400).toList();
 		Vec3[] best = {Vec3.atCenterOf(cave.room()), Vec3.atCenterOf(cave.room()).add(1.0, 0.0, 0.0)};
 		double most = 0.0;
 
 		for (BlockPos place : places) {
-			if (which == 2 && place.closerThan(cave.room(), Math.min(24.0, cave.cave().getXSpan() / 3.0))) {
-				continue;
-			}
-
 			Vec3 eyes = Vec3.atBottomCenterOf(place).add(0.0, 1.62, 0.0);
 
 			for (int turn = 0; turn < 12; turn++) {
 				double sum = 0.0;
+
+				if (before != null && before[0].distanceTo(eyes) < 16.0 && before[1].subtract(before[0]).dot(Vec3.directionFromRotation(0.0F, turn * 30.0F)) > -0.4) {
+					continue;
+				}
 
 				for (int i = 0; i < 15; i++) {
 					Vec3 way = Vec3.directionFromRotation(-16.0F + 16.0F * (i / 5), turn * 30.0F + 14.0F * (i % 5 - 2));

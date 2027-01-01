@@ -17,6 +17,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
@@ -25,12 +26,16 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.MushroomBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.BuiltinStructureSets;
+import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
+import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement;
 
 import qualityoflife.ferrite.CaveLook;
 import qualityoflife.ferrite.Ferrite;
@@ -75,6 +80,18 @@ final class Caves {
 	/** Whether it lies below a pale garden. Nothing is loaded for that. */
 	static boolean isPale(ServerLevel level, FerriteCavePiece cave) {
 		return level.getUncachedNoiseBiome(QuartPos.fromBlock(cave.show().getX()), QuartPos.fromBlock(level.getMaxY()), QuartPos.fromBlock(cave.show().getZ())).is(Biomes.PALE_GARDEN);
+	}
+
+	/** Whether a tunnel of a mineshaft runs through it. Nothing is loaded for that. */
+	static boolean meetsMineshaft(Structures.World world, FerriteCavePiece cave) {
+		ServerLevel level = world.level();
+		Holder<Structure> mineshaft = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(BuiltinStructures.MINESHAFT);
+		StructurePlacement placement = level.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).getOrThrow(BuiltinStructureSets.MINESHAFTS).value().placement();
+		BoundingBox box = cave.cave().inflatedBy(80);
+		return ChunkPos.rangeClosed(new ChunkPos(box.minX() >> 4, box.minZ() >> 4), new ChunkPos(box.maxX() >> 4, box.maxZ() >> 4))
+				.filter(pos -> placement.isStructureChunk(level.getChunkSource().getGeneratorState(), pos.x(), pos.z()))
+				.map(pos -> world.ask(mineshaft, pos, mineshaft.value().biomes()::contains)).filter(StructureStart::isValid).flatMap(start -> start.getPieces().stream())
+				.anyMatch(piece -> BlockPos.betweenClosedStream(piece.getBoundingBox()).filter(cave::isHollow).limit(20).count() == 20);
 	}
 
 	static String size(FerriteCavePiece cave) {
@@ -266,7 +283,14 @@ final class Caves {
 			countWalls(level, cave, at, state, counts);
 
 			if (!state.isAir() && !state.isSolidRender() && !state.canSurvive(level, at)) {
-				problems.add(BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath() + " without its rock at " + at.toShortString());
+				String what = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath() + " without its rock";
+
+				if (isFromCave(level, cave, at)) {
+					problems.add(what + " at " + at.toShortString() + ", on " + BuiltInRegistries.BLOCK.getKey(level.getBlockState(at.below()).getBlock()).getPath());
+				} else {
+					// The game does that on its own as well, and mushrooms don't like the torches of the tests.
+					counts.merge(what, 1, Integer::sum);
+				}
 			}
 
 			if (name != null && (!name.equals("petals") || cave.isHollow(at)) && (!name.equals("moss") || cave.cave().isInside(at) && at.getY() < cave.show().getY())) {
@@ -354,6 +378,12 @@ final class Caves {
 		BoundingBox box = cave.cave().inflatedBy(12);
 		load(level, box);
 		return (int) BlockPos.betweenClosedStream(box).filter(pos -> level.getBlockState(pos).is(Ferrite.THERMITE)).count();
+	}
+
+	/** Whether the cave has made what is around this, other than the floor below a mushroom. */
+	private static boolean isFromCave(ServerLevel level, FerriteCavePiece cave, BlockPos pos) {
+		return !(level.getBlockState(pos).getBlock() instanceof MushroomBlock && level.getBlockState(pos.below()).isSolidRender())
+				&& Direction.stream().map(pos::relative).anyMatch(beside -> cave.isHollow(beside) || level.getBlockState(beside).is(Ferrite.FERRITE));
 	}
 
 	private static boolean isStone(BlockState state) {

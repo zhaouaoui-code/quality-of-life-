@@ -382,7 +382,7 @@ public class PurestIronGremlinTest {
 		int purest = 0;
 
 		for (int turn = 0; turn < 12; turn++) {
-			for (int i = 0; i < 120; i++) {
+			for (int i = 0; i < 600; i++) {
 				GremlinSpawner.spawnNear(ground.level, center);
 			}
 

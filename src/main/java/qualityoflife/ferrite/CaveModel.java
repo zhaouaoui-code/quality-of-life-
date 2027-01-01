@@ -227,6 +227,18 @@ final class CaveModel {
 		return distance < reach + 4.2 && distance < reach + 2.8 * noise.at(x, y, z, 8.5) + 1.4 * noise.at(x, y, z, 3.7);
 	}
 
+	/** If a single block of stone here would have ferrite nearly all around it. The game would turn some of those into ores. */
+	boolean isEnclosed(int x, int y, int z) {
+		int others = distance(x, y, z) < MARGIN ? 0 : 6;
+
+		for (int side = 0; side < 6 && others < 2; side++) {
+			int way = side % 2 * 2 - 1;
+			others += isFerrite(x + (side / 2 == 0 ? way : 0), y + (side / 2 == 1 ? way : 0), z + (side / 2 == 2 ? way : 0)) ? 0 : 1;
+		}
+
+		return others < 2;
+	}
+
 	/** To the air of the cave. */
 	private double distance(int x, int y, int z) {
 		byte[] distances = this.distances;

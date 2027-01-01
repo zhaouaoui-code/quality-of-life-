@@ -49,6 +49,7 @@ public class FerriteLandTest extends CaveFilms {
 			step("below pale gardens from inside", () -> photographInside("ferrite-pale", pale.stream().sorted(Comparator.comparingInt(cave -> -cave.cave().getXSpan() * cave.cave().getZSpan())).limit(3).toList()));
 			step("blocks below pale gardens", () -> measure("pale gardens", pale));
 			step("blocks below cherries", () -> measure("cherries", caves));
+			step("blocks with mineshafts", () -> measure("the ground with mineshafts in it", withMineshafts()));
 			step("somebody finds an ore", this::filmOre);
 			step("what the game puts into them", this::photographMade);
 		});
@@ -66,6 +67,23 @@ public class FerriteLandTest extends CaveFilms {
 	private List<FerriteCavePiece> somePale(CaveLook... looks) {
 		List<FerriteCavePiece> some = new ArrayList<>();
 		Stream.of(looks).forEach(look -> pale.stream().filter(cave -> cave.look() == look && !some.contains(cave)).findFirst().ifPresent(some::add));
+		return some;
+	}
+
+	/** They are rare, so it may have to look further away. */
+	private List<FerriteCavePiece> withMineshafts() {
+		List<FerriteCavePiece> some = new ArrayList<>();
+
+		for (int ring = 0; ring <= 8 && some.size() < 2; ring++) {
+			int x = ring == 0 ? 0 : (int) Math.round(Math.sin(ring * Math.PI / 4)) * 2 * RADIUS;
+			int z = ring == 0 ? 0 : (int) Math.round(Math.cos(ring * Math.PI / 4)) * 2 * RADIUS;
+			some.addAll(onServer(level -> {
+				Structures.World world = Caves.world(level);
+				return Caves.in(world, x, z, RADIUS).stream().map(FerriteCavePiece::of).filter(cave -> Caves.meetsMineshaft(world, cave)).limit(2).toList();
+			}));
+		}
+
+		check(!some.isEmpty(), "No cave with a mineshaft");
 		return some;
 	}
 
@@ -147,7 +165,7 @@ public class FerriteLandTest extends CaveFilms {
 		seen.add(cave);
 		goTo(Level.OVERWORLD, cave.room().getX() + 0.5, cave.room().getY(), cave.room().getZ() + 0.5);
 		server(level -> {
-			Caves.light(level, cave, 7, Set.copyOf(ore.way));
+			Caves.light(level, cave, 5, Set.copyOf(ore.way));
 			Direction.Plane.HORIZONTAL.stream().map(feet::relative).filter(pos -> level.getBlockState(pos).isAir() && Blocks.TORCH.defaultBlockState().canSurvive(level, pos) && !ore.way.contains(pos))
 					.forEach(pos -> level.setBlockAndUpdate(pos, Blocks.TORCH.defaultBlockState()));
 		});
