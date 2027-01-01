@@ -88,6 +88,6 @@ The pattern goes on if your next click hits somebody within a second and a half,
 - Looting works in either hand, whichever cut kills.
 - It breaks leaves, pumpkins, melons, vines and cocoa a little faster than an iron sword does. Add-ons can only say that in whole numbers.
 - Whoever gets a further cut while they are still red from the one before doesn't turn red anew, unless it goes into yellow hearts.
-- While you aim at somebody, the game already knows which movement comes next, so that it starts together with your click. If you click in the very moment in which you begin to aim, it can begin a little later.
+- While you aim at somebody, the game already knows which movement comes next, so that it starts together with your click. If you click in the very moment in which you begin to aim, it can begin a little later. So it does if you click as fast as you can on a server that is far away, with a ping of more than about 150 milliseconds. What your clicks do is the same then.
 - On a **touch screen without a crosshair** it is enough for that if an enemy in front of you is near enough to be hit, because you can tap on them anywhere on the screen. If you miss them then and tap on the ground, your arm makes that movement too, but it does nothing.
 - The crescent of a swing tilts with your eyes, so you also see it when you look up or down. In Java it is always level.

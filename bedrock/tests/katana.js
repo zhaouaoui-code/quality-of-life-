@@ -577,6 +577,17 @@ test("the mobs of this add-on and bigger ones", async (t) => {
         t.log(type, { one, both, worn: wearOf(other(player)) });
         if (type === LORD) {
             // His script looks at how strong a hit is said to be
+            const seen = [], start = system.currentTick, hooks = [["before", world.beforeEvents.entityHurt], ["after", world.afterEvents.entityHurt]];
+            const note = (what) => seen.push(`${system.currentTick - start} ${what}`);
+            for (const [name, event] of hooks) event.subscribe(({ damage, damageSource, hurtEntity }) => { if (hurtEntity.id === victim.id) note(`${name} ${round(damage)} ${damageSource.cause} health ${round(healthOf(victim)?.currentValue ?? -99)}`); });
+            let last = "";
+            system.runInterval(() => {
+                if (!victim.isValid) return;
+                const now = `is ${round(healthOf(victim)?.currentValue ?? -99)} act ${victim.getProperty(`${Q}act`)}`;
+                if (now !== last) note(now);
+                last = now;
+            });
+            t.cleanup.push(() => { while (seen.length) t.log("LORD", seen.splice(0, 20)); });
             face(t, two);
             full(victim);
             await t.wait(13);
@@ -1388,7 +1399,7 @@ test("whom a click spares", async (t) => {
         mobs.forEach(([mob, , , type], i) => {
             t.ok(mob.isValid, `${type} is still there`);
             t.ok(isHit ? swing[i + 1][0] > 0 && swing[i + 1][0] <= 1 : !swing[i + 1][0], `the small sweep on ${type}: ${JSON.stringify(swing[i + 1])}`);
-            t.ok(isHit ? (cuts[i + 1][3] ?? cuts[i + 1][6]) > 1 : !cuts[i + 1][3] && !cuts[i + 1][6], `three cuts beside ${type}: ${JSON.stringify(cuts[i + 1])}`);
+            t.ok(isHit ? (cuts[i + 1][3] ?? cuts[i + 1][6]) > 1 : !cuts[i + 1][3] && !cuts[i + 1][6], `three cuts beside ${type} at ${JSON.stringify(t.relative(mob.location))}: ${JSON.stringify(cuts[i + 1])}`);
         });
         same(t, [swing[0], cuts[0]], [SWING, isHit ? SWING : THREE], `the cow beside ${names}`);
         mobs.forEach(([mob]) => mob.remove());
