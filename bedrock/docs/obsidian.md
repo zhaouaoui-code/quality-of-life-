@@ -11,9 +11,12 @@
   - It does neither in adventure mode, or while the game rule `projectilesCanBreakBlocks` is off.
   - Those that lie on the ground hurt whoever walks over them: one heart, at most once a second for each. That includes you, but if you sneak you can
     pick them up safely. Your pets, bosses, and anybody who stands still are safe, and nobody gets angry at you for it.
-- **Shuriken Pouch:** an empty bundle with an iron ingot on each of its four sides. It holds 16 shuriken, filled and emptied like a bundle in your inventory,
+- **Shuriken Pouch:** a bundle of any colour with an iron ingot on each of its four sides. It holds 16 shuriken, filled and emptied like a bundle in your inventory,
   and throws them when you use it. **Power, Punch and Flame** from an enchanting table or a book work on the shuriken thrown from it, by the same amounts as on a bow.
   Burning shuriken light TNT, candles and campfires.
+  - If there is still something in the bundle, you get it back when you make the pouch at a crafting table: shuriken go into the new pouch,
+    and the rest into your inventory, or to your feet if that is full.
+  - **A crafter block destroys what is in the bundle.** Nothing can prevent that, so empty the bundle before you put it in there.
 
 ## Different from Java
 

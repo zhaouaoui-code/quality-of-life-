@@ -63,6 +63,20 @@ test("everything can be crafted", async (t) => {
     all.forEach(([things, result], i) => t.equal(results[i].map((one) => `${one.typeId} x${one.amount}`).join(), result ? `${Q}${result} x1` : "", String(things)));
 }, { ticks: 300 });
 
+test("liquid aether appears in the recipe book", async (t) => {
+    for (const [item, known] of [["minecraft:iron_ingot", ""], ["minecraft:totem_of_undying", "liquid_aether"], ["minecraft:blaze_rod", "liquid_aether"], [`${Q}wave_rod`, "liquid_aether"]]) {
+        const p = t.player(0, 0, 0);
+        await t.wait(4);
+        p.setItem(new ItemStack(item), 0);
+        await t.wait(10);
+        // the recipes that only differ in the potions stay out of it
+        const recipes = ["liquid_aether", "liquid_aether_mix_1", "liquid_aether_mix_200"];
+        t.equal(recipes.filter((name) => t.dimension.runCommand(`recipe take "${p.name}" ${Q}${name}`).successCount > 0).join(), known, `what ${item} unlocks`);
+        p.disconnect();
+        await t.wait(4);
+    }
+});
+
 test("alloys protect like the armor of the game", async (t) => {
     let x = -18;
     /** What blows do to somebody in armor. */
@@ -106,6 +120,26 @@ test("alloys protect like the armor of the game", async (t) => {
     }));
     t.equal(JSON.stringify(wrong), "[]", "different from the armor of the game");
 }, { ticks: 600 });
+
+test("the Spore Chestplate together with alloys", async (t) => {
+    const wrong = [];
+    for (const [i, [material, points, toughness]] of [["diamond", 19, 7], ["netherite", 19, 10], ["iron", 16, 1]].entries()) {
+        const player = t.player(i * 6 - 6, 0, 0);
+        await t.wait(4);
+        dress(t, player, "spore_chestplate", `fireproof_${material}_helmet`, `fireproof_${material}_leggings`, `fireproof_${material}_boots`);
+        await t.wait(6);
+        for (const amount of [4, 10, 19]) {
+            player.getComponent("minecraft:health").resetToMaxValue();
+            player.applyDamage(amount, { cause: EntityDamageCause.entityAttack });
+            const lost = 20 - t.health(player);
+            // the formula of the game
+            const expected = amount * (1 - Math.min(20, Math.max(points / 5, points - amount / (2 + toughness / 4))) / 25);
+            if (Math.abs(lost - expected) > 0.05) wrong.push(`${material} ${amount}: ${lost.toFixed(2)} instead of ${expected.toFixed(2)}`);
+            await t.wait(14);
+        }
+    }
+    t.equal(wrong.join("; "), "", "what somebody loses");
+});
 
 const everyTrim = (name) => { const loot = world.getLootTableManager(); return loot.generateLootFromTable(loot.getLootTable(`quality_of_life/trims/${name}`)); };
 /** What makes one item like another, apart from the trim. */

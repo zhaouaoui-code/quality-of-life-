@@ -42,6 +42,7 @@ but only with the sea armor. Milk ends it.
 
 1. Surround a **totem of undying** with one of each rod: a breeze rod above, a blaze rod and a wave rod left and right, and a graze rod below.
    Put a potion of **Healing** or **Regeneration** in each corner. Any place in the crafting grid works, and the potions can be mixed.
+   The recipe book shows one of these recipes as soon as you have a totem of undying or one of the rods.
 2. Craft Liquid Aether with a copper, iron, gold or netherite ingot, or a diamond, for the aether version of it.
 3. That goes onto armor of the same material, and the iron one onto a turtle shell too.
 

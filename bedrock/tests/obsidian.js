@@ -405,3 +405,114 @@ test("a pouch is made of any bundle", async (t) => {
         t.equal(t.dropped(`${Q}shuriken_pouch`), i + 1, `pouches after the ${bundle}`);
     }
 }, { ticks: 400 });
+
+test("whoever makes a pouch gets back what was in the bundle", async (t) => {
+    const p = t.player(0, 0, 0);
+    t.set(0, 0, 2, "minecraft:crafting_table");
+    t.set(1, 0, 2, "minecraft:barrel");
+    await t.wait(5);
+    const slots = p.getComponent("minecraft:inventory").container;
+    const filled = (type, ...stacks) => {
+        const stack = new ItemStack(type);
+        const inside = stack.getComponent("minecraft:inventory").container;
+        for (const one of stacks) inside.addItem(one);
+        return stack;
+    };
+    const red = (...more) => filled("minecraft:red_bundle", new ItemStack("minecraft:diamond", 7), new ItemStack("minecraft:apple", 5), new ItemStack(S, 3), ...more);
+    /** How many there are of everything that somebody has or that lies around, also in bundles and pouches. */
+    const everything = () => {
+        const n = {};
+        const add = (stack) => {
+            if (!stack) return;
+            const type = stack.typeId.split(":")[1];
+            n[type] = (n[type] ?? 0) + stack.amount;
+            const inside = stack.getComponent("minecraft:inventory")?.container;
+            for (let i = 0; i < (inside?.size ?? 0); i++) add(inside.getItem(i));
+        };
+        for (let i = 0; i < slots.size; i++) add(slots.getItem(i));
+        for (const item of t.entities("minecraft:item", 10)) add(item.getComponent("minecraft:item").itemStack);
+        return Object.entries(n).sort().map(([type, amount]) => `${type} ${amount}`).join(", ");
+    };
+    const use = async (x) => {
+        p.lookAtBlock(t.at(x, 0, 2));
+        await t.wait(8);
+        t.ok(p.interactWithBlock(t.at(x, 0, 2), Direction.North), "can be used");
+        p.stopInteracting();
+        await t.wait(3);
+    };
+    const wrong = [];
+    /** A simulated player can't craft. So the slots change here in the same way as they did when a real player crafted. */
+    const scene = async (name, expected, steps, given = {}) => {
+        slots.clearAll();
+        for (const item of t.entities("minecraft:item")) item.remove();
+        slots.setItem(4, red());
+        slots.setItem(20, new ItemStack("minecraft:iron_ingot", 4));
+        for (const [slot, item] of Object.entries(given)) slots.setItem(Number(slot), item);
+        await t.wait(3);
+        await use(0);
+        for (const step of steps) {
+            await step();
+            await t.wait(3);
+        }
+        const now = everything();
+        if (now !== expected) wrong.push(`${name}: ${now} instead of ${expected}`);
+    };
+    const into = () => { slots.setItem(4); slots.setItem(20); };
+    const pouch = () => slots.setItem(12, new ItemStack(`${Q}shuriken_pouch`));
+    const IN_IT = "apple 5, diamond 7, obsidian_shuriken 3";
+    await scene("out of the grid", `${IN_IT}, shuriken_pouch_filled 1`, [into, pouch]);
+    t.equal(filling(slots.getItem(12)), 3, "the shuriken in the new pouch");
+    await scene("out of the recipe book", `${IN_IT}, shuriken_pouch_filled 1`, [() => { into(); pouch(); }]);
+    await scene("into the same slot", `${IN_IT}, shuriken_pouch_filled 1`, [() => { slots.setItem(20); slots.setItem(4, new ItemStack(`${Q}shuriken_pouch`)); }]);
+    await scene("no bundle", "apple 5, diamond 7, obsidian_shuriken 3, red_bundle 1, shuriken_pouch 1", [into, () => slots.setItem(6, red()), pouch]);
+    await scene("things out of the bundle in the grid", `${IN_IT}, shuriken_pouch 1`, [into, () => slots.setItem(10, new ItemStack("minecraft:apple", 5)), () => slots.setItem(11, new ItemStack(S, 3)), pouch]);
+    await scene("one of two that are alike", "apple 10, diamond 14, obsidian_shuriken 6, red_bundle 1, shuriken_pouch_filled 1", [into, pouch], { 5: red() });
+    await scene("an old pouch that is moved", "shuriken_pouch 1", [into, () => { slots.moveItem(6, 7, slots); }], { 6: new ItemStack(`${Q}shuriken_pouch`) });
+    await scene("an old pouch in the bundle", `${IN_IT}, shuriken_pouch 1, shuriken_pouch_filled 1`, [() => { slots.setItem(4, red(slots.getItem(6))); slots.setItem(6); }, into, pouch], { 6: new ItemStack(`${Q}shuriken_pouch`) });
+    await scene("a bundle in the bundle", `${IN_IT}, red_bundle 1, shuriken_pouch_filled 1, stick 2`, [into, pouch], { 4: red(filled("minecraft:red_bundle", new ItemStack("minecraft:stick", 2))) });
+    await scene("a bundle that is dropped", "apple 5, diamond 7, iron_ingot 4, obsidian_shuriken 3, red_bundle 1, shuriken_pouch 1", [() => { p.selectedSlotIndex = 4; }, () => p.dropSelectedItem(), pouch, () => { p.selectedSlotIndex = 0; }]);
+    await scene("a pouch that is picked up", "shuriken_pouch 1", [into, () => t.dimension.spawnItem(new ItemStack(`${Q}shuriken_pouch`), p.location), () => t.until(() => t.carried(p, `${Q}shuriken_pouch`) > 0, 60, "picking it up")]);
+    await scene("a pouch out of a barrel", "shuriken_pouch 1", [into, () => use(1), pouch]);
+    const stone = Object.fromEntries(Array.from({ length: 36 }, (_, i) => [i, new ItemStack("minecraft:stone", 64)]));
+    await scene("without room", `${IN_IT}, shuriken_pouch_filled 1, stone 2240`, [() => slots.setItem(4, new ItemStack(`${Q}shuriken_pouch`))], { ...stone, 4: red() });
+    t.equal(wrong.join("; "), "", "what there is afterwards");
+}, { ticks: 800 });
+
+test("a pouch while stunned", async (t) => {
+    const pouch = new ItemStack(`${Q}shuriken_pouch`);
+    pouch.getComponent("minecraft:inventory").container.addItem(new ItemStack(S, 3));
+    const p = await thrower(t, 0, 0, pouch);
+    const other = await thrower(t, 0, 2, "minecraft:iron_axe", 1);
+    t.set(2, 0, 2, `${Q}tesla_coil`, { [`${Q}lit`]: true });
+    p.lookAtLocation(t.at(-10, 1, 0.5));
+    other.lookAtBlock(t.at(2, 0, 2));
+    await t.wait(10);
+    other.interactWithBlock(t.at(2, 0, 2), Direction.West);
+    other.stopInteracting();
+    await t.wait(5);
+    other.lookAtEntity(p);
+    await t.wait(2);
+    await t.until(() => other.attackEntity(p), 20, "a blow");
+    await t.wait(2);
+    t.ok((p.getEffect("slowness")?.amplifier ?? 0) >= 200, "stunned");
+    p.useItemInSlot(0);
+    await t.wait(3);
+    t.equal(`${filling(t.held(p))} ${t.entities(S).length} ${p.getItemCooldown("quality_of_life_shuriken")}`, "3 0 0", "shuriken left, thrown ones and the time until the next one");
+    await t.until(() => !p.getEffect("slowness"), 60, "the end of it");
+    p.useItemInSlot(0);
+    await t.wait(3);
+    t.equal(`${filling(t.held(p))} ${t.entities(S).length}`, "2 1", "shuriken left and thrown ones afterwards");
+});
+
+test("a bundle unlocks the pouch that is made of it", async (t) => {
+    for (const [item, known] of [["minecraft:iron_ingot", ""], ["minecraft:red_bundle", "shuriken_pouch_from_red_bundle"], ["minecraft:bundle", "shuriken_pouch"]]) {
+        const p = t.player(0, 0, 0);
+        await t.wait(4);
+        p.setItem(new ItemStack(item), 0);
+        await t.wait(10);
+        const recipes = ["shuriken_pouch", "shuriken_pouch_from_red_bundle", "shuriken_pouch_from_blue_bundle"];
+        t.equal(recipes.filter((name) => t.dimension.runCommand(`recipe take "${p.name}" ${Q}${name}`).successCount > 0).join(), known, `what ${item} unlocks`);
+        p.disconnect();
+        await t.wait(4);
+    }
+});

@@ -103,19 +103,28 @@ export function remember(player) {
     if (work) work.before = countAll(player);
 }
 
+/** Takes away what is in a bundle or a pouch, if nobody has taken any of it out. @param {Counts} counts @param {ItemStack} stack */
+function takeContents(counts, stack) {
+    /** @type {Counts} */
+    const contents = new Map();
+    for (const one of stacksOf(stack)) count(contents, one, "", true);
+    const pairs = [...contents].map(([key, { packed }]) => ({ known: counts.get(key), packed }));
+    if (pairs.some(({ known, packed }) => (known?.packed ?? 0) < packed)) return false;
+    for (const { known, packed } of pairs) if (known) known.packed -= packed;
+    return true;
+}
+
 /** Gives somebody what was in a bundle. @param {Player} player @param {Counts} counts */
 function giveBack(player, counts) {
-    for (const { packed, stacks } of counts.values()) {
-        let left = packed;
-        for (const { stack } of stacks) {
-            if (left <= 0) break;
-            stack.amount = Math.min(left, stack.amount);
-            left -= stack.amount;
-            // what was in there is counted on its own
-            if (stacksOf(stack).length > 0) stack.getComponent("minecraft:inventory")?.container.clearAll();
-            const rest = stack.typeId === SHURIKEN ? fill(player, stack) : stack;
-            if (rest) give(player, rest);
-        }
+    const all = [...counts.values()].flatMap((known) => known.stacks.map(({ stack }) => ({ known, stack, isFull: stacksOf(stack).length > 0 })));
+    // Another bundle that was in there stays full, so these come first
+    for (const { known, stack, isFull } of [...all.filter((one) => one.isFull), ...all.filter((one) => !one.isFull)]) {
+        if (known.packed <= 0) continue;
+        stack.amount = Math.min(known.packed, stack.amount);
+        known.packed -= stack.amount;
+        if (isFull && !takeContents(counts, stack)) stack.getComponent("minecraft:inventory")?.container.clearAll();
+        const rest = stack.typeId === SHURIKEN ? fill(player, stack) : stack;
+        if (rest) give(player, rest);
     }
 }
 
