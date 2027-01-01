@@ -20,21 +20,21 @@ export function isSturdy(block, way) {
     if (block.isAir || block.isLiquid) return false;
     const type = block.typeId;
     if (type.includes("leaves")) return false;
-    const key = `${way.name}${type}${JSON.stringify(block.permutation.getAllStates())}`;
+    // Rays only look for blocks of the same kind. If there is another one on that side, they have to start inside, and can only tell whether the block is solid from there to the other end.
+    const isInside = beside(block, way)?.typeId === type;
+    const key = `${way.name}${isInside}${type}${JSON.stringify(block.permutation.getAllStates())}`;
     let sturdy = known.get(key);
     if (sturdy === undefined) {
-        sturdy = isSolid(block, way);
+        sturdy = isSolid(block, way, isInside);
         if (known.size > 2000) known.clear();
         known.set(key, sturdy);
     }
     return sturdy;
 }
 
-/** @param {Block} block @param {Way} way */
-function isSolid(block, way) {
+/** @param {Block} block @param {Way} way @param {boolean} isInside */
+function isSolid(block, way, isInside) {
     const { dimension, location: { x, y, z }, typeId } = block, { axis, back, face } = way;
-    // Rays only look for blocks of the same kind. If there is another one on that side, they have to start inside, and can only tell whether the block is solid from there to the other end.
-    const isInside = beside(block, way)?.typeId === typeId;
     const ahead = way[axis] > 0 ? (isInside ? 0.999 : 1.5) : isInside ? 0.001 : -0.5;
     return SPOTS.every(([a, b]) => {
         const [dx, dy, dz] = axis === "x" ? [ahead, a, b] : axis === "y" ? [a, ahead, b] : [a, b, ahead];

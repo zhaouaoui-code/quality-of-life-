@@ -30,14 +30,15 @@ async function use(t, player, x, y, z, face = Direction.Up) {
     await t.wait(2);
     return used;
 }
-/** Uses a block once. What it returns says nothing, because the add-on handles it itself. */
+/** Uses a block with an empty hand. */
 async function touch(t, player, x, y, z, face) {
     player.lookAtBlock(t.at(x, y, z));
     await t.wait(6);
-    player.interactWithBlock(t.at(x, y, z), face);
+    const used = player.interactWithBlock(t.at(x, y, z), face);
     await t.wait(1);
     player.stopInteracting();
     await t.wait(2);
+    return used;
 }
 /** Hits somebody. */
 async function hit(t, player, target) {
@@ -377,7 +378,7 @@ test("batteries power floors", async (t) => {
     empty(player);
     for (const z of [2, -2]) {
         player.teleport(t.at(-4.5, 0, z + 0.5));
-        await touch(t, player, -3, 0, z, Direction.West);
+        t.ok(await touch(t, player, -3, 0, z, Direction.West), "use a battery");
         t.equal(state(t.block(-3, 0, z), "on"), false, "switched off");
     }
     await t.wait(25);
@@ -522,17 +523,17 @@ test("how often metals stop somebody", async (t) => {
         t.fill(x, -1, 0, x + 5, -1, 5, type);
         t.fill(x - 1, 0, -1, x + 6, 1, 6, "minecraft:glass");
         t.fill(x, 0, 0, x + 5, 1, 5, "minecraft:air");
-        // It stands on a corner of the floor, so that it reaches all the rest
-        t.set(x, 0, 0, BATTERY);
+        // From below it touches the floor and isn't in the way
+        t.set(x, -2, 0, BATTERY);
         cows[i] = [];
         for (let n = 0; n < 6; n++) cows[i].push(t.spawn("minecraft:cow", x + (n % 3) * 2, 0, n < 3 ? 2 : 4));
     }
     await t.wait(5);
-    for (const i of [0, 1, 2]) fill(t, -20 + i * 15, 0, 0, 2 * STRIKE);
+    for (const i of [0, 1, 2]) fill(t, -20 + i * 15, -2, 0, 2 * STRIKE);
     const stops = [0, 0, 0], was = new Map();
     const hits = [0, 0, 0], gaps = [{}, {}, {}], last = new Map(), lastHit = new Map(), hitGaps = [{}, {}, {}];
     const kindOf = (cow) => cows.findIndex((herd) => herd.some(({ id }) => id === cow.id));
-    let tick = 0, lost = 0;
+    let tick = 0;
     const hurts = world.afterEvents.entityHurt.subscribe(({ hurtEntity: cow, damageSource }) => {
         const i = kindOf(cow);
         if (i < 0 || damageSource.cause !== "lightning") return;
@@ -546,8 +547,6 @@ test("how often metals stop somebody", async (t) => {
         cows.forEach((herd, i) => herd.forEach((cow) => {
             if (!cow.isValid) return;
             if (tick % 5 === 0) cow.getComponent("minecraft:health").resetToMaxValue();
-            const quiet = tick - (lastHit.get(cow.id) ?? 0);
-            if (quiet > 20 && quiet % 10 === 1 && lost++ < 25) t.log("no hit for", quiet, kinds[i][0], t.relative(cow.location), cow.isOnGround, cow.getVelocity(), cow.dimension.getBlock({ x: cow.location.x, y: cow.location.y - 0.01, z: cow.location.z })?.typeId, cow.getEffect("slowness")?.duration);
             const now = cow.getEffect("slowness") !== undefined;
             if (now && !was.get(cow.id)) {
                 stops[i]++;
@@ -877,41 +876,4 @@ test("lightning balls", async (t) => {
     struck = await throwAt({ ...golem.location, y: golem.location.y + 1.3 });
     t.near(Math.hypot(struck[0].x - t.relative(golem.location).x, struck[0].z - t.relative(golem.location).z), 0, 1, "at the one who was hit");
     t.ok(t.health(golem) < 100, "which hurts");
-}, { ticks: 900 });
-
-test("probe", async (t) => {
-    const player = t.player(0, 0, 0);
-    await t.wait(10);
-    const events = [];
-    const listeners = [["beforeEvents", "playerInteractWithBlock"], ["afterEvents", "playerInteractWithBlock"]].map(([when, name]) =>
-        [when, name, world[when][name].subscribe((e) => { if (e.player.id === player.id) events.push(`${when[0]} ${e.block?.typeId} ${e.itemStack?.typeId ?? "nothing"} ${e.isFirstEvent ?? ""} ${e.cancel ?? ""} ${e.blockFace}@${system.currentTick % 1000}`); })]);
-    t.cleanup.push(() => listeners.forEach(([when, name, listener]) => world[when][name].unsubscribe(listener)));
-    for (const [x, type] of [[2, BATTERY], [-2, "minecraft:stone"], [0, "minecraft:lever"]]) {
-        const z = x ? 0 : 2;
-        t.set(x, 0, z, type);
-        empty(player);
-        player.lookAtBlock(t.at(x, 0, z));
-        await t.wait(6);
-        t.log("empty hand", type, "interactWithBlock", player.interactWithBlock(t.at(x, 0, z), Direction.Up), events.splice(0));
-        await t.wait(6);
-        t.log("empty hand", type, "a tick later", events.splice(0), player.stopInteracting());
-        await t.wait(6);
-        t.log("empty hand", type, "interact", player.interact(), events.splice(0));
-        await t.wait(6);
-        t.log("empty hand", type, "a tick later", events.splice(0), player.stopInteracting());
-        await t.wait(6);
-        t.log("empty hand", type, "useItemInSlotOnBlock", player.useItemInSlotOnBlock(0, t.at(x, 0, z), Direction.Up), events.splice(0));
-        await t.wait(6);
-        t.log("empty hand", type, "a tick later", events.splice(0), t.block(x, 0, z).permutation.getAllStates());
-    }
-    // Which sides of blocks are solid
-    const blocks = [["oak_stairs"], ["oak_stairs", { weirdo_direction: 1 }], ["oak_stairs", { weirdo_direction: 2 }], ["oak_stairs", { weirdo_direction: 3 }], ["oak_stairs", { upside_down_bit: true }]];
-    blocks.forEach(([type, states], i) => t.set(-20 + 2 * i, 0, 10, `minecraft:${type}`, states));
-    await t.wait(2);
-    for (const [i, [type, states]] of blocks.entries()) t.log("sturdy", type, states ?? "", (await ask(t, -20 + 2 * i, 0, 10)).sturdy);
-    const stairs = t.at(-20, 0, 10);
-    for (const [name, from, way] of [["east", 1.5, -1], ["west", -0.5, 1]]) for (const [a, b] of [[0.45, 0.55], [0.06, 0.06], [0.06, 0.94], [0.94, 0.06], [0.94, 0.94]]) {
-        const hit = t.dimension.getBlockFromRay({ x: stairs.x + from, y: stairs.y + a, z: stairs.z + b }, { x: way, y: 0, z: 0 }, { maxDistance: 1.5, includeTypes: ["minecraft:oak_stairs"], includePassableBlocks: false });
-        t.log("stairs", name, a, b, hit?.face, hit?.faceLocation);
-    }
 }, { ticks: 900 });

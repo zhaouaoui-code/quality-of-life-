@@ -1,5 +1,5 @@
 // A battery stores lightning, keeps the metal floors it is connected to electrified with it, and charges tesla coils.
-import { system } from "@minecraft/server";
+import { EquipmentSlot, system } from "@minecraft/server";
 import { blockAt, playSound } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { crackle } from "./looks.js";
@@ -72,6 +72,10 @@ export const battery = {
     onBreak({ block }) {
         noteChange();
         batteries.delete(placeKey(block.dimension, block.location));
+    },
+    // Using it is handled before this. It only comes here if the game doesn't tell about an empty hand, but it also lets devices know that this block can be used.
+    onPlayerInteract({ block, player }) {
+        if (player && !player.getComponent("minecraft:equippable")?.getEquipment(EquipmentSlot.Mainhand)) toggle(block, player);
     },
     onTick({ block: { dimension, location } }) {
         const key = placeKey(dimension, location), known = batteries.get(key);
