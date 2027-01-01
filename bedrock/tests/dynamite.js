@@ -20,7 +20,11 @@ function throwDown(t, type, x = 0.5, y = 2, z = 0.5) {
 }
 /** Uses what somebody holds on a block, as with one tap. */
 async function use(t, player, x, y, z, face = Direction.Up) {
-    player.useItemInSlotOnBlock(0, t.at(x, y, z), face);
+    // Every now and then a simulated player does nothing at first
+    if (!player.useItemInSlotOnBlock(0, t.at(x, y, z), face)) {
+        await t.wait(2);
+        player.useItemInSlotOnBlock(0, t.at(x, y, z), face);
+    }
     await t.wait(2);
     player.stopInteracting();
     await t.wait(3);
@@ -420,7 +424,10 @@ test("many at once", async (t) => {
     t.cleanup.push(() => world.afterEvents.explosion.unsubscribe(counter));
     t.set(1, 0, 0, "minecraft:redstone_block");
     await t.until(() => t.count(-4, 0, -4, 4, 0, 4, `${Q}mining_tnt`) === 0, 200, "all are lit");
-    for (const entity of primed(t, "mining_tnt")) lit.add(entity.id);
+    for (let i = 0; i < 5; i++) {
+        for (const entity of primed(t, "mining_tnt")) lit.add(entity.id);
+        await t.wait(1);
+    }
     t.equal(lit.size, 25, "lit TNT");
     await t.until(() => primed(t, "mining_tnt").length === 0, 200, "all go off");
     await t.wait(5);
@@ -493,31 +500,11 @@ test("pouring gunpowder", async (t) => {
     await t.wait(10);
     player.setItem(new ItemStack("minecraft:gunpowder", 10), 0, true);
     await t.wait(2);
-    const events = [];
-    const listener = world.beforeEvents.playerInteractWithBlock.subscribe((event) => { if (event.player.id === player.id) events.push([event.block.typeId, event.blockFace, event.itemStack?.typeId, event.itemStack?.amount, event.isFirstEvent, t.relative(event.block.location)]); });
-    t.cleanup.push(() => world.beforeEvents.playerInteractWithBlock.unsubscribe(listener));
-    const pour = async (x, y, z) => {
-        // A simulated player can use the same item on a block only once
-        player.setItem(t.held(player), 0, true);
-        await t.wait(1);
-        const result = player.useItemInSlotOnBlock(0, t.at(x, y, z), Direction.Up);
-        await t.wait(2);
-        player.stopInteracting();
-        await t.wait(6);
-        t.log("pour", [x, y, z], result, events.splice(0));
-    };
+    const pour = (x, y, z) => use(t, player, x, y, z);
     await pour(0, -1, 0);
     t.ok(isPowder(t, 0, 0, 0), "no powder on the ground");
     t.equal(t.held(player).amount, 9, "left");
     await pour(1, -1, 0);
-    for (const [name, prepare] of [["again", () => 0], ["waited", () => t.wait(20)], ["new stack", () => player.setItem(new ItemStack("minecraft:gunpowder", 9), 0, true)], ["stopped", () => { player.stopBuild(); player.stopUsingItem(); }], ["looks", () => player.lookAtBlock(t.at(1, -1, 0))], ["other slot", async () => { player.setItem(new ItemStack("minecraft:stick"), 1, true); await t.wait(3); player.setItem(new ItemStack("minecraft:gunpowder", 9), 0, true); }]]) {
-        if (isPowder(t, 1, 0, 0)) break;
-        await prepare();
-        await t.wait(2);
-        t.log("try", name);
-        await pour(1, -1, 0);
-    }
-    t.log("second", t.block(1, 0, 0).typeId, t.held(player)?.amount, "first", shape(t, 0, 0, 0));
     t.equal(shape(t, 0, 0, 0), "-s--", "shape");
     t.equal(shape(t, 1, 0, 0), "---s", "shape of the other");
     // Not on top of powder, a torch or glass panes, not into water
@@ -548,6 +535,12 @@ test("pouring gunpowder", async (t) => {
     t.log("gunpowder", t.dropped("minecraft:gunpowder"), t.carried(player, "minecraft:gunpowder"));
     t.equal(t.dropped("minecraft:gunpowder") + t.carried(player, "minecraft:gunpowder"), 8, "gunpowder in all");
     t.equal(shape(t, 1, 0, 0), "----", "shape of what is left");
+    // Into a fire
+    t.set(5, -1, 2, "minecraft:netherrack");
+    t.set(5, 0, 2, "minecraft:fire");
+    await t.wait(1);
+    await pour(5, -1, 2);
+    await t.until(() => isPowder(t, 5, 0, 2) && shape(t, 5, 0, 2).length === 5, 10, "powder in a fire burns");
     // Without ground it falls
     for (const item of t.entities("minecraft:item")) item.remove();
     t.set(1, -1, 0, "minecraft:air");
@@ -724,10 +717,14 @@ test("a cloud in a room", async (t) => {
     t.equal(cloud.cells, 100, "blocks of fumes in the room");
     // Through a hole in the wall
     t.fill(3, 0, 0, 3, 1, 0, "minecraft:air");
-    await t.until(() => clouds(t)[0].cells > 104, 60, "through the hole");
+    await t.until(() => clouds(t)[0].cells > 104, 120, "through the hole");
     t.log("with a hole", clouds(t));
     t.fill(3, 0, 0, 3, 1, 0, "minecraft:stone_bricks");
-    await t.until(() => clouds(t)[0].cells === 100, 60, "closed again");
+    await t.until(() => clouds(t)[0].cells === 100, 120, "closed again");
+    // An explosion opens it at once
+    t.dimension.createExplosion(t.at(4.5, 1, 0.5), 4, { breaksBlocks: true });
+    const ticks = await t.until(() => clouds(t)[0].cells > 110, 20, "through the wall that was blown up");
+    t.log("blown up", ticks, clouds(t));
 });
 
 test("what gas does", async (t) => {
@@ -772,9 +769,13 @@ test("clouds and lit TNT are not hurt", async (t) => {
     const tnt = t.dimension.spawnEntity(`${Q}primed_nausea_tnt`, t.at(2.5, 0, 0.5));
     t.dimension.createExplosion(t.at(1.5, 1, 0.5), 4, { breaksBlocks: false });
     await t.wait(5);
+    t.log("after an explosion", clouds(t));
     // Something is put where the smoke came from
     t.set(0, 0, 0, "minecraft:stone");
-    await t.wait(65);
+    await t.wait(25);
+    t.log("with a stone in it", clouds(t));
+    await t.wait(40);
+    t.log("later", clouds(t));
     t.ok(tnt.isValid, "the lit TNT is gone");
     await t.until(() => !tnt.isValid, 20, "the lit TNT goes off");
     await t.wait(130);

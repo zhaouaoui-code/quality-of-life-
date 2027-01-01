@@ -207,8 +207,9 @@ world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
     const side = FACES[event.blockFace];
     system.run(() => {
         if (!player.isValid || !block.isValid) return;
-        const place = isReplaceable(block) ? block : blockAt(block.dimension, add(block.location, side));
-        if (!place || !isReplaceable(place) || place.isWaterlogged || !canLieOn(place.below())) return;
+        const free = (/** @type {Block} */ place) => isReplaceable(place) || isFire(place);
+        const place = free(block) ? block : blockAt(block.dimension, add(block.location, side));
+        if (!place || !free(place) || place.isWaterlogged || !canLieOn(place.below())) return;
         place.setPermutation(BlockPermutation.resolve(FUSE));
         playSound(place.dimension, "use.sand", place.center(), { pitch: 0.64, volume: 1 });
         useUp(player);

@@ -1,9 +1,10 @@
 // Smoke or fumes that spread from one spot, stay for a while and then get thinner until they are gone. They fill the open space around the spot, also around corners, but do not get through walls or into water.
-import { world } from "@minecraft/server";
+import { system, world } from "@minecraft/server";
 import { blockAt, playSound, sees, showParticle } from "../lib/places.js";
 import { TESTING } from "../lib/testing.js";
 import { every } from "../lib/ticks.js";
 import { add, distance, eyes, floor, middle, SIDES } from "../lib/vectors.js";
+import { onBlast } from "./blast.js";
 import { isOpen, isWet } from "./matter.js";
 
 /** @typedef {import("@minecraft/server").Dimension} Dimension */
@@ -25,7 +26,7 @@ const NAUSEA = 80;
 const ROOM = 12;
 const WIDE = ROOM * 2 + 1;
 /** How many blocks of a cloud are looked at again in a tick, because walls can fall. */
-const CHECKS = 24;
+const CHECKS = 6;
 
 /** @type {Map<string, Cloud>} */
 const clouds = new Map();
@@ -216,13 +217,17 @@ every(1, () => {
     for (const [id, cloud] of clouds) if (!cloud.tick()) clouds.delete(id);
 });
 
-/** Somebody has changed a wall. @param {{block: import("@minecraft/server").Block}} event */
-const lookAgain = ({ block }) => {
-    for (const cloud of clouds.values()) {
-        const index = cloud.dimension.id === block.dimension.id ? cloud.indexOf(block.location) : -1;
+// Most holes in walls are made by players and explosions, and gas should get through those at once
+/** @param {Dimension} dimension @param {Vector3} place */
+function lookAgain(dimension, place) {
+    for (const cloud of cloudsIn(dimension)) {
+        const index = cloud.indexOf(place);
         if (index >= 0) cloud.look(index);
     }
-};
-world.afterEvents.playerBreakBlock.subscribe(lookAgain);
-world.afterEvents.playerPlaceBlock.subscribe(lookAgain);
-world.afterEvents.blockExplode.subscribe(lookAgain);
+}
+world.afterEvents.playerBreakBlock.subscribe(({ block }) => lookAgain(block.dimension, block.location));
+world.afterEvents.playerPlaceBlock.subscribe(({ block }) => lookAgain(block.dimension, block.location));
+onBlast((blocks, dimension) => {
+    if (clouds.size > 0) system.run(() => blocks.forEach((block) => lookAgain(dimension, block.location)));
+    return blocks;
+});
