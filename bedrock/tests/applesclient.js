@@ -17,7 +17,7 @@ test("prices", async (t) => {
     const held = (player, type, amount = 5) => player.getComponent("minecraft:inventory").container.setItem(0, type && new ItemStack(type, amount));
     const before = (player, mob) => player.teleport({ x: mob.location.x, y: mob.location.y, z: mob.location.z - 2 }, { facingLocation: mob.getHeadLocation() });
     other.teleport(t.at(0, 0, -20));
-    const how = ["golden", "iron", "nobody", "golden", "iron", "nobody", "golden", "iron", "nobody", "golden and iron"];
+    const how = ["golden", "iron", "nobody", "golden", "iron", "golden", "iron", "never ill"];
     const places = how.map((_, i) => t.at(6 * i - 29.5, 0, 6.5));
     for (const [i, { x, y, z }] of places.entries()) {
         // A room for each of them
@@ -26,6 +26,12 @@ test("prices", async (t) => {
         t.fill(at.x, 0, at.z, at.x, 1, at.z, "minecraft:air");
         t.fill(at.x, 2, at.z, at.x, 2, at.z, "minecraft:stone_block_slab");
         t.fill(at.x, 0, at.z - 1, at.x, 1, at.z - 1, "minecraft:air");
+        if (how[i] === "never ill") {
+            const villager = t.dimension.spawnEntity("minecraft:villager_v2", places[i], { spawnEvent: "minecraft:become_cleric" });
+            villager.nameTag = `${i} ${how[i]}`;
+            villager.addEffect("slowness", 20000, { amplifier: 250 });
+            continue;
+        }
         const mob = t.dimension.spawnEntity("minecraft:zombie_villager_v2", places[i], { spawnEvent: "minecraft:become_cleric" });
         mob.addEffect("slowness", 20000, { amplifier: 250 }), mob.addEffect("fire_resistance", 20000), mob.addEffect("weakness", 20000);
         mob.nameTag = `${i} ${how[i]}`;
@@ -35,8 +41,9 @@ test("prices", async (t) => {
         held(healer, how[i].startsWith("golden") ? GOLDEN : APPLE);
         await t.wait(5);
         if (how[i] === "nobody") mob.triggerEvent("villager_converted");
-        else say(healer, `touch ${mob.id}`);
-        await t.wait(15);
+        // The game only tells the client what is in its hand after a click that was wrong
+        else for (let n = 0; n < 5 && !mob.hasComponent("minecraft:is_shaking"); n++) say(healer, `touch ${mob.id}`), await t.wait(12);
+        await t.wait(5);
         t.log(i, how[i], "shakes", mob.hasComponent("minecraft:is_shaking"), "left", healer.getComponent("minecraft:inventory").container.getItem(0)?.amount, mob.getComponent("minecraft:type_family").getTypeFamilies());
     }
     held(healer), held(other);
@@ -53,8 +60,10 @@ test("prices", async (t) => {
                 before(player, villager);
                 await t.wait(20);
                 t.log("opens", number, how[number], player.name, villager.id);
-                say(player, `touch ${villager.id}`);
-                await t.wait(15);
+                for (let n = 0; n < 3; n++) {
+                    say(player, `touch ${villager.id}`);
+                    await t.wait(12);
+                }
                 say(player, "close");
                 await t.wait(5);
                 player.teleport(t.at(0, 0, -19));

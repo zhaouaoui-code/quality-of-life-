@@ -49,7 +49,7 @@ client.on("update_subchunk_blocks", (p) => { for (const one of p.blocks) blocks.
 client.on("update_trade", (p) => {
     const plain = (v) => Array.isArray(v) ? v.map(plain) : v && typeof v === "object" ? "value" in v && "type" in v ? plain(v.value) : Object.fromEntries(Object.entries(v).map(([k, one]) => [k, plain(one)])) : v;
     const { Recipes: recipes = [] } = plain(p.offers), listOf = (r) => r.value ?? r;
-    say("trades", p.trade_tier, String(p.villager_unique_id), listOf(recipes).slice(0, 3).map(({ buyA, buyCountA, sell, demand, priceMultiplierA, tier, uses, ...more }) => ({ buys: buyA?.Name, count: buyA?.Count, buyCountA, sells: sell?.Name, demand, priceMultiplierA, tier, more: Object.keys(more) })));
+    say("trades", p.trade_tier, String(p.villager_unique_id), listOf(recipes).slice(0, 4).map(({ buyA, buyCountA, sell }) => `${buyA?.Count} of ${buyCountA} ${buyA?.Name.split(":")[1]} for ${sell?.Name.split(":")[1]}`));
 });
 client.on("set_title", (p) => say("title", p.type, p.text));
 client.on("container_open", (p) => { window = p; say("opened", p.window_type, p.window_id); });

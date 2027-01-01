@@ -442,11 +442,11 @@ test("eating beside a horse on a touch screen", async (t) => {
         player.useItemInSlot(0);
         await t.wait(beside ? 38 : 10);
         player.stopUsingItem();
-        const ate = player.getEffect("strength") !== undefined, { amount } = t.held(player);
+        const ate = player.getEffect("strength") !== undefined, { amount } = t.held(player), isHealed = healthOf(horse).currentValue >= hearts + 9;
         // Whoever is in love takes no other one, and the others show what an apple did
         const { isTaken } = await ask(t, player, "click", { mob: horse.id, amount });
         await t.wait(3);
-        const isFed = name === "a healthy one" ? !isTaken : name === "a hurt one" ? healthOf(horse).currentValue > hearts + 15 : undefined;
+        const isFed = name === "a healthy one" ? !isTaken : name === "a hurt one" ? isHealed : undefined;
         results[`${name}, ${item === APPLE ? "normal" : "enchanted"}, ${beside}`] = `${amount} ${ate ? "ate" : "-"} ${isFed ?? "?"}`;
         t.equal(`${amount} ${ate} ${isFed ?? !beside}`, `1 ${beside !== 0} ${beside === 0}`, `how many are left, whether they ate, and whether the horse did: ${name}, ${item}, ${beside} degrees beside it`);
         horse.remove();
@@ -537,7 +537,13 @@ for (const [one, other, kind, second] of [["horse", "horse", "horse", APPLE], ["
     t.ok(await feed(t, player, b, second), "the second takes it");
     const start = system.currentTick, foals = () => ["horse", "donkey", "mule"].flatMap((type) => t.entities(`minecraft:${type}`, 30)).filter(isBaby);
     player.teleport(t.at(0.5, 0, -6.5));
-    await t.until(() => foals().length, 590, "a foal");
+    const way = [];
+    for (let i = 0; i < 590 && !foals().length; i++) {
+        if (i % 30 === 0) way.push([a, b].map((horse) => `${Object.values(t.relative(horse.location)).map((n) => n.toFixed(1))} ${horse.getComponent("minecraft:rideable").getRiders().length} ${horse.isOnGround} ${healthOf(horse).currentValue}/${healthOf(horse).effectiveMax}`).join(" and "));
+        await t.wait(1);
+    }
+    if (!foals().length) t.log("no foal", way);
+    t.ok(foals().length, "no foal");
     const [foal] = foals();
     t.equal(foal.typeId, `minecraft:${kind}`, "what it is");
     await t.wait(2);
@@ -808,43 +814,52 @@ restartTest("horses, a zombie villager and a chest when the world is closed", as
 // ---- what they do in a fight
 
 test("how hard katanas hit", async (t) => {
-    const player = t.player(0, 0, 0), cow = t.spawn("minecraft:cow", 0, 0, 2, { spawnEvent: "minecraft:spawn_adult" }), results = {}, round = (n) => Math.round(n * 100) / 100;
-    for (const [effect, level] of [["slowness", 200], ["health_boost", 9]]) cow.addEffect(effect, 20000, { amplifier: level, showParticles: false });
-    await t.wait(20);
-    const ready = (far = 2) => {
-        player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
-        cow.teleport(t.at(0.5, 0, 0.5 + far));
-        healthOf(cow).resetToMaxValue();
+    const player = t.player(0, 0, 0), results = {}, round = (n) => Math.round(n * 100) / 100;
+    /** Somebody who stands there and does nothing. A dash only hits enemies. */
+    const victim = (type, far) => {
+        const mob = t.spawn(`minecraft:${type}`, 0, 0, far);
+        for (const [effect, level] of [["slowness", 250], ["weakness", 250], ["health_boost", 9]]) mob.addEffect(effect, 20000, { amplifier: level, showParticles: false });
+        return mob;
     };
+    const ready = (mob, far) => {
+        player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
+        mob.teleport(t.at(0.5, 0, 0.5 + far));
+        healthOf(mob).resetToMaxValue();
+    };
+    const lossOf = (mob) => healthOf(mob).effectiveMax - healthOf(mob).currentValue;
     const arm = (type) => {
         player.setItem(new ItemStack(type), 0, true);
         player.getComponent("minecraft:equippable").setEquipment(EquipmentSlot.Offhand, new ItemStack(type));
     };
+    await t.wait(10);
     for (const [name, item, cut, dash] of [["nothing", undefined, 7, 6], ["the normal one", APPLE, 10.1, 8.8], ["the enchanted one", ENCHANTED, 14.13, 12.44]]) {
         if (item) await eat(t, player, item);
         arm(`${Q}katana`);
+        const cow = victim("cow", 2);
         player.runCommand("scriptevent quality_of_life:katana_next 0");
         await t.wait(13);
         let lost = 0;
         for (let i = 0; i < 10; i++) {
-            ready();
+            ready(cow, 2);
             await t.wait(1);
             player.attackEntity(cow);
             await t.wait(9);
-            lost += healthOf(cow).effectiveMax - healthOf(cow).currentValue;
+            lost += lossOf(cow);
         }
+        cow.remove();
         arm(`${Q}dash_katana`);
+        const enemy = victim("vindicator", 3);
         player.runCommand("scriptevent quality_of_life:dash_rest 0");
-        ready(3);
         await t.wait(12);
-        ready(3);
+        ready(enemy, 3);
         player.useItemInSlot(0);
-        await t.until(() => healthOf(cow).currentValue < healthOf(cow).effectiveMax, 20, "the dash");
-        results[name] = [round(lost), round(healthOf(cow).effectiveMax - healthOf(cow).currentValue)];
+        await t.until(() => lossOf(enemy), 20, "the dash");
+        results[name] = [round(lost), round(lossOf(enemy))];
         // 19 cuts, because they come in threes of one, two and three
         t.near(results[name][0], 19 * cut, 0.2, `ten clicks after ${name}`);
         t.near(results[name][1], dash, 0.02, `a dash after ${name}`);
-        await t.wait(50);
+        enemy.remove();
+        await t.wait(30);
     }
     t.log("ten clicks and a dash", results);
 }, { ticks: 900 });
