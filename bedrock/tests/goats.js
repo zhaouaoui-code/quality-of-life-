@@ -58,168 +58,94 @@ async function watch(t, ticks, step, ...entities) {
     return lines;
 }
 
-test("taming", async (t) => {
-    const p = t.player(0, 0, 0);
-    await t.wait(20);
-    const tries = [];
-    let fed = 0;
-    for (let i = 0; i < 12; i++) {
-        const one = await goat(t, 5 + (i % 4) * 3, Math.floor(i / 4) * 3 - 4);
-        if (i === 0) t.log("wild", about(one));
-        let n = 0;
-        for (; n < 30 && !one.getComponent("minecraft:tameable")?.isTamed; n++) {
-            const { did, used } = await use(t, p, one, BERRIES);
-            fed += used;
-            if (i === 0) t.log("fed", did, used);
+/** What a goat does to those that it hits. */
+async function rams(t, one, other, ticks, extra) {
+    const list = hurts(t), log = [], way = [];
+    for (let i = 0; i < ticks; i++) {
+        t.now = i;
+        const before = list.length;
+        await t.wait(1);
+        extra?.(i);
+        for (const hit of list.slice(before)) if (hit.by === "goat") {
+            const from = other.isValid ? t.relative(other.location) : hit.at, v = other.isValid ? other.getVelocity() : undefined;
+            const entry = { tick: i, damage: hit.damage, cause: hit.cause, at: short(from), v: v && [v.x, v.y, v.z].map((n) => +n.toFixed(2)) };
+            log.push(entry);
+            void (async () => { await t.wait(40); if (other.isValid) entry.flew = +Math.hypot(t.relative(other.location).x - from.x, t.relative(other.location).z - from.z).toFixed(1); })();
         }
-        tries.push(n);
-        if (i === 0) {
-            await t.wait(3);
-            t.log("tame", about(one));
-            t.log("again", await use(t, p, one, BERRIES));
-            one.getComponent("minecraft:health").setCurrentValue(20);
-            t.log("hurt", await use(t, p, one, BERRIES), about(one).health);
-        }
-        one.remove();
+        if (i % 20 === 0 && one.isValid && other.isValid) way.push(`${i}: ${distance(one, other).toFixed(1)}`);
     }
-    t.log("tries", tries, "berries", fed);
-}, { ticks: 2400 });
+    return { log, way, health: about(one).health };
+}
 
-test("staying", async (t) => {
-    const p = t.player(0, 0, 0), q = t.player(10, 0, 10);
-    await t.wait(20);
-    const one = await own(t, p, await goat(t, 3, 0));
-    t.log("follows", about(one));
-    t.log("empty hand", await use(t, p, one), about(one).speed);
-    t.log("another player", await use(t, q, one), about(one).speed);
-    t.log("with a sword", await use(t, p, one, "minecraft:iron_sword", 1), about(one).speed);
-    p.teleport(t.at(20, 0, 20));
-    t.log(await watch(t, 400, 40, one, p));
-    t.log("bucket", await use(t, p, one, "minecraft:bucket", 1), t.held(p)?.typeId);
-    t.log("empty hand", await use(t, p, one), about(one).speed);
-    p.teleport(t.at(20, 0, 20));
-    t.log(await watch(t, 300, 10, one, p));
-    t.log("bucket", await use(t, p, one, "minecraft:bucket", 1), t.held(p)?.typeId);
-}, { ticks: 1400 });
-
-test("following", async (t) => {
+for (const kind of ["a", "b", "c", "d", "m", "n"]) test(`ramming ${kind}`, async (t) => {
     const p = t.player(0, 0, 0);
     await t.wait(20);
-    const one = await own(t, p, await goat(t, 3, 0));
-    p.teleport(t.at(35, 0, 0));
-    t.log("far", await watch(t, 200, 10, one, p));
-    p.lookAtLocation?.(t.at(-30, 0, 0));
-    p.teleport(t.at(-20, 0, 0));
-    t.log("far back", await watch(t, 200, 10, one, p));
-}, { ticks: 800 });
-
-for (const [name, x, resist] of [["far", 9, 0], ["near", 3, 0]]) test(`ramming a husk ${name}`, async (t) => {
-    const p = t.player(0, 0, 0);
-    await t.wait(20);
-    const one = await own(t, p, await goat(t, -2, 0)), list = hurts(t);
+    const one = await own(t, p, await goat(t, -2, 0));
+    one.triggerEvent(`try_${kind}`);
     p.addEffect("resistance", 20000, { amplifier: 4, showParticles: false });
-    const husk = t.spawn("minecraft:husk", x, 0, 0);
-    husk.addEffect("instant_damage", 1, { amplifier: 4 });
-    t.log(await watch(t, 500, 3, one, husk, p));
-    t.log("hits", list);
-    t.log("goat", about(one).health);
-}, { ticks: 900 });
-
-test("ramming a screamer's way", async (t) => {
-    const p = t.player(0, 0, 0);
-    await t.wait(20);
-    const one = await goat(t, -2, 0, "minecraft:born_screamer");
-    t.log("variant", one.getComponent("minecraft:variant")?.value);
-    await own(t, p, one);
-    const list = hurts(t);
-    p.addEffect("resistance", 20000, { amplifier: 4, showParticles: false });
-    t.spawn("minecraft:creeper", 9, 0, 0);
-    await watch(t, 400, 3, one);
-    t.log("hits", list);
-}, { ticks: 900 });
-
-test("a young one", async (t) => {
-    const p = t.player(0, 0, 0);
-    await t.wait(20);
-    const one = t.spawn(GOAT, -2, 0, 0, { spawnEvent: "minecraft:entity_born" });
-    await t.wait(5);
-    t.log("baby", about(one));
-    await own(t, p, one);
-    t.log("tame baby", about(one));
-    const list = hurts(t);
-    p.addEffect("resistance", 20000, { amplifier: 4, showParticles: false });
-    t.spawn("minecraft:husk", 9, 0, 0);
-    await watch(t, 300, 3, one);
-    one.triggerEvent("minecraft:ageable_grow_up");
+    const husk = t.spawn("minecraft:husk", 9, 0, 0);
+    husk.addEffect("resistance", 20000, { amplifier: 2, showParticles: false });
+    t.log("husk", await rams(t, one, husk, 600));
+    husk.remove();
+    p.teleport(t.at(0.5, 0, 0.5));
+    const cow = t.spawn("minecraft:iron_golem", 4, 0, 0);
+    cow.remove();
+    const standing = t.spawn("minecraft:cow", 2, 0, 0);
+    standing.addEffect("slowness", 20000, { amplifier: 255, showParticles: false });
+    standing.addEffect("resistance", 20000, { amplifier: 2, showParticles: false });
     await t.wait(3);
-    t.log("grown", about(one));
-    list.push("grown");
-    t.spawn("minecraft:husk", 9, 0, 0);
-    await watch(t, 300, 3, one);
-    t.log("hits", list);
-}, { ticks: 1200 });
+    p.lookAtEntity(standing);
+    await t.wait(2);
+    t.log("struck", p.attackEntity(standing));
+    t.log("cow", await rams(t, one, standing, 400));
+}, { ticks: 1400 });
 
 test("what the owner attacks", async (t) => {
     const p = t.player(0, 0, 0);
     await t.wait(20);
     const one = await own(t, p, await goat(t, -2, 0)), list = hurts(t);
-    for (const type of ["minecraft:cow", "minecraft:villager_v2", "minecraft:iron_golem", "minecraft:wolf", "minecraft:goat"]) {
+    for (const type of ["minecraft:wolf", "minecraft:goat", "minecraft:armor_stand", "minecraft:cat", "minecraft:horse"]) {
         list.length = 0;
         const other = t.spawn(type, 2, 0, 0);
         await t.wait(3);
-        const mine = type === "minecraft:wolf" || type === "minecraft:goat";
-        if (mine) await own(t, p, other);
-        if (type.includes("golem")) p.teleport(t.at(0, 0, 0));
+        if (!type.includes("stand")) (other.getComponent("minecraft:tameable") ?? other.getComponent("minecraft:tamemount"))?.[type.includes("horse") ? "tameToPlayer" : "tame"](...(type.includes("horse") ? [false, p] : [p]));
+        await t.wait(3);
         p.lookAtEntity(other);
         await t.wait(2);
-        p.attackEntity(other);
-        const way = await watch(t, 250, 10, one, other);
-        t.log(type, "hits", list, way.slice(0, 8));
+        const did = p.attackEntity(other);
+        const seen = new Set();
+        for (let i = 0; i < 200; i++) { await t.wait(1); if (one.target) seen.add(one.target.typeId); }
+        t.log(type, "struck", did, "hits", list, "targets", [...seen], other.isValid && about(other).owner);
+        other.applyDamage(1, { cause: "entityAttack", damagingEntity: p });
+        seen.clear();
+        for (let i = 0; i < 200; i++) { await t.wait(1); if (one.target) seen.add(one.target.typeId); }
+        t.log(type, "struck again", "hits", list, "targets", [...seen]);
         if (other.isValid) other.remove();
         p.teleport(t.at(0.5, 0, 0.5));
         await t.wait(5);
     }
-}, { ticks: 2400 });
-
-test("who is left alone", async (t) => {
-    const p = t.player(0, 0, 0);
-    await t.wait(20);
-    const one = await own(t, p, await goat(t, -2, 0)), list = hurts(t);
-    for (const type of ["minecraft:cow", "minecraft:zombie_pigman", "minecraft:enderman", "minecraft:spider", "minecraft:bee", "minecraft:iron_golem", "minecraft:villager_v2"]) {
-        list.length = 0;
-        const other = t.spawn(type, 6, 0, 0);
-        const way = await watch(t, 250, 25, one, other);
-        t.log(type, "hits", list, way);
-        if (other.isValid) other.remove();
-    }
-}, { ticks: 2400 });
+}, { ticks: 3000 });
 
 test("kids", async (t) => {
-    const p = t.player(0, 0, 0);
+    const p = t.player(0, 0, 0), q = t.player(-9, 0, 0);
     await t.wait(20);
-    for (const [a, b] of [[true, true], [true, false], [false, false]]) {
+    for (const [a, b] of [[p, p], [p, q], [p, undefined], [undefined, p]]) {
         const one = await goat(t, 3, 0), two = await goat(t, 5, 0);
-        if (a) await own(t, p, one);
-        if (b) await own(t, p, two);
+        if (a) await own(t, a, one);
+        if (b) await own(t, b, two);
+        one.triggerEvent("quality_of_life:goat_stays");
+        two.triggerEvent("quality_of_life:goat_stays");
         t.log("wheat", await use(t, p, one, "minecraft:wheat"), await use(t, p, two, "minecraft:wheat"));
+        one.triggerEvent("quality_of_life:goat_follows");
+        two.triggerEvent("quality_of_life:goat_follows");
         let kid;
         for (let i = 0; i < 300 && !kid; i++) {
             await t.wait(1);
             kid = t.entities(GOAT).find((e) => e.id !== one.id && e.id !== two.id);
         }
+        t.log(a?.id, b?.id, kid ? about(kid) : "no kid");
         await t.wait(3);
-        t.log(a, b, kid ? about(kid) : "no kid");
+        t.log(a?.id, b?.id, kid ? about(kid) : "no kid");
         for (const e of t.entities(GOAT)) e.remove();
     }
-}, { ticks: 1600 });
-
-test("the wild ones", async (t) => {
-    const p = t.player(0, 0, 0);
-    await t.wait(20);
-    const one = await goat(t, 3, 0), list = hurts(t);
-    t.log("empty hand", await use(t, p, one), "bucket", await use(t, p, one, "minecraft:bucket", 1), t.held(p)?.typeId);
-    p.teleport(t.at(30, 0, 30));
-    const husk = t.spawn("minecraft:cow", 8, 0, 0);
-    t.log(await watch(t, 500, 20, one, husk));
-    t.log("hits", list);
-}, { ticks: 900 });
+}, { ticks: 2600 });

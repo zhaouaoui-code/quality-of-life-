@@ -28,8 +28,7 @@ def is_not(name):
 
 
 # Nobody that a goat rams, no matter who started it: those who help people, other pets, and what isn't alive. Ore gremlins only count as such so that wardens and withers leave them alone.
-SPARED = [is_not("villager"), is_not("wandering_trader"), is_not("irongolem"), {"any_of": [is_not("inanimate"), is_family("gremlin")]},
-          {"test": "is_owned_by_self", "subject": "other", "operator": "!=", "value": True}]
+SPARED = [is_not("villager"), is_not("wandering_trader"), is_not("irongolem"), {"any_of": [is_not("inanimate"), is_family("gremlin")]}]
 # Those that leave people alone until somebody hurts them. Spiders do so in the light.
 PEACEFUL = [is_not("zombie_pigman"), is_not("enderman"), {"any_of": [is_not("piglin"), is_family("piglin_brute")]},
             {"any_of": [{"all_of": [is_not("spider"), is_not("cavespider")]}, {"test": "is_brightness", "subject": "other", "operator": "<", "value": 0.49}]}]
@@ -110,6 +109,18 @@ def build(pack):
         "minecraft:interact": {"interactions": [*milk, telling("goat_follows", "action.interact.quality_of_life.goat_follows")]},
     }
 
+    for name, values in {"a": (0, 2, 1, 2), "b": (1, 16, 1, 2), "c": (4, 7, 0.7, 1.8), "d": (0, 30, 1.5, 3)}.items():
+        low, high, run, fast = values
+        groups[f"try_{name}"] = {"minecraft:behavior.ram_attack": {**groups[full("goat_rams_default")]["minecraft:behavior.ram_attack"], "min_ram_distance": low, "ram_distance": high, "run_speed": run, "ram_speed": fast,
+                                                                  "cooldown_range": {"min": 1, "max": 1}}}
+        events[f"try_{name}"] = {"sequence": [{"remove": {"component_groups": [full("goat_rams_default"), full("goat_rams_screamer")]}}, {"add": {"component_groups": [f"try_{name}"]}}]}
+    for name, kind, fast in (("m", "melee_box_attack", 1.6), ("n", "melee_attack", 1.6)):
+        groups[f"try_{name}"] = {f"minecraft:behavior.{kind}": {"priority": 3, "speed_multiplier": fast, "track_target": True, "cooldown_time": 1, "on_attack": {"event": f"rammed_{name}", "target": "self"}}}
+        groups["rests"] = {"minecraft:attack_cooldown": {"attack_cooldown_time": PAUSE, "attack_cooldown_complete_event": {"event": f"rested_{name}", "target": "self"}}}
+        events[f"try_{name}"] = {"sequence": [{"remove": {"component_groups": [full("goat_rams_default"), full("goat_rams_screamer")]}}, {"add": {"component_groups": [f"try_{name}"]}}]}
+        events[f"rammed_{name}"] = {"remove": {"component_groups": [f"try_{name}"]}, "add": {"component_groups": [f"rests_{name}"]}}
+        events[f"rested_{name}"] = {"remove": {"component_groups": [f"rests_{name}"]}, "add": {"component_groups": [f"try_{name}"]}}
+        groups[f"rests_{name}"] = groups.pop("rests")
     tamed = {"test": "is_tamed", "subject": "self", "value": True}
     baby = {"test": "is_baby", "subject": "self", "value": True}
     screams = {"test": "is_variant", "subject": "self", "value": 1}
@@ -124,6 +135,8 @@ def build(pack):
     ]}
     events[full("goat_stays")] = {"remove": {"component_groups": [full("goat_follows")]}, "add": {"component_groups": [full("goat_stays")]}}
     events[full("goat_follows")] = {"remove": {"component_groups": [full("goat_stays")]}, "add": {"component_groups": [full("goat_follows")]}}
+    # Kids of two goats of the same owner
+    events["minecraft:entity_born"] = {"sequence": [events["minecraft:entity_born"], {"filters": tamed, "trigger": full("goat_tamed")}]}
     # Who grows up gets the strength of the wild ones first
     events["minecraft:ageable_grow_up"] = {"sequence": [
         events["minecraft:ageable_grow_up"],
