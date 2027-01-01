@@ -9,15 +9,18 @@ const AWAY = [[0, 1], [-1, 0], [0, -1], [1, 0]];
 /** The marked land goes so far to each side of its middle. */
 const HALF = 48;
 
-/** Waits until all chunks around a test are there, or none of them. */
+const placeOf = (t) => ({ x: t.origin.x - 8, z: t.origin.z - 8 });
+/** Waits until all of the marked land is there, or none of it. */
 async function land(t, isThere) {
-    const { x, y, z } = t.origin, all = [-60, -44, -28, -12, 4, 20, 36, 52];
-    await t.until(() => all.every((dx) => all.every((dz) => Math.hypot(dx, dz) > 60 || t.dimension.isChunkLoaded({ x: x + dx, y, z: z + dz }) === isThere)), 1200, `the land is ${isThere ? "" : "not "}loaded`);
+    const { x, z } = placeOf(t), all = [-48, -32, -16, 0, 16, 32];
+    await t.until(() => all.every((dx) => all.every((dz) => t.dimension.isChunkLoaded({ x: x + dx, y: 0, z: z + dz }) === isThere)), 1200, `the land is ${isThere ? "" : "not "}loaded`);
     await t.wait(5);
 }
-const keep = (t) => t.dimension.runCommand(`tickingarea add circle ${t.origin.x} ${t.origin.y} ${t.origin.z} 4 ${t.area} true`);
+function keep(t) {
+    const { x, z } = placeOf(t);
+    t.dimension.runCommand(`tickingarea add ${x - HALF} 0 ${z - HALF} ${x + HALF - 1} 0 ${z + HALF - 1} ${t.area} true`);
+}
 const letGo = (t) => t.dimension.runCommand(`tickingarea remove ${t.area}`);
-const placeOf = (t) => ({ x: t.origin.x - 8, z: t.origin.z - 8 });
 
 /** A block of rock with a big cave in it. Its floor is at y 0 of the test. The test moves there, because Colories are never near to each other. @param {any} t @param {{floor?: number, isMarked?: (x?: number, z?: number) => boolean}} [options] */
 async function cave(t, { floor = 20, isMarked = () => true } = {}) {

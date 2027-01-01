@@ -12,7 +12,7 @@ import { HIGH, REACH } from "./dome.js";
  */
 
 /** As in gen/colory.py. Lengths in chunks. */
-export const KIND = { placement: { spacing: 21, separation: 15, salt: 58204417n } };
+export const KIND = { placement: { spacing: 20, separation: 9, salt: 58204417n } };
 export const SEED = "quality_of_life:colory_seed";
 /** In the lowest layer of the world. */
 export const SEED_HEIGHT = -64;
