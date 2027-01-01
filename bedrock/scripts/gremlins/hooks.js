@@ -2,7 +2,7 @@
 import { BlockVolume, system, world } from "@minecraft/server";
 import { TESTING } from "../lib/testing.js";
 import { HOMES, pickAt, pickOnTop } from "./kinds.js";
-import { canShine, isLightAround } from "./placed_lights.js";
+import { canShine, placedLights } from "./placed_lights.js";
 import { spawnAround, spawnAroundGeode, spawnInStructure, spawnJock, spawnNear, spawnOnTop } from "./spawner.js";
 import { findRooms } from "./structures.js";
 
@@ -29,7 +29,7 @@ function* work(question, answer) {
             counts[kind ?? ""] = (counts[kind ?? ""] ?? 0) + 1;
         }
         answer({ counts });
-    } else if (what === "light") answer({ isLight: isLightAround(dimension, at) });
+    } else if (what === "light") answer({ isLight: yield* placedLights(dimension)(at) });
     else if (what === "unknown") answer({ types: question.types.filter((/** @type {string} */ type) => !canShine(type)) });
     else if (what === "rooms") {
         const rooms = yield* findRooms(dimension, new BlockVolume(question.from, question.to));

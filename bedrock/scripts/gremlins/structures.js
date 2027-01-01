@@ -39,7 +39,8 @@ function structuresOf(dimension) {
 /** Everything that is not further away than this, without what is above or below the world. @param {Dimension} dimension @param {Vector3} place @param {number} distance @param {number} [height] */
 export function boxAround(dimension, { x, y, z }, distance, height = distance) {
     const { min, max } = dimension.heightRange;
-    return new BlockVolume({ x: x - distance, y: Math.max(y - height, min), z: z - distance }, { x: x + distance, y: Math.min(y + height, max - 1), z: z + distance });
+    const inside = (/** @type {number} */ y) => Math.min(Math.max(y, min), max - 1);
+    return new BlockVolume({ x: x - distance, y: inside(y - height), z: z - distance }, { x: x + distance, y: inside(y + height), z: z + distance });
 }
 
 /** @param {Dimension} dimension @param {Vector3} place @param {number} distance @param {string[]} includeTypes */
@@ -52,7 +53,7 @@ function isIn(dimension, place, { marks, biome, without, isInRock }) {
 }
 
 /** Whether this is a part of any of them. @param {Dimension} dimension @param {Vector3} place */
-export const isInStructure = (dimension, place) => structuresOf(dimension).some((structure) => isAround(dimension, place, 8, structure.marks));
+export const isInStructure = (dimension, place) => structuresOf(dimension).some((structure) => isAround(dimension, place, 10, structure.marks));
 
 /**
  * All parts of such structures in a box: whole pieces of the world of 16 blocks each way, which is a question that costs next to nothing.

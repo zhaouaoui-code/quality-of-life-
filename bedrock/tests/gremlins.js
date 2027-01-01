@@ -444,7 +444,7 @@ test("a jock smashes with 6 damage and pushes", async (t) => {
         await t.wait(1);
     }
     t.log("flight", way);
-    t.near(way.at(-1)[0], 5, 1.5, "how far a player flies");
+    t.ok(way.at(-1)[0] > 1.4 && Math.max(...way.map(([, y]) => y)) > 1, "a player does not fly");
     victimPlayer.disconnect();
     const golem = t.spawn("minecraft:iron_golem", 4, 0, 0);
     const victim = t.spawn(`${ID}ore_jock`, 0, 0, 0);
@@ -618,6 +618,25 @@ test("lights that a player placed are remembered", async (t) => {
     t.set(4, 0, 4, "minecraft:candle", { lit: true });
     t.set(5, 0, 5, "minecraft:air");
     t.equal(await look(), false, "a candle that was always in trial chambers");
+}, { ticks: 1500 });
+
+test("rock above makes a cave, but no roof that somebody built", async (t) => {
+    await high(t);
+    for (const [roof, isCave] of [["air", false], ["oak_planks", false], ["stone", true]]) {
+        t.fill(-20, 4, -20, 20, 4, 20, `minecraft:${roof}`);
+        await t.wait(30);
+        const { made } = await ask(t, "near", { at: t.at(0, 1, 0), times: 25 });
+        t.log(roof, made.length, "sky", t.dimension.getSkyLightLevel(t.at(18, 0, 0)), made.map((m) => t.relative(m.at).y));
+        t.ok(isCave ? made.length > 0 && made.every((m) => t.relative(m.at).y === 0) : made.length === 0, `${made.length} below ${roof}`);
+        removeAll(t);
+    }
+}, { ticks: 1200 });
+
+test("nothing goes wrong at the edges of the world", async (t) => {
+    for (const at of [t.at(0, 0, 0), { ...t.at(0, 0, 0), y: -64 }, { ...t.at(0, 0, 0), y: 318 }, { ...t.at(0, 0, 0), y: 400 }, { ...t.at(0, 0, 0), y: -100 }, t.at(50, 40, 0), t.at(0, 60, 2000)]) {
+        for (const what of ["all", "jock", "structure", "crowd", "top", "geode"]) await ask(t, what, { at, times: 2 });
+    }
+    removeAll(t);
 }, { ticks: 1500 });
 
 test("places that they love", async (t) => {

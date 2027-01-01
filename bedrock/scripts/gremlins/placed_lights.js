@@ -60,13 +60,16 @@ function shinesNow(block) {
 /** Candles and lamps may be lit later, and vines may get glow berries. @param {string} type */
 export const canShine = (type) => MADE.has(type) || NATURAL.has(type);
 
-/** Whether this is certainly a light that somebody placed, even if nobody has seen it. @param {Block} block */
-function isMadeByPeople(block) {
+/**
+ * Whether this is certainly a light that somebody placed, even if nobody has seen it.
+ * @param {Block} block @param {(dimension: Dimension, place: Vector3) => boolean} [isThere] whether a place is in a structure
+ */
+function isMadeByPeople(block, isThere = isInStructure) {
     const { typeId, dimension, location } = block;
     if (!MADE.has(typeId) || IN_NETHER.has(typeId) && dimension.id === "minecraft:nether") return false;
     const isFoundThere = IN_STRUCTURES.has(typeId)
         || typeId === TORCH && [SIDES.north, SIDES.south, SIDES.west, SIDES.east].some((side) => SUPPORTS.has(blockAt(dimension, add(location, side))?.typeId ?? ""));
-    return !isFoundThere || !isInStructure(dimension, location);
+    return !isFoundThere || !isThere(dimension, location);
 }
 
 // Where somebody placed a light that looks as if it was always there. Saved for each chunk, such as "3,-20,14;5,-20,14". If there are too many, the oldest are forgotten.
@@ -118,20 +121,47 @@ world.afterEvents.playerInteractWithBlock.subscribe(({ block, blockFace, beforeI
     });
 });
 
-/** @type {string[] | undefined} */
-let searched;
+/** @type {Map<string, string[]>} */
+const searched = new Map();
+/** What to look for in a dimension. @param {Dimension} dimension */
+function searchedIn({ id }) {
+    let types = searched.get(id);
+    if (!types) searched.set(id, types = known(...[...MADE].filter((type) => type !== DARK_LAMP && !(id === "minecraft:nether" && IN_NETHER.has(type)))));
+    return types;
+}
 
-/** Whether somebody has placed a light around here. @param {Dimension} dimension @param {Vector3} place */
-export function isLightAround(dimension, place) {
-    const { x, z } = place;
-    for (let cx = x - DISTANCE; cx >> 4 <= x + DISTANCE >> 4; cx += 16) for (let cz = z - DISTANCE; cz >> 4 <= z + DISTANCE >> 4; cz += 16) {
-        if (load(chunkKey(dimension, cx, cz)).some((light) => distance(light, place) <= DISTANCE && shinesNow(blockAt(dimension, light)))) return true;
-    }
-    searched ??= known(...[...MADE].filter((type) => type !== DARK_LAMP));
-    for (const light of dimension.getBlocks(boxAround(dimension, place, DISTANCE), { includeTypes: searched }, true).getBlockLocationIterator()) {
-        if (distance(light, place) > DISTANCE) continue;
-        const block = blockAt(dimension, light);
-        if (block && shines(block) && isMadeByPeople(block)) return true;
-    }
-    return false;
+/**
+ * A question for one moment: whether somebody has placed a light around a place. There can be hundreds of lights, so this takes breaks and remembers what it found.
+ * @param {Dimension} dimension @returns {(place: Vector3) => Generator<void, boolean>}
+ */
+export function placedLights(dimension) {
+    /** @type {Map<string, boolean>} whether a light counts */
+    const lights = new Map();
+    /** @type {Map<string, boolean>} whether a part of the world of 8 blocks each way is in a structure */
+    const parts = new Map();
+    /** @param {Dimension} dimension @param {Vector3} place */
+    const isThere = (dimension, { x, y, z }) => {
+        const part = { x: x & ~7, y: y & ~7, z: z & ~7 };
+        let answer = parts.get(key(part));
+        if (answer === undefined) parts.set(key(part), answer = isInStructure(dimension, { x: part.x + 4, y: part.y + 4, z: part.z + 4 }));
+        return answer;
+    };
+
+    return function* (place) {
+        const { x, z } = place;
+        for (let cx = x - DISTANCE; cx >> 4 <= x + DISTANCE >> 4; cx += 16) for (let cz = z - DISTANCE; cz >> 4 <= z + DISTANCE >> 4; cz += 16) {
+            if (load(chunkKey(dimension, cx, cz)).some((light) => distance(light, place) <= DISTANCE && shinesNow(blockAt(dimension, light)))) return true;
+        }
+        for (const light of dimension.getBlocks(boxAround(dimension, place, DISTANCE), { includeTypes: searchedIn(dimension) }, true).getBlockLocationIterator()) {
+            if (distance(light, place) > DISTANCE) continue;
+            let counts = lights.get(key(light));
+            if (counts === undefined) {
+                const block = blockAt(dimension, light);
+                lights.set(key(light), counts = block !== undefined && shines(block) && isMadeByPeople(block, isThere));
+                if (lights.size % 16 === 0) yield;
+            }
+            if (counts) return true;
+        }
+        return false;
+    };
 }

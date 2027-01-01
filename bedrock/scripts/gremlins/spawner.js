@@ -3,13 +3,13 @@
  * On top of mountains and mesas they come out into the open.
  * All of this is done in small steps, each up to a "yield", so that the game never has to wait.
  */
-import { Difficulty, GameMode, system, world } from "@minecraft/server";
+import { Difficulty, GameMode, LocationInUnloadedChunkError, system, world } from "@minecraft/server";
 import { blockAt } from "../lib/places.js";
 import { everyPlayer } from "../lib/ticks.js";
 import { distance, floor } from "../lib/vectors.js";
 import { CAVE_GROUND, GEODE_GROUND, NETHER_GROUND, STRUCTURE_GROUND, TOP_GROUND, isRock, known } from "./grounds.js";
 import { HOMES, between, pickAt, pickOnTop, random } from "./kinds.js";
-import { isLightAround } from "./placed_lights.js";
+import { placedLights } from "./placed_lights.js";
 import { boxAround, findRooms } from "./structures.js";
 
 /** @typedef {import("@minecraft/server").Dimension} Dimension */
@@ -77,6 +77,8 @@ function landscape(dimension, place) {
 
 /** The sun may shine into a cave, but then there has to be rock above. A roof that somebody built makes no cave. @param {Dimension} dimension @param {Vector3} place */
 function isUnderground(dimension, place) {
+    const { min, max } = dimension.heightRange;
+    if (place.y < min || place.y + 2 >= max) return false;
     if (isNether(dimension) || dimension.getSkyLightLevel(place) === 0) return true;
     const roof = dimension.getBlockAbove({ ...place, y: place.y + 2 }, { includePassableBlocks: false, includeLiquidBlocks: false, excludeTypes: noRoof() });
     return roof !== undefined && isRock(roof.typeId);
@@ -94,14 +96,17 @@ function somewhereAround(center) {
 /** @param {Vector3} center */
 const somewhereAbout = (center) => ({ ...somewhereAround(center), y: center.y + between(-MAX_HEIGHT_DIFFERENCE, MAX_HEIGHT_DIFFERENCE) });
 
-/** The first place to stand from here down that is underground, on such ground, and where nobody has placed a light, if there is one. @param {Dimension} dimension @param {Vector3} from @param {Set<string>} ground @returns {Vector3 | undefined} */
-function findFloor(dimension, from, ground) {
+/**
+ * The first place to stand from here down that is underground, on such ground, and where nobody has placed a light, if there is one.
+ * @param {Dimension} dimension @param {Vector3} from @param {Set<string>} ground @param {ReturnType<typeof placedLights>} isLightAround @returns {Generator<void, Vector3 | undefined>}
+ */
+function* findFloor(dimension, from, ground, isLightAround) {
     let block = blockAt(dimension, from);
     for (let i = 0; i < 12 && block?.isAir; i++) {
         const below = blockAt(dimension, { ...from, y: block.y - 1 });
         if (below && !below.isAir) {
             const place = block.location;
-            const isGood = ground.has(below.typeId) && blockAt(dimension, { ...place, y: place.y + 1 })?.isAir && isUnderground(dimension, place) && isAwayFromPlayers(dimension, place) && !isLightAround(dimension, place);
+            const isGood = ground.has(below.typeId) && blockAt(dimension, { ...place, y: place.y + 1 })?.isAir && isUnderground(dimension, place) && isAwayFromPlayers(dimension, place) && !(yield* isLightAround(place));
             return isGood ? place : undefined;
         }
         block = below;
@@ -141,8 +146,9 @@ const spawn = (dimension, name, { x, y, z }) => dimension.spawnEntity(`quality_o
 /** One gremlin in a cave around here, or anywhere in the Nether. @param {Dimension} dimension @param {Vector3} center @returns {Spawning} */
 export function* spawnNear(dimension, center) {
     if (count(dimension, center).isFull) return undefined;
+    const isLightAround = placedLights(dimension);
     for (let i = 0; i < TRIES_IN_CAVES; i++) {
-        const place = findFloor(dimension, somewhereAbout(center), naturalGround(dimension));
+        const place = yield* findFloor(dimension, somewhereAbout(center), naturalGround(dimension), isLightAround);
         if (place) return spawn(dimension, `${pickAt(place.y, isNether(dimension) ? "nether" : "caves", landscape(dimension, place))}_gremlin`, place);
         yield;
     }
@@ -152,8 +158,9 @@ export function* spawnNear(dimension, center) {
 /** An ore jock where a gremlin could be, if it is big enough for one. There are none in a peaceful world. @param {Dimension} dimension @param {Vector3} center @returns {Spawning} */
 export function* spawnJock(dimension, center) {
     if (world.getDifficulty() === Difficulty.Peaceful || count(dimension, center).isFull || wildOnes(dimension, center, "ore_jock", JOCK_DISTANCE).length > 0) return undefined;
+    const isLightAround = placedLights(dimension);
     for (let i = 0; i < TRIES_FOR_JOCKS; i++) {
-        const place = findFloor(dimension, somewhereAbout(center), naturalGround(dimension));
+        const place = yield* findFloor(dimension, somewhereAbout(center), naturalGround(dimension), isLightAround);
         // It is almost three blocks wide and high.
         if (place && !dimension.containsBlock(boxAround(dimension, { ...place, y: place.y + 1 }, 1), { excludeTypes: ["minecraft:air", GLOW] }, true)) return spawn(dimension, isNether(dimension) ? "nether_ore_jock" : "ore_jock", place);
         yield;
@@ -166,9 +173,10 @@ export function* spawnInStructure(dimension, center) {
     const around = boxAround(dimension, center, MAX_DISTANCE, MAX_HEIGHT_DIFFERENCE);
     const rooms = yield* findRooms(dimension, around);
     if (rooms.length === 0 || count(dimension, center).isFull) return undefined;
+    const isLightAround = placedLights(dimension);
     for (let i = 0; i < TRIES; i++) {
         const { from, to, home, holds } = rooms[random(rooms.length)];
-        const place = findFloor(dimension, { x: between(from.x, to.x), y: between(from.y, to.y), z: between(from.z, to.z) }, STRUCTURE_GROUND);
+        const place = yield* findFloor(dimension, { x: between(from.x, to.x), y: between(from.y, to.y), z: between(from.z, to.z) }, STRUCTURE_GROUND, isLightAround);
         if (place && around.isInside(place) && holds(place)) return spawn(dimension, `${pickAt(place.y, isNether(dimension) ? "nether" : "caves", home, landscape(dimension, place))}_gremlin`, place);
         yield;
     }
@@ -178,6 +186,7 @@ export function* spawnInStructure(dimension, center) {
 /** A gremlin under the open sky, if there is such a mountain or mesa around here. @param {Dimension} dimension @param {Vector3} center @param {(home: Home) => boolean} which @returns {Spawning} */
 export function* spawnOnTop(dimension, center, which) {
     if (dimension.id !== "minecraft:overworld") return undefined;
+    const isLightAround = placedLights(dimension);
     for (let i = 0; i < TRIES; i++, yield) {
         const column = somewhereAround(center);
         if (!dimension.isChunkLoaded(column)) continue;
@@ -185,7 +194,7 @@ export function* spawnOnTop(dimension, center, which) {
         const there = ground?.above();
         if (!ground || !there || Math.abs(there.y - center.y) > MAX_HEIGHT_DIFFERENCE || !TOP_GROUND.has(ground.typeId) || !there.isAir && there.typeId !== SNOW) continue;
         const home = landscape(dimension, ground.location);
-        if (!home?.onTop || !which(home) || there.y < (home.lowest ?? there.y) || !isAwayFromPlayers(dimension, there.location) || isLightAround(dimension, there.location)) continue;
+        if (!home?.onTop || !which(home) || there.y < (home.lowest ?? there.y) || !isAwayFromPlayers(dimension, there.location) || (yield* isLightAround(there.location))) continue;
         const already = count(dimension, center);
         return already.hasTooMany || already.onTop(home) >= (home.isCrowded ? MAX_IN_CROWD : MAX_ON_TOP) ? undefined : spawn(dimension, `${pickOnTop(home)}_gremlin`, there.location);
     }
@@ -198,8 +207,9 @@ export function* spawnAroundGeode(dimension, center) {
     if (buds.length === 0 || count(dimension, center).aroundGeode >= MAX_AROUND_GEODE) return undefined;
     const geode = buds[random(buds.length)];
     const near = () => between(-AROUND_GEODE, AROUND_GEODE);
+    const isLightAround = placedLights(dimension);
     for (let i = 0; i < TRIES; i++, yield) {
-        const place = findFloor(dimension, { x: geode.x + near(), y: geode.y + near(), z: geode.z + near() }, GEODE_GROUND);
+        const place = yield* findFloor(dimension, { x: geode.x + near(), y: geode.y + near(), z: geode.z + near() }, GEODE_GROUND, isLightAround);
         if (place && distance(place, geode) < AROUND_GEODE * 2) return spawn(dimension, "amethyst_gremlin", place);
     }
     return undefined;
@@ -222,7 +232,8 @@ function* spawnFor(id, dimension, center) {
     try {
         yield* spawnAround(dimension, center);
     } catch (error) {
-        console.error(`Armors, Mushrooms, and Conveniences: gremlins: ${error} ${error instanceof Error ? error.stack : ""}`);
+        // The player may have left while this was going on.
+        if (!(error instanceof LocationInUnloadedChunkError)) console.error(`Armors, Mushrooms, and Conveniences: gremlins: ${error} ${error instanceof Error ? error.stack : ""}`);
     } finally {
         busy.delete(id);
     }
