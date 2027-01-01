@@ -38,7 +38,7 @@ Little gremlins of rock with their own ore growing on them. They walk around in 
 - Sculk sensors don't hear them unless one steps right onto a sensor, and the warden leaves them alone.
 - **They stay away from places that you have lit up.** None appears within 16 blocks of a torch, lantern, campfire, candle, lamp or any other light that someone placed, not even behind a wall. Natural light doesn't bother them: lava, glow lichen, glow berries, amethyst, fire, glowstone and shroomlights in the Nether, and sunlight that falls into a cave. But lava that you pour out, and glow lichen, glow berries, glowstone and shroomlights that you place, count as yours. The lights that belong to mineshafts, trial chambers, ancient cities and bastions don't keep them away either. Those that are already there can still walk into the light.
 - Up to 8 live in caves around you, plus 4 at a geode, 10 on top of mountains and 3 on mesas. Those you keep don't count. A new one may appear every 10 seconds, on natural ground or the floors of those structures. Cobblestone only counts as natural ground inside ferrite caves.
-- Those that come out of deepslate, tuff or ferrite are made of deepslate. Those from the Nether don't burn.
+- Those that come out of deepslate, tuff or the rock of ferrite caves are made of deepslate. Those from the Nether don't burn.
 - They are gone when you go far away, like most mobs in caves. Give one a name tag or put it on a lead to keep it.
 - The light is an invisible block. Anything can be placed into it. It follows the gremlin and disappears with it.
 
@@ -55,6 +55,7 @@ The big brother of all gremlins of its world, 2.3 blocks tall and with all of th
 - For the sake of phones, only those within about 32 blocks of a player have a light, and it follows them every 2 blocks instead of at every step.
 - Add-ons can't ask the game where structures are. So gremlins know trial chambers, mineshafts, ancient cities, fortresses and bastions by the blocks they are built of, such as tuff bricks or the fences of mineshafts. If you build something like that in the dark yourself, their favorite kind comes there too.
 - Lights that could also have been there before you came only count if you placed them while the add-on was active, 64 in each chunk at most. These are natural ones, and things like lanterns and candles inside those structures. Placing older ones again is enough.
+- Those that come out of ferrite, iron ferrite or thermite are as dark as those of deepslate. In Java they are made of stone.
 - The smash of an ore jock throws you with the same speed, but not quite as far, because Bedrock slows you down sooner.
 - Lights from other add-ons don't keep them away.
 - There are no tags to change all of this with a data pack.
