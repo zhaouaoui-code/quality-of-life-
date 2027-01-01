@@ -309,7 +309,7 @@ public class FerriteCavePiece extends StructurePiece {
 		private void replace(BlockState old, BlockState state) {
 			set(state);
 
-			if (!isRock(old) && !old.isAir() && !(old.getBlock() instanceof LiquidBlock)) {
+			if (!old.isAir() && (isRock(old) ? !state.isSolidRender() : !(old.getBlock() instanceof LiquidBlock))) {
 				gone.add(pos.immutable());
 			}
 		}
@@ -378,7 +378,7 @@ public class FerriteCavePiece extends StructurePiece {
 				case CaveModel.ROCK -> replace(state, Ferrite.FERRITE.defaultBlockState());
 				case CaveModel.PETALS -> {
 					BlockState below = chunk.getBlockState(pos.below());
-					set(below.is(Blocks.PALE_MOSS_BLOCK) ? Blocks.PALE_MOSS_CARPET.defaultBlockState() : below.is(Blocks.MOSS_BLOCK)
+					replace(state, below.is(Blocks.PALE_MOSS_BLOCK) ? Blocks.PALE_MOSS_CARPET.defaultBlockState() : below.is(Blocks.MOSS_BLOCK)
 							? Blocks.PINK_PETALS.defaultBlockState().setValue(FlowerBedBlock.AMOUNT, 1 + (int) (grain * 4)).setValue(FlowerBedBlock.FACING, Direction.from2DDataValue((int) (grain * 64))) : CAVE_AIR);
 				}
 				case CaveModel.VINE -> {
@@ -393,7 +393,7 @@ public class FerriteCavePiece extends StructurePiece {
 					BlockPos roof = pos.atY(top);
 					boolean hangs = isLand(chunk.getBlockState(roof)) && tunnels.stream().noneMatch(tunnel -> tunnel.isInside(roof));
 					BlockState vine = isLowest ? Blocks.CAVE_VINES.defaultBlockState().setValue(CaveVinesBlock.AGE, 20 + (int) (grain * 6)) : Blocks.CAVE_VINES_PLANT.defaultBlockState();
-					set(hangs ? vine.setValue(CaveVines.BERRIES, isLowest || grain < 0.5) : CAVE_AIR);
+					replace(state, hangs ? vine.setValue(CaveVines.BERRIES, isLowest || grain < 0.5) : CAVE_AIR);
 				}
 				default -> {
 					if (!state.getFluidState().isEmpty()) {

@@ -144,14 +144,14 @@ public class FerriteCaveStructure extends Structure implements Findable {
 	}
 
 	/** The world as the generator would build it. Nothing here loads or needs a chunk. */
-	private final class Land implements CaveSites.Land, CaveLand {
+	final class Land implements CaveSites.Land, CaveLand {
 		private final GenerationContext context;
 		private final @Nullable RandomSpreadStructurePlacement placement;
 		private final BiomeResolver biomes;
 		private final Tunnels tunnels;
 		private final int biomeHeight;
 
-		private Land(GenerationContext context, @Nullable RandomSpreadStructurePlacement placement) {
+		Land(GenerationContext context, @Nullable RandomSpreadStructurePlacement placement) {
 			this.context = context;
 			this.placement = placement;
 			// The one of the context is made for the surroundings of a single chunk.

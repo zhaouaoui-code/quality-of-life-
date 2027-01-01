@@ -14,6 +14,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.tag.convention.v2.ConventionalBlockTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -26,7 +27,10 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
 import qualityoflife.ferrite.CaveLook;
+import qualityoflife.ferrite.Ferrite;
 import qualityoflife.ferrite.FerriteCavePiece;
+import qualityoflife.ferrite.FerriteCaveStructure;
+import qualityoflife.ferrite.LandCheck;
 
 /** Ferrite caves below pale gardens, the ores in them, and what the game itself puts into them, compared with the same land without them. */
 public class FerriteLandTest extends CaveFilms {
@@ -284,6 +288,8 @@ public class FerriteLandTest extends CaveFilms {
 				both.put(kind, without.size() + " without, " + with.size() + " with, " + with.stream().filter(without::contains).count() + " in the same place, " + without.stream().filter(pos -> !with.contains(pos) && cave.isHollow(pos)).count() + " gone in its air");
 			});
 			System.out.println("PLAYTHROUGH measured: the land of the " + Caves.size(cave) + " cave at " + cave.show().toShortString() + ": " + both);
+			System.out.println("PLAYTHROUGH measured: what the " + Caves.size(cave) + " cave at " + cave.show().toShortString() + " knows of it: " + onServer(level ->
+					LandCheck.of(level, (FerriteCaveStructure) level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(Ferrite.CAVE).value(), cave.cave().inflatedBy(24))));
 			context.waitTicks(2);
 		}
 
