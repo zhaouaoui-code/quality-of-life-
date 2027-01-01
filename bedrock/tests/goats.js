@@ -232,36 +232,34 @@ test("ramming creepers", async (t) => {
     t.ok(t.health(one) >= 20, "it is hurt");
 }, { ticks: 4600 });
 
-for (const number of [1, 2, 3, 4, 5, 6]) test(`TRIAL first rams ${number}`, async (t) => {
-    const p = t.player(0, 0, 0), kind = number % 2 ? "husk" : "zombie_pigman", times = [];
+for (const number of [1, 2, 3, 4, 5, 6]) test(`TRIAL far ${number}`, async (t) => {
+    const p = t.player(0, 0, 0), ends = [];
     await t.wait(20);
-    const list = hurts(t);
-    let one;
-    for (let i = 0; i < 40; i++) {
-        if (i % 4 === 0) {
-            one?.remove();
-            one = await own(t, p, await goat(t, -2, 0));
-        }
-        await t.until(() => state(one) === "follows", 200, "it is ready again");
+    const list = hurts(t), one = await own(t, p, await goat(t, -2, 0));
+    protect(p, one);
+    for (let i = 0; i < 24; i++) {
+        await t.until(() => state(one) === "follows", 300, "it is ready again");
         p.teleport(t.at(0.5, 0, 0.5));
-        const other = t.spawn(`minecraft:${kind}`, kind === "husk" ? 7 : 2, 0, 0), way = [];
+        const x = [13, 14, 15, 8][i % 4], from = [-2, -3, -1, -12][i % 4];
+        one.teleport(t.at(from, 0, 0));
+        const other = t.spawn("minecraft:creeper", x, 0, 0), way = [];
         list.length = 0;
-        protect(p, other, one);
-        await t.wait(3);
-        if (kind !== "husk") await hit(t, p, other);
-        const hits = () => rams(list).some((ram) => ram.entity.id === other.id), at = ({ x, y, z }) => [x - t.origin.x, y, z - t.origin.z].map((n) => n.toFixed(2)).join(" ");
-        let j = 0;
-        for (; j < 250 && !hits(); j++) {
+        const hits = () => rams(list).length > 0, at = ({ x, y, z }) => [x - t.origin.x, y, z - t.origin.z].map((n) => n.toFixed(1)).join(" ");
+        let j = 0, close = 0;
+        for (; j < 400 && !hits() && other.isValid; j++) {
             await t.wait(1);
-            if (j % 8 === 0) way.push(`${j} g[${at(one.location)}]${one.isOnGround ? "" : "air"} o[${at(other.location)}] p[${at(p.location)}] ${Math.hypot(one.getVelocity().x, one.getVelocity().z).toFixed(2)} ${state(one)} ${one.target ? (one.target.id === other.id ? "it" : one.target.typeId) : "-"} ${other.target?.typeId.slice(10)}`);
+            if (!other.isValid) break;
+            if (distance(other, p) < 3.2) close++;
+            if (j % 6 === 0) way.push(`${j} g[${at(one.location)}] o[${at(other.location)}] ${distance(one, other).toFixed(1)} ${Math.hypot(one.getVelocity().x, one.getVelocity().z).toFixed(2)} ${state(one)} ${one.target ? (one.target.id === other.id ? "it" : one.target.typeId) : "-"} ${other.target ? "P" : "-"}`);
         }
-        times.push(j);
-        if (j > 45) t.log("IDLE", kind, i, hits() ? `after ${j}` : "NEVER", way.slice(0, 14));
-        other.remove();
+        const end = hits() ? "" : other.isValid ? "NEVER" : "EXPLODED";
+        ends.push(`${j}:${close}${end}`);
+        if (close > 8 || end === "EXPLODED") t.log("LATE", x, from, j, close, end, way.slice(-20));
+        if (other.isValid) other.remove();
         await t.wait(5);
     }
-    t.log("TIMES", kind, times.join(" "));
-}, { ticks: 9000 });
+    t.log("ENDS", ends.join(" "));
+}, { ticks: 12000 });
 
 test("enemies always fly as far", async (t) => {
     const p = t.player(4, 0, -2);
