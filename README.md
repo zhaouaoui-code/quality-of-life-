@@ -456,4 +456,5 @@ player need the mod.
 
 Needs Java 25. `./gradlew build` puts the jar in `build/libs/` and runs the in-game tests.
 `./gradlew runProductionClientGameTest` plays through the features in a real client and saves screenshots to
-`build/run/clientGameTest/screenshots/`.
+`build/run/clientGameTest/screenshots/`. The part with the barista needs the jar of Villagers and Buckets, which
+`./gradlew assemble` builds in the folder `villager-buckets`: add `-PwithMod=<jar>`.
