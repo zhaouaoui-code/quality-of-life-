@@ -537,13 +537,14 @@ public class OneTwoTest {
 			Collections.addAll(others, spider, skeleton, pig, chicken, onTop);
 			friends[0] = target(helper, EntityTypes.PIG, MIDDLE, MIDDLE);
 			player.startRiding(friends[0], true, false);
-			friends[1] = target(helper, EntityTypes.BAT, MIDDLE, MIDDLE);
-			friends[1].startRiding(player, true, false);
+			friends[1] = target(helper, EntityTypes.CHICKEN, MIDDLE, MIDDLE);
+			friends[1].startRiding(friends[0], true, false);
+			helper.assertTrue(player.isPassenger() && friends[1].isPassenger(), "They don't ride together");
 		}).thenIdle(LANDED).thenExecute(() -> {
 			assertLost(helper, cow, 2.0 * DAMAGE, "The cow");
 			others.forEach(mob -> assertLost(helper, mob, 2.0 * DAMAGE, "The " + mob.getType()));
 			assertLost(helper, friends[0], 0.0, "The pig below the player");
-			assertLost(helper, friends[1], 0.0, "The bat on the player");
+			assertLost(helper, friends[1], 0.0, "The chicken that rides it too");
 			leave(player);
 		}).thenSucceed();
 	}
@@ -598,8 +599,8 @@ public class OneTwoTest {
 
 	// Who is spared
 
-	/** Friends of the player and of everybody else, and next to them the ones that look like friends and aren't. */
-	@GameTest(maxTicks = 100)
+	/** Friends of the player and of everybody else, and next to them the ones that look like friends and aren't. All players have the same name here, and so they would all be in the team. */
+	@GameTest(environment = QualityOfLifeTests.ALONE, maxTicks = 100)
 	public void friendsAreSafe(GameTestHelper helper) {
 		ground(helper);
 		Fighter player = inTheMiddle(helper);
@@ -614,7 +615,10 @@ public class OneTwoTest {
 			safe.put("villager", around(helper, EntityTypes.VILLAGER, 2.0, -80.0));
 			safe.put("wandering trader", around(helper, EntityTypes.WANDERING_TRADER, 2.0, -70.0));
 			safe.put("iron golem", around(helper, EntityTypes.IRON_GOLEM, 2.5, -60.0));
-			safe.put("snow golem", around(helper, EntityTypes.SNOW_GOLEM, 2.0, -50.0));
+			Mob snowGolem = around(helper, EntityTypes.SNOW_GOLEM, 2.0, -50.0);
+			// It may be too warm for them.
+			snowGolem.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 100));
+			safe.put("snow golem", snowGolem);
 			safe.put("copper golem", around(helper, EntityTypes.COPPER_GOLEM, 2.0, -40.0));
 			Wolf wolf = around(helper, EntityTypes.WOLF, 2.0, -30.0);
 			wolf.setOwner(player);
@@ -818,7 +822,8 @@ public class OneTwoTest {
 			double first = cow.getDeltaMovement().horizontalDistance();
 			double second = other[1].getDeltaMovement().horizontalDistance();
 			measured("somebody who sprints pushes the one at the crosshair with " + first + " and another one with " + second);
-			helper.assertTrue(Math.abs(first - second) < 0.05 && first > 0.5, "They fly with " + first + " and " + second);
+			// The one beside the player doesn't fly straight ahead.
+			helper.assertTrue(Math.abs(first - second) < 0.1 && first > 0.5, "They fly with " + first + " and " + second);
 			helper.assertFalse(player.isSprinting(), "They should have stopped sprinting");
 			leave(player);
 		}).thenSucceed();

@@ -642,6 +642,10 @@ public class KatanaPlaythroughTest extends Playthrough {
 		}
 	}
 
+	private boolean areNear(ServerLevel level, ServerPlayer victim) {
+		return husks(level).stream().anyMatch(husk -> husk.distanceTo(victim) < 4.0F);
+	}
+
 	/** The next angle on the way from one to another, a third of the way but never too fast. */
 	private static float turn(float from, float to) {
 		return from + Mth.clamp(0.3F * Mth.wrapDegrees(to - from), -9.0F, 9.0F);
@@ -668,9 +672,10 @@ public class KatanaPlaythroughTest extends Playthrough {
 			player().setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
 			attack(level, player());
 		});
+		waitUntil(level -> areNear(level, player()), 100, "The husks don't come");
 		this.frames = 0;
 		Mob[] target = {null};
-		float[] angles = {0.0F, 10.0F};
+		float[] angles = {0.0F, 2.7F};
 		int clicks = 0;
 		int ticks = 0;
 		int after = 0;
@@ -715,11 +720,15 @@ public class KatanaPlaythroughTest extends Playthrough {
 	private void watchFight() {
 		clear();
 		zoom(50);
-		watch(at(-3.9, 1.9, -3.6), at(0.5, 0.9, -2.6));
+		watch(at(-4.2, 1.9, -2.9), at(0.5, 0.9, -2.2));
 		ServerPlayer samurai = onServer(level -> samurai(level, at(0.5, 0.0, -4.0), 0.0F));
 		server(level -> samurai.doTick());
 		context.waitTicks(10);
 		server(level -> attack(level, samurai));
+		waitUntil(level -> {
+			samurai.doTick();
+			return areNear(level, samurai);
+		}, 100, "The husks don't come");
 		this.frames = 0;
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		Mob[] target = {null};

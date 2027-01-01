@@ -70,7 +70,7 @@ public final class TwoKatanas {
 	/** That is when the next click comes. On its way to the server it can lose a tick or two, and then it would do nothing. */
 	private static final int EARLY = 2;
 	/** How far below the eyes a katana slashes, and how steeply up or down. */
-	private static final double BELOW_EYES = 0.55;
+	private static final double BELOW_EYES = 0.65;
 	private static final float STEEPEST = 60.0F;
 
 	private static final AttachmentType<Pattern> PATTERNS = AttachmentRegistry.create(QualityOfLife.id("katana_pattern"));
