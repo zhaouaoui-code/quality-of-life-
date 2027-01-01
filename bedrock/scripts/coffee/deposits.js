@@ -18,10 +18,12 @@ export const DEPOSITS = [
 ];
 /** One in so many scoops has an ingot in it, or dust besides everything else. */
 const INGOT_ODDS = 300, DUST_ODDS = 8;
+/** Places in all directions. @param {number} away */
+const ring = (away) => ({ away, places: Array.from({ length: 16 }, (_, i) => ({ x: Math.round(Math.cos((i * Math.PI) / 8) * away), z: Math.round(Math.sin((i * Math.PI) / 8) * away) })) });
 /** Around a block of a river, these places are looked at. */
-const RINGS = Array.from({ length: 8 }, (_, i) => (i + 1) * 8).map((away) => ({
-    away, places: Array.from({ length: 16 }, (_, i) => ({ x: Math.round(Math.cos((i * Math.PI) / 8) * away), z: Math.round(Math.sin((i * Math.PI) / 8) * away) })),
-}));
+const RINGS = Array.from({ length: 8 }, (_, i) => ring((i + 1) * 8));
+/** Deserts and mesas can begin in the water already. There it belongs to a river that is so near, if it is as high as the sea, where rivers are. */
+const EDGES = [4, 8, 12, 16].flatMap((away) => ring(away).places), SEA = 62;
 /** Caves can be biomes of their own, so the land above them counts too. */
 const ABOVE = [0, 64];
 
@@ -30,12 +32,42 @@ const depositOf = (biome) => DEPOSITS.find((one) => biome?.hasTags([one.biome]))
 
 /** The tests make rivers of their own. */
 export const land = { biomeAt };
-/** @param {Block} block */
-export const isRiver = ({ dimension, location }) => land.biomeAt(dimension, location)?.hasTags(["river"]) ?? false;
+
+/** Biomes are made of cubes of this size. */
+const CUBE = 4;
+/** How long something is believed about a place, in ticks. What looks like nothing can just be land that isn't loaded yet. */
+const SURE = 1200, UNSURE = 60;
+/** So many places are remembered at most. */
+const MOST_KNOWN = 2000;
+
+/** Remembers what was found out about places, for whoever asks again and again. @template T @param {(block: Block) => T} find @returns {(block: Block) => T} */
+function remembering(find) {
+    /** @type {Map<string, {found: T, until: number}>} */
+    const known = new Map();
+    return (block) => {
+        const place = [block.x, block.y, block.z].map((n) => Math.floor(n / CUBE)).join(), now = system.currentTick, last = known.get(place);
+        if (last && now < last.until) return last.found;
+        if (known.size >= MOST_KNOWN) known.clear();
+        const found = find(block);
+        known.set(place, { found, until: now + (found ? SURE : UNSURE) });
+        return found;
+    };
+}
+
+/** @param {BiomeType | undefined} biome */
+const isOfRiver = (biome) => biome?.hasTags(["river"]) ?? false;
+const isBesideRiver = remembering(({ dimension, location }) => EDGES.some(({ x, z }) => isOfRiver(land.biomeAt(dimension, add(location, { x, y: 0, z })))));
+/** Whether the water here is that of a river. @param {Block} block */
+export function isRiver(block) {
+    const biome = land.biomeAt(block.dimension, block.location);
+    return isOfRiver(biome) || (block.y === SEA && depositOf(biome)?.nugget === GOLD && isBesideRiver(block));
+}
 
 /** What is in a river at this place, if anything. Land that isn't loaded counts as nothing. @param {Block} block @returns {Deposit | undefined} */
 export function depositAt(block) {
     if (!isRiver(block)) return undefined;
+    const here = depositOf(land.biomeAt(block.dimension, block.location));
+    if (here) return here;
     for (const { away, places } of RINGS) {
         const near = places.flatMap(({ x, z }) => ABOVE.map((y) => depositOf(land.biomeAt(block.dimension, add(block.location, { x, y, z })))));
         const nearest = DEPOSITS.find((one) => away <= one.reach && near.includes(one));
@@ -44,24 +76,8 @@ export function depositAt(block) {
     return undefined;
 }
 
-/** What was found out about places, and until when that is believed. @type {Map<string, {deposit?: Deposit, until: number}>} */
-const known = new Map();
-/** Biomes are made of cubes of this size. */
-const CUBE = 4;
-/** How long it is believed, in ticks. What looks like nothing can just be land that isn't loaded yet. */
-const SURE = 1200, UNSURE = 60;
-/** So many places are remembered at most. */
-const MOST_KNOWN = 2000;
-
-/** The same as depositAt(), for whoever asks again and again. @param {Block} block */
-export function depositNear(block) {
-    const place = [block.x, block.y, block.z].map((n) => Math.floor(n / CUBE)).join(), now = system.currentTick, last = known.get(place);
-    if (last && now < last.until) return last.deposit;
-    if (known.size >= MOST_KNOWN) known.clear();
-    const deposit = depositAt(block);
-    known.set(place, { deposit, until: now + (deposit ? SURE : UNSURE) });
-    return deposit;
-}
+/** The same, but it doesn't look again each time. */
+export const depositNear = remembering(depositAt);
 
 /** What is in one scoop, which is nothing most of the time. @param {Deposit} deposit @returns {Metal} */
 export function findIn({ nugget, ingot, odds, most, dust }) {

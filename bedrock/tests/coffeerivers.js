@@ -244,6 +244,39 @@ test("rivers without metal, and water that is no river", async (t) => {
     t.equal((await ask(t, { player: player.name, glints: 100 })).glints.length, 0, "glints");
 }, { ticks: 700 });
 
+test("the edges of rivers in deserts and mesas", async (t) => {
+    // As high as the sea, where the game puts its rivers
+    const sea = 62 - t.at(0, 0, 0).y, high = sea + 1;
+    for (const [x, z, size, biome] of [[-40, -40, 80, "desert"], [-4, 0, 8, "river"], [4, -8, 24, "mesa"], [-4, 8, 8, "plains"], [-4, -8, 8, "ocean"]]) pretend(t, x, z, size, biome);
+    t.fill(-32, sea - 1, -10, 14, sea, 17, "minecraft:stone");
+    t.fill(-31, sea, -9, 13, sea, 16, "minecraft:water");
+    // and some that somebody has poured one block higher
+    t.fill(-16, sea, -9, -10, high, -4, "minecraft:stone");
+    t.fill(-15, high, -8, -11, high, -5, "minecraft:water");
+    await t.wait(5);
+    const at = async (x, y, z) => ask(t, { dimension: t.dimension.id, ...t.at(x, y, z) });
+    const player = t.player(0, high + 1, 3);
+    await t.wait(10);
+    for (const [where, x, y, z, deposit] of [
+        ["in the river", 0, sea, 3, "mesa"], ["at the edge in the desert", -10, sea, 3, "desert"], ["at the edge in the mesa", 9, sea, 3, "mesa"], ["far from the river in the desert", -27, sea, 3, undefined],
+        ["poured above the river", -13, high, -6, undefined], ["in plains at the river", 0, sea, 12, undefined], ["in the sea at the river", 0, sea, -6, undefined],
+    ]) {
+        await stand(t, player, [x + 0.5, y, z - 0.9], [x + 0.5, y + 0.89, z + 0.5]);
+        const before = await at(x, y, z);
+        t.equal(before.deposit, deposit, `${where}: where the gold is from`);
+        if (deposit) {
+            const letGo = press(t, player);
+            await t.wait(FIND + 6);
+            await letGo();
+        } else await click(t, player, t.at(x, y - 1, z));
+        t.equal(`${before.scoops - (await at(x, y, z)).scoops} ${t.block(x, y, z).typeId} ${pansOf(t, player)}`, deposit ? "1 minecraft:water 5" : `0 ${PAN} 4`, `${where}: scoops, the water and the pans`);
+        t.equal((await ask(t, { player: player.name, glints: 200 })).glints.every(({ at: { y: height } }) => Math.abs(height - t.at(0, sea, 0).y - 0.92) < 0.01), true, `${where}: glints only on the river`);
+        player.getComponent("minecraft:inventory").container.clearAll();
+    }
+    t.equal(`${(await at(-7, sea, 3)).scoops} ${(await at(-3, sea, 3)).scoops}`, `${WHOLE - 1} ${WHOLE - 1}`, "the edge and the river beside it share their scoops");
+    t.equal((await ask(t, { dimension: t.dimension.id, ...t.at(-10, sea - 1, 3) })).deposit, undefined, "below the surface of the edge");
+}, { ticks: 900 });
+
 test("a pan at a lake", async (t) => {
     makeRiver(t, "lake");
     await t.wait(5);

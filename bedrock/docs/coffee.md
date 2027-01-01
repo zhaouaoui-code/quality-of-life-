@@ -42,6 +42,7 @@ On a **touch screen** one tap on the water is a whole scoop. You can also hold y
 | within 64 blocks of a **cherry grove** | 1 or 2 **iron nuggets** in 1 of 4, and **ferrite dust** in 1 of 8 |
 
 With a lot of luck, 1 in 300 scoops, there is a whole **ingot** in it instead of nuggets. If a river is near several of them, the nearest one counts. In all other rivers there is no gold and no iron, and the game tells you so.
+In deserts and mesas a river works along its whole width, also where its edges already belong to the desert or mesa. Wells, pools, poured water, lakes and the sea have nothing in them.
 While you hold a Pan, you see small **glints** on the water where there is something: golden ones for gold, silver ones for iron. Nobody else sees them.
 
 **A river runs out.** Every stretch of 16 by 16 blocks has 40 scoops in it, for everybody together. Then it is empty, and you have to go further along or come back later: the river brings new sand, one scoop every 30 seconds as long as nobody pans there.
