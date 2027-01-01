@@ -12,6 +12,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.Leashable;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.animal.golem.AbstractGolem;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -70,6 +71,11 @@ final class WithinReach {
 				|| entity instanceof Leashable animal && animal.isLeashed()
 				|| entity instanceof Player other && (other.hasInfiniteMaterials() || !player.canHarmPlayer(other))
 				|| player.isAlliedTo(entity) || player.isPassengerOfSameVehicle(entity);
+	}
+
+	/** Whom a click only hits once, because their player can't have meant it. Whoever fights with the player is no friend. */
+	static boolean isFriend(Player player, LivingEntity entity) {
+		return isSpared(player, entity) && !(entity instanceof Mob mob && mob.getTarget() == player);
 	}
 
 	/** No more than a quarter turn to either side. Who stands on the player's head or below their feet is always there. */

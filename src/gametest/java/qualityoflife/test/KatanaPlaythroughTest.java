@@ -118,6 +118,8 @@ public class KatanaPlaythroughTest extends Playthrough {
 			step("the pattern from the side", this::watchPattern);
 			step("three husks", this::hitThree);
 			step("three husks from the side", this::watchThree);
+			step("clicking too fast", this::clickFast);
+			step("a friend", this::hitFriend);
 			step("the pattern while walking", this::walk);
 			step("other fighters", this::watchOthers);
 			step("a fight", this::fight);
@@ -718,6 +720,49 @@ public class KatanaPlaythroughTest extends Playthrough {
 		checkWear(samurai, 1);
 		checkThree(husks);
 		leave(samurai);
+	}
+
+	/** Twice as fast as the katanas are. Only the first click is at full strength, and the weak ones don't throw a husk out of reach either. */
+	private void clickFast() {
+		clear();
+		Mob husk = onServer(level -> strongHusk(level, at(0.5, 0.0, 3.0)));
+		stand(at(0.5, 0.0, 0.7), at(0.5, 1.3, 3.0), katana(), katana());
+		this.frames = 0;
+		double furthest = 0.0;
+
+		for (int tick = 0; tick < 64; tick++) {
+			if (tick % 5 == 3) {
+				context.getInput().holdKey(options -> options.keyAttack);
+			} else {
+				context.getInput().releaseKey(options -> options.keyAttack);
+			}
+
+			filmTick("katana-clicking-fast", 2);
+			context.waitTick();
+			furthest = Math.max(furthest, onServer(level -> (double) husk.distanceTo(player())));
+			check(onServer(level -> player().isWithinEntityInteractionRange(husk, 0.0)), "The husk is out of reach: " + onServer(level -> husk.position()));
+		}
+
+		int hits = onServer(level -> player().getMainHandItem().getDamageValue());
+		System.out.println("PLAYTHROUGH measured: with a click every 5 ticks a husk was hit " + hits + " times and was never further away than " + furthest + " blocks");
+		check(hits >= 6, "It was only hit " + hits + " times");
+		check(onServer(level -> player().getOffhandItem().getDamageValue()) == 0, "The weak clicks went on with the pattern");
+	}
+
+	/** The whole pattern at somebody whom nobody means to hit. They get the first cut of each click, and the others go into the air. */
+	private void hitFriend() {
+		clear();
+		Mob villager = onServer(level -> {
+			Mob mob = victim(level, EntityTypes.VILLAGER, at(0.5, 0.0, 3.0), 180.0F);
+			mob.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000.0);
+			mob.setHealth(1000.0F);
+			return mob;
+		});
+		stand(at(0.5, 0.0, 0.7), at(0.5, 1.3, 3.0), katana(), katana());
+		filmPattern("katana-villager", PATTERN, () -> {
+		});
+		float lost = onServer(level -> villager.getMaxHealth() - villager.getHealth());
+		check(Math.abs(lost - 18.0F) < 0.1F, "The villager lost " + lost);
 	}
 
 	/** Around a husk, in all three views, and with the other hand as the main hand and a view that doesn't sway. */

@@ -14,14 +14,15 @@ public final class ExpectedStep {
 	 * Called for a click that lands, as far as the client can tell.
 	 *
 	 * @param now the age of the player
+	 * @param waited for how many ticks they waited before they clicked
 	 * @return what it does, which the server has to hear before it hears of the click
 	 */
-	public KatanaClick click(int now) {
+	public KatanaClick click(int now, int waited) {
 		Step step = now - this.time <= TwoKatanas.PATIENCE ? this.next : Step.SWING;
 		this.next = step.next();
 		this.time = now;
 		this.clicks++;
-		return new KatanaClick(this.clicks, step);
+		return new KatanaClick(this.clicks, step, waited);
 	}
 
 	/** Called for every answer of the server. */

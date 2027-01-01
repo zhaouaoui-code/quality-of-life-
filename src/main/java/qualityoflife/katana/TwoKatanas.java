@@ -15,6 +15,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
@@ -40,7 +41,7 @@ import qualityoflife.mixin.LastHitAccessor;
 /**
  * A katana in each hand: the clicks that land follow a pattern. First comes one big swing that sweeps, then two cuts, and then three.
  * A cut only hits one enemy. The first one of a click hits whoever the player points at, and every other one looks for somebody new.
- * If nobody is there, it hits the same one again.
+ * If nobody is there, it hits the same one again, unless that is a friend.
  */
 public final class TwoKatanas {
 	/** How many ticks there are between two cuts. */
@@ -58,7 +59,7 @@ public final class TwoKatanas {
 	private static final double MORE_REACH = 1.5;
 	/** As long as the time until somebody can be hurt again is longer than this, another blow of the same strength does nothing. */
 	private static final int SAFE = 10;
-	/** That is when the next click comes. On its way to the server it can lose a tick or two, and then it would do nothing. */
+	/** That is when the next click comes. On its way to the server it can lose a tick or two, and then it would do nothing, or be too weak. */
 	private static final int EARLY = 2;
 	/** So much weaker than a sword does a click push. */
 	private static final double SOFTER = 1.0 / 3.0;
@@ -93,10 +94,42 @@ public final class TwoKatanas {
 	/** What the client of a player said last about their clicks. */
 	private static final class Heard {
 		private int number;
-		/** What its player saw at the click that comes next, or null if that came already. */
-		private @Nullable Step step;
+		/** The click that comes next, or null if it came already. */
+		private @Nullable KatanaClick click;
+		/** The age of the player when the client said it. */
 		private int time;
 		private boolean waits;
+		/** So many ticks can the next click have lost on its way. */
+		private int spare = EARLY;
+		/** The age of the player at the last click that the client had told of. */
+		private int last;
+
+		/** Returns what the client said about the click that comes now, or null if it said nothing. */
+		private @Nullable KatanaClick take(ServerPlayer player) {
+			KatanaClick taken = isNew(player) ? this.click : null;
+			this.click = null;
+			return taken;
+		}
+
+		private boolean isNew(ServerPlayer player) {
+			return this.click != null && Math.abs(player.tickCount - this.time) <= 1;
+		}
+
+		/**
+		 * A click only loses ticks on its way if the one before it took longer. So whoever says that they waited longer than they did gets
+		 * no more out of it than these few ticks, once.
+		 *
+		 * @param ticks how long the player waited, as far as the server knows
+		 * @param waited the same as their client says it
+		 * @return what it is together with the lost ticks
+		 */
+		private int makeUp(ServerPlayer player, int ticks, int waited) {
+			// The clicks since then that they didn't tell of, the weak ones, can have taken longer too.
+			int lost = Math.min(this.spare + Math.max(player.tickCount - this.last - ticks, 0), EARLY);
+			this.spare = Mth.clamp(lost + ticks - waited, 0, EARLY);
+			this.last = player.tickCount;
+			return Math.max(Math.min(waited, ticks + lost), ticks);
+		}
 	}
 
 	/** A click that cuts more than once. */
@@ -113,8 +146,11 @@ public final class TwoKatanas {
 		private final List<Entity> hit = new ArrayList<>();
 		/** Whom of them it hurt first. */
 		private @Nullable Entity hurt;
-		/** Somebody else had hurt them a moment ago, and the click is lost on them as it would be with a sword. */
-		private boolean isTooEarly;
+		/**
+		 * The one that the player pointed at gets no other cut than the first one. They are a friend, or somebody else had hurt them a
+		 * moment ago, and the click is lost on them as it would be with a sword.
+		 */
+		private boolean hitsOnce;
 		private int cuts = 1;
 
 		private Click(ServerPlayer player, Entity aimed, Step step, int charge) {
@@ -125,6 +161,7 @@ public final class TwoKatanas {
 			this.charge = charge;
 			this.time = player.tickCount;
 			this.hit.add(aimed);
+			this.hitsOnce = WithinReach.isFriend(player, (LivingEntity) Foes.bodyOf(aimed));
 		}
 
 		private boolean hasHit(Entity entity) {
@@ -141,7 +178,8 @@ public final class TwoKatanas {
 	/** One swing of one katana. */
 	private static final class Strike {
 		private final ServerPlayer player;
-		private final Step step;
+		/** Or null for a click that isn't part of the pattern. It is the one of a sword, and only pushes as softly as the others. */
+		private final @Nullable Step step;
 		/** Whether the click itself does it, and not one of the cuts after it. */
 		private final boolean isFirst;
 		private final boolean pushes;
@@ -149,7 +187,7 @@ public final class TwoKatanas {
 		/** While the push of the enchantment and of a sprint comes on top of the one of every hit. */
 		private boolean pushesOn;
 
-		private Strike(ServerPlayer player, Step step, boolean isFirst, boolean pushes) {
+		private Strike(ServerPlayer player, @Nullable Step step, boolean isFirst, boolean pushes) {
 			this.player = player;
 			this.step = step;
 			this.isFirst = isFirst;
@@ -180,26 +218,23 @@ public final class TwoKatanas {
 				&& player.getAttackStrengthScale(0.5F) > CHARGED && Foes.bodyOf(target) instanceof LivingEntity body && !(body instanceof ArmorStand);
 	}
 
-	/** Called when a client says what it shows at the click that comes next. */
+	/** Called when a client says something about the click that comes next. */
 	public static void hear(ServerPlayer player, KatanaClick click) {
 		Heard heard = player.getAttachedOrCreate(HEARD, Heard::new);
 		heard.number = click.number();
-		heard.step = click.step();
+		heard.click = click;
 		heard.time = player.tickCount;
 		heard.waits = true;
 	}
 
-	/** What a click does that counts. The player saw how it began, so if possible it is the same. */
-	private static Step findStep(ServerPlayer player) {
+	/**
+	 * What a click does that counts. If possible it is the same as its player saw.
+	 *
+	 * @param seen or null if that isn't known
+	 */
+	private static Step findStep(ServerPlayer player, @Nullable Step seen) {
 		Pattern pattern = player.getAttached(PATTERNS);
 		Step next = pattern != null && pattern.belongsTo(player) ? pattern.next : Step.SWING;
-		Heard heard = player.getAttached(HEARD);
-		Step seen = heard == null || player.tickCount - heard.time > 1 ? null : heard.step;
-
-		if (seen != null) {
-			heard.step = null;
-		}
-
 		return next == Step.SWING || seen == Step.SWING || seen != next && pattern.ticks(player) > PATIENCE ? Step.SWING : next;
 	}
 
@@ -214,15 +249,22 @@ public final class TwoKatanas {
 			return;
 		}
 
-		boolean isTooEarly = !letThrough(target);
+		LastHitAccessor attacker = (LastHitAccessor) player;
+		Heard heard = player.getAttached(HEARD);
+		KatanaClick seen = heard == null ? null : heard.take(player);
+		int ticks = attacker.qualityOfLife$getAttackStrengthTicker();
+		int charge = seen == null ? ticks : heard.makeUp(player, ticks, seen.waited());
+		boolean isTooEarly = !letThrough(target, charge - ticks);
+		attacker.qualityOfLife$setAttackStrengthTicker(charge);
 
-		if (!counts(player, target)) {
-			attack.run();
+		// If their client knows how to tell and doesn't, it was a weak one for the player, and their arms moved like that.
+		if (!counts(player, target) || heard != null && seen == null) {
+			during(new Strike(player, null, true, true), attack);
 			return;
 		}
 
-		Step step = findStep(player);
-		Click click = new Click(player, target, step, ((LastHitAccessor) player).qualityOfLife$getAttackStrengthTicker());
+		Step step = findStep(player, seen == null ? null : seen.step());
+		Click click = new Click(player, target, step, charge);
 		Strike strike = new Strike(player, step, true, true);
 		player.swing(InteractionHand.MAIN_HAND, step.animation(), false);
 		during(strike, attack);
@@ -236,7 +278,7 @@ public final class TwoKatanas {
 		}
 
 		if (step != Step.SWING) {
-			click.isTooEarly = isTooEarly && !strike.hasHurt;
+			click.hitsOnce |= isTooEarly && !strike.hasHurt;
 			player.getAttachedOrCreate(CLICKS, ArrayList::new).add(click);
 		}
 	}
@@ -260,10 +302,14 @@ public final class TwoKatanas {
 		}
 	}
 
-	/** Returns whether the next hit of the same strength does something. */
-	private static boolean letThrough(Entity target) {
+	/**
+	 * Returns whether the next hit of the same strength does something.
+	 *
+	 * @param lost how many ticks the click lost on its way
+	 */
+	private static boolean letThrough(Entity target, int lost) {
 		if (Foes.bodyOf(target) instanceof LivingEntity body) {
-			if (body.damageCooldownTime > SAFE + EARLY) {
+			if (body.damageCooldownTime > SAFE + EARLY + lost) {
 				return false;
 			}
 
@@ -287,12 +333,12 @@ public final class TwoKatanas {
 	}
 
 	private static boolean isCutting(Player player) {
-		return isStriking(player) && striking.step != Step.SWING;
+		return isStriking(player) && striking.step != null && striking.step != Step.SWING;
 	}
 
 	/** Whether a hit of a player sweeps. The big swing always does, and cuts never do. */
 	public static boolean sweeps(Player player, boolean normally) {
-		return isStriking(player) ? striking.step == Step.SWING : normally;
+		return isStriking(player) && striking.step != null ? striking.step == Step.SWING : normally;
 	}
 
 	/** Called for everybody that a sweep of a player would hit. */
@@ -302,7 +348,7 @@ public final class TwoKatanas {
 
 	/** Called before the game shows the sweep of a player. Returns whether there is something else to see. */
 	public static boolean showSwing(Player player) {
-		if (!isStriking(player)) {
+		if (!isStriking(player) || striking.step != Step.SWING) {
 			return false;
 		}
 
@@ -361,8 +407,8 @@ public final class TwoKatanas {
 		}
 
 		// The click comes right behind it, unless something stopped it.
-		if (heard != null && heard.waits && (heard.step == null || Math.abs(player.tickCount - heard.time) > 1)) {
-			heard.step = null;
+		if (heard != null && heard.waits && !heard.isNew(player)) {
+			heard.click = null;
 			heard.waits = false;
 
 			if (ServerPlayNetworking.canSend(player, KatanaNext.TYPE)) {
@@ -434,7 +480,7 @@ public final class TwoKatanas {
 			}
 		}
 
-		for (Entity entity : click.isTooEarly ? click.hit.subList(1, click.hit.size()) : click.hit) {
+		for (Entity entity : click.hitsOnce ? click.hit.subList(1, click.hit.size()) : click.hit) {
 			if (entity.isAlive() && Foes.bodyOf(entity).isAlive() && entity.level() == player.level()
 					&& player.isWithinEntityInteractionRange(entity, MORE_REACH) && isAllowed(player, entity)) {
 				return entity;

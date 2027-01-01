@@ -14,6 +14,7 @@ import qualityoflife.katana.ExpectedStep;
 import qualityoflife.katana.KatanaClick;
 import qualityoflife.katana.KatanaNext;
 import qualityoflife.katana.TwoKatanas;
+import qualityoflife.mixin.LastHitAccessor;
 
 /** Moves the two katanas of the player as soon as they click, without waiting for the server. */
 public final class KatanaClicks {
@@ -42,7 +43,7 @@ public final class KatanaClicks {
 	/** Called right before the client tells the server that its player clicked at somebody. */
 	public static void click(Player player, Entity target) {
 		if (TwoKatanas.counts(player, target) && ClientPlayNetworking.canSend(KatanaClick.TYPE)) {
-			KatanaClick click = expected.click(player.tickCount);
+			KatanaClick click = expected.click(player.tickCount, ((LastHitAccessor) player).qualityOfLife$getAttackStrengthTicker());
 			ClientPlayNetworking.send(click);
 			player.swing(InteractionHand.MAIN_HAND, click.step().animation(), false);
 		}

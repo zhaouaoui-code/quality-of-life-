@@ -952,7 +952,7 @@ public class KatanaPatternTest {
 		}).thenSucceed();
 	}
 
-	/** Who is spared beside the target gets what a click does if the player points at them, as they would from a sword. */
+	/** Whoever points at a friend by mistake hits them once, as with a sword. The further cuts go to somebody else. */
 	@GameTest(maxTicks = 100)
 	public void pointingAtAFriend(GameTestHelper helper) {
 		ground(helper);
@@ -963,10 +963,64 @@ public class KatanaPatternTest {
 			others[0] = around(helper, EntityTypes.VILLAGER, 1.8, 50.0);
 			others[1] = around(helper, EntityTypes.PIG, 2.0, -50.0);
 		}).thenIdle(ALL_LANDED).thenExecute(() -> {
-			assertLost(helper, villager, 2.0 * DAMAGE, "The villager at the crosshair");
+			assertLost(helper, villager, DAMAGE, "The villager at the crosshair");
 			assertLost(helper, others[0], 0.0, "The one beside them");
-			assertLost(helper, others[1], DAMAGE, "The pig");
+			assertLost(helper, others[1], 2.0 * DAMAGE, "The pig");
 			leave(player);
+		}).thenSucceed();
+	}
+
+	/** The same with nobody else around, where the further cuts go into the air. Only who is after the player gets all of them. */
+	@GameTest(maxTicks = 800)
+	public void aFriendAlone(GameTestHelper helper) {
+		ground(helper);
+		GameTestSequence sequence = helper.startSequence();
+		StringBuilder results = new StringBuilder("with the whole pattern");
+
+		for (String who : List.of("villager", "wolf of the player", "wolf of somebody else", "horse", "sheep on a lead", "iron golem", "angry iron golem", "angry wolf of somebody else", "cow")) {
+			boolean isFriend = !who.startsWith("angry") && !who.equals("cow");
+			Fighter[] players = {null, null};
+			Mob[] mob = {null};
+			sequence.thenExecute(() -> {
+				players[0] = inTheMiddle(helper);
+				players[1] = fighter(helper, 3.4, 0.5, ItemStack.EMPTY, ItemStack.EMPTY);
+				EntityType<? extends Mob> type = who.contains("villager") ? EntityTypes.VILLAGER : who.contains("wolf") ? EntityTypes.WOLF : who.contains("golem") ? EntityTypes.IRON_GOLEM
+						: who.equals("horse") ? EntityTypes.HORSE : who.startsWith("sheep") ? EntityTypes.SHEEP : EntityTypes.COW;
+				mob[0] = around(helper, type, 2.0, 0.0);
+
+				if (mob[0] instanceof Wolf wolf) {
+					wolf.setOwner(who.endsWith("player") ? players[0] : players[1]);
+				} else if (mob[0] instanceof Horse horse) {
+					horse.setOwner(players[0]);
+				} else if (who.endsWith("lead")) {
+					mob[0].setLeashedTo(players[1], true);
+				}
+
+				if (who.startsWith("angry")) {
+					mob[0].setTarget(players[0]);
+				}
+			}).thenIdle(READY);
+
+			for (Step step : Step.values()) {
+				sequence.thenExecute(() -> {
+					click(players[0], mob[0]);
+					helper.assertTrue(players[0].getCurrentSwing().animation().equals(step.animation()), "The arms do " + players[0].getCurrentSwing());
+				}).thenIdle(PAUSE);
+			}
+
+			sequence.thenExecute(() -> {
+				results.append(", a%s %s lost %.0f".formatted("aeiou".indexOf(who.charAt(0)) < 0 ? "" : "n", who, lost(mob[0])));
+				assertLost(helper, mob[0], (isFriend ? 3.0 : 6.0) * DAMAGE, who);
+				assertWorn(helper, players[0], isFriend ? 3 : 4, isFriend ? 0 : 2);
+				mob[0].dropLeash();
+				mob[0].discard();
+				leave(players);
+			}).thenIdle(2);
+		}
+
+		sequence.thenExecute(() -> {
+			measured(results.toString());
+			helper.getEntities(EntityTypes.ITEM).forEach(Entity::discard);
 		}).thenSucceed();
 	}
 
@@ -1063,11 +1117,11 @@ public class KatanaPatternTest {
 
 					if (!how.equals("weak")) {
 						assertLost(helper, mobs[0], how.equals("falling") ? 1.5 * DAMAGE : DAMAGE, how);
-						double speed = mobs[0].getDeltaMovement().horizontalDistance();
-						double normal = how.equals("running") ? 0.7 : 0.4;
-						helper.assertTrue(Math.abs(speed - (hasTwo ? normal / 3.0 : normal)) < 0.01, how + " it pushes with " + speed);
 					}
 
+					double speed = mobs[0].getDeltaMovement().horizontalDistance();
+					double normal = how.equals("running") ? 0.7 : 0.4;
+					helper.assertTrue(Math.abs(speed - (hasTwo ? normal / 3.0 : normal)) < 0.01, how + " it pushes with " + speed);
 					leave(player[0]);
 					mobs[0].discard();
 					mobs[1].discard();
@@ -1100,7 +1154,7 @@ public class KatanaPatternTest {
 	// Enchantments and everything else that a hit does
 
 	/** How far and how high everybody flies from a click of two katanas, and from an iron sword: about a third as far, and hardly up. */
-	@GameTest(maxTicks = 1800)
+	@GameTest(maxTicks = 2400)
 	public void softPushes(GameTestHelper helper) {
 		ground(helper);
 		GameTestSequence sequence = helper.startSequence();
@@ -1110,8 +1164,9 @@ public class KatanaPatternTest {
 			Map<String, Double> heights = new LinkedHashMap<>();
 			boolean[] burns = {false};
 
-			for (String how : List.of("an iron sword", "the swing", "the two cuts", "the three cuts", "the sweep of an iron sword", "the sweep of the swing")) {
+			for (String how : List.of("an iron sword", "the swing", "the two cuts", "the three cuts", "the sweep of an iron sword", "the sweep of the swing", "a weak click of an iron sword", "a weak click")) {
 				boolean isSword = how.endsWith("iron sword");
+				boolean isWeak = how.startsWith("a weak click");
 				boolean isSwept = how.startsWith("the sweep");
 				Fighter[] player = {null};
 				Mob[] mobs = {null, null};
@@ -1128,13 +1183,22 @@ public class KatanaPatternTest {
 					sequence.thenExecute(() -> strike(helper, player[0], mobs[0])).thenIdle(PAUSE);
 				}
 
+				if (isWeak) {
+					sequence.thenExecute(() -> player[0].resetAttackStrengthTicker()).thenIdle(3);
+				}
+
 				sequence.thenExecute(() -> {
 					// The second of the two cuts came after the last time.
 					mobs[1].setHealth(mobs[1].getMaxHealth());
 					mobs[1].getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0.0);
 					click(player[0], mobs[0]);
 				}).thenExecuteFor(25, () -> height[0] = Math.max(height[0], helper.relativeVec(mobs[1].position()).y - 1.0)).thenExecute(() -> {
-					assertLost(helper, mobs[1], isSwept ? 1.0 : DAMAGE * Math.max(List.of("the swing", "the two cuts", "the three cuts").indexOf(how) + 1, 1), how + ", " + (mobs[1].isOnFire() ? "on fire, " : ""));
+					if (isWeak) {
+						helper.assertTrue(lost(mobs[1]) > 0.0F && lost(mobs[1]) < 0.5F * DAMAGE, how + " did " + lost(mobs[1]));
+					} else {
+						assertLost(helper, mobs[1], isSwept ? 1.0 : DAMAGE * Math.max(List.of("the swing", "the two cuts", "the three cuts").indexOf(how) + 1, 1), how + ", " + (mobs[1].isOnFire() ? "on fire, " : ""));
+					}
+
 					burns[0] |= mobs[1].isOnFire();
 					ways.put(how, mobs[1].position().distanceTo(helper.absoluteVec(new Vec3(3.0, 1.0, isSwept ? MIDDLE + 1.4 : MIDDLE))));
 					heights.put(how, height[0]);
@@ -1148,11 +1212,55 @@ public class KatanaPatternTest {
 				measured("a " + type.toShortString() + " flies so many blocks: " + ways + ", and so high: " + heights + (burns[0] ? ", and it was on fire" : ""));
 				ways.forEach((how, way) -> {
 					if (!how.endsWith("iron sword")) {
-						double normal = ways.get(how.startsWith("the sweep") ? "the sweep of an iron sword" : "an iron sword");
+						double normal = ways.get(how.startsWith("the sweep") ? "the sweep of an iron sword" : how.equals("a weak click") ? "a weak click of an iron sword" : "an iron sword");
 						helper.assertTrue(way > 0.3 && way < 0.4 * normal && heights.get(how) < 0.4, "A " + type + " flies " + way + " blocks from " + how + ", and " + normal + " from a sword");
 					}
 				});
 			});
+		}
+
+		sequence.thenSucceed();
+	}
+
+	/** Most clicks of somebody who clicks all the time are weak, and they don't throw a husk out of reach either. */
+	@GameTest(maxTicks = 900)
+	public void fastClicksDontPushAway(GameTestHelper helper) {
+		ground(helper);
+		GameTestSequence sequence = helper.startSequence();
+
+		for (int pause : new int[] {1, 3, 5, 7, 8}) {
+			for (boolean runs : new boolean[] {false, true}) {
+				Fighter[] player = {null};
+				Mob[] husk = {null};
+				double[] furthest = {0.0};
+				double[] highest = {0.0};
+				sequence.thenExecute(() -> {
+					player[0] = fighter(helper, 2.0, MIDDLE, katana(), katana());
+					husk[0] = target(helper, EntityTypes.HUSK, 4.0, MIDDLE);
+					husk[0].getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0.0);
+				}).thenIdle(READY);
+
+				for (int i = 0; i < 60; i++) {
+					boolean clicks = i % pause == 0;
+					sequence.thenExecute(() -> {
+						if (clicks) {
+							player[0].setSprinting(runs);
+							click(player[0], husk[0]);
+						}
+					}).thenIdle(1).thenExecute(() -> {
+						furthest[0] = Math.max(furthest[0], husk[0].distanceTo(player[0]));
+						highest[0] = Math.max(highest[0], helper.relativeVec(husk[0].position()).y - 1.0);
+						helper.assertTrue(player[0].isWithinEntityInteractionRange(husk[0], 0.0), "With a click every " + pause + " ticks it is out of reach: " + helper.relativeVec(husk[0].position()));
+					});
+				}
+
+				sequence.thenExecute(() -> {
+					measured("a husk that is clicked at every " + pause + " ticks" + (runs ? " by a runner" : "") + " is never further away than " + furthest[0] + " and higher than " + highest[0] + ", and lost " + lost(husk[0]));
+					helper.assertTrue(lost(husk[0]) > 1.5F * DAMAGE && highest[0] < 0.4, "It lost " + lost(husk[0]) + " and was " + highest[0] + " blocks high");
+					leave(player[0]);
+					husk[0].discard();
+				}).thenIdle(1);
+			}
 		}
 
 		sequence.thenSucceed();
@@ -1440,11 +1548,18 @@ public class KatanaPatternTest {
 
 	// What the client knows
 
+	/** How much is left of each hit if somebody waited for so many ticks. */
+	private static double strength(int waited) {
+		double charge = Math.min((waited + 0.5) / 10.0, 1.0);
+		return 0.2 + 0.8 * charge * charge;
+	}
+
 	/**
 	 * A client that the server is far away from: everything takes some ticks in both directions, and not always the same time. What the
-	 * player sees has to be what happens, also for clicks that come around the moment at which the pattern is forgotten.
+	 * player sees has to be what happens, and no cut gets lost, for clicks as fast as they can, for the ones around the moment at which the
+	 * pattern is forgotten, and after weak ones, which the client shows as a normal swing.
 	 */
-	@GameTest(maxTicks = 1200)
+	@GameTest(maxTicks = 2100)
 	public void movementsFitFromFarAway(GameTestHelper helper) {
 		ground(helper);
 		Fighter player = twoKatanas(helper);
@@ -1458,23 +1573,50 @@ public class KatanaPatternTest {
 		RandomSource random = RandomSource.create(7L);
 		long[] next = {READY};
 		long[] last = {0L, 0L};
+		// When the client and the server had the click before, and how much damage it may have done.
+		long[] before = {0L, 0L};
+		double[] damage = {0.0, 0.0};
+		Map<Long, Integer> waits = new TreeMap<>();
 		helper.onEachTick(() -> {
 			long now = helper.getTick();
 
 			if (now == next[0]) {
-				KatanaClick click = expected.click((int) now);
-				clicks[0]++;
-				next[0] += clicks[0] % 4 == 0 ? 27 + random.nextInt(8) : 11 + random.nextInt(3);
+				int waited = (int) (now - before[0]);
+				before[0] = now;
+				next[0] += ++clicks[0] % 5 == 0 ? 27 + random.nextInt(8) : clicks[0] % 7 == 3 ? 5 + random.nextInt(4) : 9 + random.nextInt(3);
 				// Messages don't overtake each other.
 				last[0] = Math.max(last[0], now + 4 + random.nextInt(3));
+				// Too weak, and the client doesn't tell.
+				KatanaClick click = waited < 9 ? null : expected.click((int) now, waited);
 				events.computeIfAbsent(last[0], time -> new ArrayList<>()).add(() -> {
-					heal(cow);
+					waits.merge(helper.getTick() - before[1] - waited, 1, Integer::sum);
+					before[1] = helper.getTick();
+
+					if (click == null) {
+						Step step = TwoKatanas.answer(player, 0).step();
+						click(player, cow);
+						damage[1] += DAMAGE;
+
+						if (TwoKatanas.answer(player, 0).step() != step) {
+							wrong.add("a weak click after " + waited + " ticks was " + step);
+						}
+
+						return;
+					}
+
+					if (lost(cow) < damage[0] - 0.01 || lost(cow) > damage[1] + 0.01) {
+						wrong.add("before click " + click.number() + " it lost " + lost(cow) + " instead of " + damage[0] + " to " + damage[1]);
+					}
+
+					cow.setHealth(cow.getMaxHealth());
+					damage[0] = DAMAGE * click.step().hits() * strength(waited);
+					damage[1] = damage[0];
 					TwoKatanas.hear(player, click);
 					click(player, cow);
 					Step step = Step.of(player.getCurrentSwing().animation());
 
 					if (step != click.step()) {
-						wrong.add("click " + click.number() + ": " + click.step() + " is " + step);
+						wrong.add("click " + click.number() + " after " + waited + " ticks: " + click.step() + " is " + step);
 					} else {
 						seen[step.ordinal()]++;
 					}
@@ -1492,9 +1634,9 @@ public class KatanaPatternTest {
 				events.pollFirstEntry().getValue().forEach(Runnable::run);
 			}
 		});
-		helper.startSequence().thenIdle(1100).thenExecute(() -> {
-			measured("of " + clicks[0] + " clicks with a delay of 8 to 12 ticks " + seen[0] + " were a swing, " + seen[1] + " two cuts and " + seen[2] + " three, and these looked wrong: " + wrong);
-			helper.assertTrue(wrong.isEmpty() && clicks[0] > 60 && answers.size() > 60 && Math.min(Math.min(seen[0], seen[1]), seen[2]) > 10, "Wrong: " + wrong);
+		helper.startSequence().thenIdle(2000).thenExecute(() -> {
+			measured("of " + clicks[0] + " clicks with a delay of 8 to 12 ticks " + seen[0] + " were a swing, " + seen[1] + " two cuts and " + seen[2] + " three. So often did the time between two of them change by so much on the way: " + waits + ". These were wrong: " + wrong);
+			helper.assertTrue(wrong.isEmpty() && clicks[0] > 130 && answers.size() > 110 && Math.min(Math.min(seen[0], seen[1]), seen[2]) > 15 && waits.getOrDefault(-2L, 0) > 5, "Wrong: " + wrong);
 			leave(player);
 		}).thenSucceed();
 	}
@@ -1507,7 +1649,7 @@ public class KatanaPatternTest {
 		Mob cow = cow(helper);
 		ExpectedStep expected = new ExpectedStep();
 		Runnable clickAtCow = () -> {
-			KatanaClick click = expected.click(player.tickCount);
+			KatanaClick click = expected.click(player.tickCount, PAUSE);
 			TwoKatanas.hear(player, click);
 			click(player, cow);
 			expected.correct(TwoKatanas.answer(player, click.number()), player.tickCount);
@@ -1527,9 +1669,9 @@ public class KatanaPatternTest {
 			press(player, ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND);
 		}).thenIdle(PAUSE).thenExecute(() -> {
 			expected.correct(TwoKatanas.answer(player, 3), player.tickCount);
-			helper.assertTrue(expected.click(player.tickCount).step() == Step.SWING, "The client doesn't know that they start over");
+			helper.assertTrue(expected.click(player.tickCount, PAUSE).step() == Step.SWING, "The client doesn't know that they start over");
 			// Somebody who only says that it is their turn for three cuts doesn't get them.
-			TwoKatanas.hear(player, new KatanaClick(5, Step.THREE_CUTS));
+			TwoKatanas.hear(player, new KatanaClick(5, Step.THREE_CUTS, PAUSE));
 			click(player, cow);
 			look.accept(Step.SWING);
 			leave(player);

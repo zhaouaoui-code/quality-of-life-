@@ -92,6 +92,7 @@ import net.minecraft.world.scores.Scoreboard;
 
 import qualityoflife.QualityOfLife;
 import qualityoflife.elemental.Elementals;
+import qualityoflife.katana.ExpectedStep;
 import qualityoflife.katana.Katanas;
 import qualityoflife.katana.Step;
 import qualityoflife.katana.TwoKatanas;
@@ -590,15 +591,19 @@ public class KatanaTest {
 		fight(helper, "an iron sword", sword(), ItemStack.EMPTY, 13, true, 10, 0, 31.2);
 	}
 
-	/**
-	 * On their way to the server some clicks lose a tick or two, and the next one gets there later. The one that comes after 8 ticks is
-	 * too weak for the pattern, but it lands.
-	 */
+	/** A click of a real client, which tells for how many ticks its player waited. */
+	private static void tellAndClick(ServerPlayer player, Entity target, ExpectedStep client, int waited) {
+		TwoKatanas.hear(player, client.click(player.tickCount, waited));
+		click(player, target);
+	}
+
+	/** Clicks every 10 ticks, and on their way to the server some lose a tick or two, and the next one gets there later. All do what they should. */
 	@GameTest(maxTicks = 200)
 	public void clicksThatComeUnevenly(GameTestHelper helper) {
 		ground(helper);
 		Fighter player = twoKatanas(helper);
 		Mob cow = cow(helper);
+		ExpectedStep client = new ExpectedStep();
 		int[] hits = {0};
 		float[] before = {0.0F};
 		helper.onEachTick(() -> {
@@ -610,47 +615,70 @@ public class KatanaTest {
 		GameTestSequence sequence = helper.startSequence().thenIdle(READY);
 
 		for (int pause : new int[] {9, 11, 10, 9, 11, 8, 12, 9, 10, 11}) {
-			sequence.thenExecute(() -> click(player, cow)).thenIdle(pause);
+			sequence.thenExecute(() -> tellAndClick(player, cow, client, PAUSE)).thenIdle(pause);
 		}
 
 		sequence.thenExecute(() -> {
 			measured("10 clicks that come unevenly: " + lost(cow) + " damage in " + hits[0] + " hits");
+			assertLost(helper, cow, 114.0, "After 10 clicks");
 			helper.assertTrue(hits[0] == 19 && player.getMainHandItem().getDamageValue() == 13, "There were " + hits[0] + " hits");
 			leave(player);
 		}).thenSucceed();
 	}
 
-	/** In 100 ticks there is time for 10 clicks at full strength. */
+	/** In 100 ticks there is time for 10 clicks at full strength. A client that says every time that its player waited for so long gains nothing. */
 	private static void hurry(GameTestHelper helper, int pause) {
 		ground(helper);
-		Fighter player = twoKatanas(helper);
-		Mob cow = cow(helper);
-		GameTestSequence sequence = helper.startSequence().thenIdle(READY).thenExecute(() -> click(player, cow)).thenIdle(pause);
+		GameTestSequence sequence = helper.startSequence();
 
-		for (int tick = pause; tick < 100; tick += pause) {
-			sequence.thenExecute(() -> click(player, cow)).thenIdle(pause);
+		for (boolean lies : new boolean[] {false, true}) {
+			Fighter[] player = {null};
+			Mob[] cow = {null};
+			ExpectedStep client = new ExpectedStep();
+			sequence.thenExecute(() -> {
+				player[0] = twoKatanas(helper);
+				cow[0] = cow(helper);
+			}).thenIdle(READY);
+
+			for (int tick = 0; tick < 100; tick += pause) {
+				sequence.thenExecute(() -> {
+					if (lies) {
+						tellAndClick(player[0], cow[0], client, PAUSE);
+					} else {
+						click(player[0], cow[0]);
+					}
+				}).thenIdle(pause);
+			}
+
+			sequence.thenExecute(() -> {
+				measured("100 ticks with a click every " + pause + " ticks" + (lies ? " by somebody who says that it was every " + PAUSE : "") + ": " + lost(cow[0]) + " damage");
+				helper.assertTrue(lost(cow[0]) <= 114.0F, "Clicking faster did " + lost(cow[0]));
+				leave(player[0]);
+				cow[0].discard();
+			}).thenIdle(2);
 		}
 
-		sequence.thenExecute(() -> {
-			measured("100 ticks with a click every " + pause + " ticks: " + lost(cow) + " damage");
-			helper.assertTrue(lost(cow) <= 114.0F, "Clicking faster did " + lost(cow));
-			leave(player);
-		}).thenSucceed();
+		sequence.thenSucceed();
 	}
 
-	@GameTest(maxTicks = 150)
+	@GameTest(maxTicks = 300)
 	public void clickingAllTheTimeGivesNothing(GameTestHelper helper) {
 		hurry(helper, 1);
 	}
 
-	@GameTest(maxTicks = 150)
+	@GameTest(maxTicks = 300)
 	public void clickingTwiceAsFastGivesNothing(GameTestHelper helper) {
 		hurry(helper, 5);
 	}
 
-	@GameTest(maxTicks = 150)
-	public void clickingALittleFasterGivesNothing(GameTestHelper helper) {
+	@GameTest(maxTicks = 300)
+	public void clickingFasterGivesNothing(GameTestHelper helper) {
 		hurry(helper, 7);
+	}
+
+	@GameTest(maxTicks = 300)
+	public void clickingALittleFasterGivesNothing(GameTestHelper helper) {
+		hurry(helper, 8);
 	}
 
 	/** From 90 % on both hits lose the same share. Before, there is no second one. */
