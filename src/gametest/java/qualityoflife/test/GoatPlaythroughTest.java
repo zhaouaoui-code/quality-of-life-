@@ -374,15 +374,15 @@ public class GoatPlaythroughTest extends Playthrough {
 		context.waitTicks(20);
 		Goat goat = onServer(level -> {
 			attack(level, EntityTypes.HUSK, 7.0, 0.0, herder).setHealth(5.0F);
-			attack(level, EntityTypes.HUSK, 15.0, 0.0, herder);
+			attack(level, EntityTypes.HUSK, 17.0, 0.0, herder);
 			return goat(level, -2.3, 0.6, -90.0F);
 		});
 		letCome(goat, herder, 30);
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		// In two parts, because the pictures of a clip have to fit on one sheet.
-		film("goat-rams-husks-1", 150, 1);
-		Mob third = onServer(level -> attack(level, EntityTypes.HUSK, 13.0, 0.0, herder));
-		film("goat-rams-husks-2", 150, 1);
+		film("goat-rams-husks-1", 170, 1);
+		Mob third = onServer(level -> attack(level, EntityTypes.HUSK, 12.0, 0.0, herder));
+		film("goat-rams-husks-2", 130, 1);
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		zoom(70);
 		server(level -> {
@@ -407,7 +407,7 @@ public class GoatPlaythroughTest extends Playthrough {
 			return goat(level, -2.4, 0.0, -90.0F);
 		});
 		letCome(goat, herder, 32);
-		filmWithoutHud("goat-rams-closely", 45, 2);
+		filmWithoutHud("goat-rams-closely", 55, 2);
 		zoom(70);
 		server(level -> level.getServer().getPlayerList().remove(herder));
 		check(onServer(level -> husks(level).stream().anyMatch(husk -> husk.getHealth() < husk.getMaxHealth())), "The goat did nothing");

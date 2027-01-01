@@ -776,6 +776,25 @@ public class GoatTest {
 		helper.runAfterDelay(120, () -> helper.assertTrue(goats[0].position().distanceTo(place[0]) < 0.5, "It left its place"));
 	}
 
+	/** Within half a second it lowers its head, and then it has to get there. */
+	@GameTest(maxTicks = 200)
+	public void joinsFightsWhenToldToFollow(GameTestHelper helper) {
+		ground(helper, 8, 8);
+		Herder owner = player(helper, 1.5, 1.5, ItemStack.EMPTY);
+		Goat goat = tameGoat(helper, owner, 1.5, 3.5);
+		Mob creeper = dummy(helper, EntityTypes.CREEPER, 6.5, 1.0, 4.5);
+		use(owner, goat);
+		helper.onEachTick(() -> {
+			if (helper.getTick() == 60) {
+				helper.assertTrue(lost(creeper) == 0.0F, "It fights although it stays");
+				use(owner, goat);
+			} else if (lost(creeper) > 0.0F) {
+				helper.assertTrue(helper.getTick() <= 105, "It took " + (helper.getTick() - 60) + " ticks");
+				finish(helper, owner);
+			}
+		});
+	}
+
 	@GameTest(maxTicks = 200)
 	public void doesNotRunAwayFromAttackers(GameTestHelper helper) {
 		ground(helper, 8, 8);

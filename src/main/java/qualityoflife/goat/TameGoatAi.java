@@ -58,6 +58,8 @@ public final class TameGoatAi {
 		brain.setCoreActivities(Set.of(Activity.CORE));
 		brain.setDefaultActivity(Activity.IDLE);
 		brain.useDefaultActivity();
+		// Or it would take a while to notice who is there.
+		brain.setMemory(MemoryModuleType.NEAREST_VISIBLE_LIVING_ENTITIES, goat.getBrain().getMemory(MemoryModuleType.NEAREST_VISIBLE_LIVING_ENTITIES));
 		return brain;
 	}
 
