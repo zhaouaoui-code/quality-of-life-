@@ -679,27 +679,27 @@ test("his damage on other difficulties", async (t) => {
     await t.wait(10);
     const lord = await grown(t, 0, 0);
     tell(lord, "call", 100000);
-    const hurt = watchHurt(t, player), hits = watchSpores(t);
+    const hurt = watchHurt(t, player);
     const found = {};
     for (const difficulty of [Difficulty.Easy, Difficulty.Normal, Difficulty.Hard]) {
         world.setDifficulty(difficulty);
         found[difficulty] = [];
         for (const act of ["next_smash", "spores"]) {
-            const far = flat(lord.location, player.location);
+            // Only the attacks that are asked for, two blows on hard would be the end of the player. And he comes closer all the time.
+            for (const attack of ["next_smash", "next_spores"]) tell(lord, attack, 100000);
+            await t.wait(40);
             player.getComponent("minecraft:health").resetToMaxValue();
-            // He comes closer all the time.
             lord.teleport(t.at(0.5, 0, 0.5), { facingLocation: t.at(0.5, 0, -9.5) });
             player.teleport(t.at(0.5, 0, act === "spores" ? -9.5 : -2.1));
-            await t.wait(act === "spores" ? 2 : 20);
-            hurt.length = hits.length = 0;
+            await t.wait(2);
+            hurt.length = 0;
             tell(lord, act, 0);
             // Poison from the spores before hurts too.
             const cause = act === "spores" ? EntityDamageCause.projectile : EntityDamageCause.entityAttack;
             const find = () => hurt.find((hit) => hit.cause === cause)?.damage;
             for (let i = 0; i < 60 && find() === undefined; i++) await t.wait(1);
-            t.log(difficulty, act, "far before", r(far), "now", r(flat(lord.location, player.location)), "hurt", hurt.map((hit) => [hit.damage, hit.cause]), "hits", hits, "health", r(t.health(player)));
+            t.log(difficulty, act, "hurt", hurt.map((hit) => [hit.damage, hit.cause]), "health", r(t.health(player)));
             found[difficulty].push(find());
-            await t.wait(40);
         }
     }
     t.log("fists and spores", found);
