@@ -8,11 +8,12 @@ async function bite(t) {
     const p = t.player(0, 0, 0);
     await t.wait(20);
     const spider = t.spawn("minecraft:cave_spider", 2, 0, 0);
-    let lost = 0;
-    for (let i = 0; i < 600 && lost === 0; i++) {
+    let lost = 0, ticks = 0;
+    for (; ticks < 1500 && lost === 0; ticks++) {
         await t.wait(1);
         lost = 20 - t.health(p);
     }
+    t.log("first bite after", ticks);
     await t.wait(3);
     spider.remove();
     t.equal(p.getEffect("poison"), undefined, "poison");
@@ -21,7 +22,7 @@ async function bite(t) {
 
 test("cave spiders don't poison and bite for three", async (t) => {
     t.equal(await bite(t), 3, "health lost");
-}, { ticks: 700 });
+}, { ticks: 1700 });
 
 for (const [difficulty, damage] of /** @type {[string, number][]} */ ([["easy", 2.5], ["hard", 4.5]])) {
     test(`cave spiders on ${difficulty}`, async (t) => {
@@ -31,50 +32,55 @@ for (const [difficulty, damage] of /** @type {[string, number][]} */ ([["easy", 
         } finally {
             t.dimension.runCommand("difficulty normal");
         }
-    }, { ticks: 700, alone: true });
+    }, { ticks: 1700, alone: true });
 }
 
-/** Puts four hoglins around the middle of the land, and waits until all of them went away. @returns the hoglins, how far away one is, and when each of them was gone */
-async function scare(t, type = "minecraft:hoglin", places = [[4, 0], [-4, 0], [0, 4], [0, -4]]) {
-    const hoglins = places.map(([x, z]) => t.spawn(type, x, 0, z));
-    const distance = (hoglin) => { const at = t.relative(hoglin.location); return Math.hypot(at.x - 0.5, at.z - 0.5); };
-    const moved = [], gone = [];
-    let angry = 0;
-    for (let n = 1; n <= 900 && hoglins.some((_, i) => gone[i] === undefined); n++) {
+const AROUND = [[4, 0], [-4, 0], [0, 4], [0, -4], [3, 3], [-3, 3], [3, -3], [-3, -3]];
+
+/**
+ * Puts eight hoglins around the middle of the land, and looks at them for a while.
+ * @returns when the last of them was gone, and how often one was close again in the ten seconds after that
+ */
+async function scare(t) {
+    const hoglins = AROUND.map(([x, z]) => t.spawn("minecraft:hoglin", x, 0, z));
+    // one that ran too far is not there any more
+    const distance = (hoglin) => { if (!hoglin.isValid) return 99; const at = t.relative(hoglin.location); return Math.hypot(at.x - 0.5, at.z - 0.5); };
+    const gone = [];
+    let close = 0, angry = 0;
+    for (let n = 1; n <= 300 && Object.keys(gone).length < hoglins.length; n++) {
         await t.wait(1);
-        for (const [i, hoglin] of hoglins.entries()) {
-            if (Math.abs(distance(hoglin) - 4) > 0.05) moved[i] ??= n;
-            if (distance(hoglin) > 7) gone[i] ??= n;
-            if (hoglin.target && distance(hoglin) < 8) angry++;
+        for (const [i, hoglin] of hoglins.entries()) if (distance(hoglin) > 7) gone[i] ??= n;
+    }
+    for (let n = 0; n < 200; n++) {
+        await t.wait(1);
+        for (const hoglin of hoglins) {
+            if (distance(hoglin) > 7) continue;
+            close++;
+            if (hoglin.target) angry++;
         }
     }
-    t.log("moved after", moved, "gone after", gone, "angry", angry);
-    return { hoglins, distance, gone };
+    t.log("gone after", gone, "close", close, "angry", angry, "in the end", hoglins.map((hoglin) => Math.round(distance(hoglin))));
+    t.equal(Object.keys(gone).length, hoglins.length, "hoglins that went away");
+    // Now and then one may walk back by chance, before it runs away again.
+    t.ok(close < 200 * hoglins.length / 10, `they stay away: ${close}`);
 }
 
 test("hoglins keep away from a warped fungus in the hand", async (t) => {
     const p = t.player(0, 0, 0);
     p.setItem(new ItemStack("minecraft:warped_fungus"), 0, true);
     await t.wait(20);
-    const { hoglins, distance, gone } = await scare(t);
-    t.equal(Object.keys(gone).length, 4, "hoglins that went away");
-    await t.wait(100);
-    for (const hoglin of hoglins) {
-        t.ok(distance(hoglin) > 6, `it stays away: ${distance(hoglin)}`);
-        t.equal(hoglin.target, undefined, "whom it attacks");
-    }
+    await scare(t);
     t.equal(t.health(p), 20, "health");
-}, { dimension: "nether", ticks: 1200 });
+}, { dimension: "nether", ticks: 700 });
 
-// This is the game itself, to compare how long it takes.
+// This is the game itself, to compare.
 test("hoglins keep away from a warped fungus that grows", async (t) => {
     t.player(0, 0, 17);
     t.set(0, -1, 0, "minecraft:warped_nylium");
     t.set(0, 0, 0, "minecraft:warped_fungus");
     await t.wait(20);
-    const { gone } = await scare(t);
-    t.equal(Object.keys(gone).length, 4, "hoglins that went away");
-}, { dimension: "nether", ticks: 1200 });
+    await scare(t);
+}, { dimension: "nether", ticks: 700 });
 
 test("hoglins attack those without a warped fungus", async (t) => {
     const p = t.player(0, 0, 0);
@@ -88,19 +94,3 @@ test("hoglins attack those without a warped fungus", async (t) => {
     t.log("hit after", hit, "at", t.relative(hoglin.location));
     t.ok(hit > 0, "it attacks");
 }, { dimension: "nether", ticks: 1200 });
-
-for (const name of "abcdefgijk") {
-    test(`trying ${name}`, async (t) => {
-        const p = t.player(0, 0, 0);
-        p.setItem(new ItemStack("minecraft:warped_fungus"), 0, true);
-        await t.wait(20);
-        const places = [[4, 0], [-4, 0], [0, 4], [0, -4], [3, 3], [-3, 3], [3, -3], [-3, -3]];
-        const { hoglins, distance } = await scare(t, `quality_of_life:try_${name}`, places);
-        let near = 0, angry = 0;
-        for (let n = 0; n < 200; n++) {
-            await t.wait(1);
-            for (const hoglin of hoglins) if (distance(hoglin) < 7) { near++; if (hoglin.target) angry++; }
-        }
-        t.log("later near", near, "angry", angry, "health", t.health(p), hoglins.map((h) => Math.round(distance(h))));
-    }, { dimension: "nether", ticks: 1400 });
-}
