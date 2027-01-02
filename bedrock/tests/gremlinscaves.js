@@ -40,10 +40,13 @@ const berriesAround = ({ room: { x, y, z } }) => [-64, -32, 0, 32].flatMap((a) =
 const sum = (counts) => Object.values(counts).reduce((a, b) => a + b, 0);
 const away = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
-const wasDug = ({ x, y, z }) => caves.some(({ land, dug }) => {
+const isOneOf = (which, { x, y, z }) => caves.some(({ land, [which]: places }) => {
     const place = [x - land.from.x, y - land.from.y, z - land.from.z];
-    return land.has(...place) && dug.has(land.at(...place));
+    return land.has(...place) && places.has(land.at(...place));
 });
+const wasDug = (spot) => isOneOf("dug", spot);
+/** Whether gravel was there before, which can have been dug out or have fallen down by itself. */
+const isUnclear = (spot) => isOneOf("fell", spot);
 /** Where somebody stands on the floor of the biggest room. */
 const footing = (dimension, { room }) => [...box(room, 6).getBlockLocationIterator()].filter((spot) => wasDug(spot) && dimension.getBlock(spot).isAir && dimension.getBlock({ ...spot, y: spot.y + 1 }).isAir && dimension.getBlock({ ...spot, y: spot.y - 1 }).isSolid)
     .sort((a, b) => away(a, room) - away(b, room))[0];
@@ -65,6 +68,16 @@ const landAround = ({ x, z }, seed) => {
     return slowly(new Blocks({ x: x - 80, y: low, z: z - 80 }, { x: 160, y: seed.y + 30 - low, z: 160 }).read(overworld()));
 };
 
+/** Where something lies that falls down as soon as anything beside it changes, also far from the cave. @param {Blocks} land */
+function looseIn(land) {
+    const { from: { x, y, z } } = land, loose = new Set();
+    for (let a = 0; a < 160; a += 32) for (let c = 0; c < 160; c += 32) {
+        const found = inBox({ x: x + a, y, z: z + c }, { x: x + a + 31, y: y + land.high - 1, z: z + c + 31 }, ["minecraft:gravel", "minecraft:sand", "minecraft:red_sand"]);
+        for (const one of found) loose.add(land.at(one.x - x, one.y - y, one.z - z));
+    }
+    return loose;
+}
+
 /**
  * Lets a cave grow. Its land stays loaded all that time: the game forgets new land where nothing has changed, and makes it a little different the next time.
  * @param {any} t @param {any} place @param {(land: Blocks) => () => void} [change] what to do with the land before that, and how to end it
@@ -74,7 +87,7 @@ const growAt = (t, place, change) => visit(t, place, 96, async () => {
     if (!seed) return undefined;
     // The game goes on with new land for a while
     await t.wait(100);
-    const before = await landAround(place, seed), end = change?.(before);
+    const before = await landAround(place, seed), loose = looseIn(before), end = change?.(before);
     let cave;
     try {
         ({ cave } = await askFerrite(t, "visit", { place }));
@@ -82,11 +95,11 @@ const growAt = (t, place, change) => visit(t, place, 96, async () => {
         end?.();
     }
     if (!cave?.room) return undefined;
-    const land = await landAround(place, seed), dug = new Set();
+    const land = await landAround(place, seed), dug = new Set(), fell = new Set();
     before.letters.forEach((letter, i) => {
-        if (!FREE.has(letter) && FREE.has(land.letters[i])) dug.add(i);
+        if (!FREE.has(letter) && FREE.has(land.letters[i])) (loose.has(i) ? fell : dug).add(i);
     });
-    return { ...cave, biome: place.biome, place, land, dug };
+    return { ...cave, biome: place.biome, place, land, dug, fell };
 });
 
 /** Lets the next caves below such land grow. */
@@ -127,7 +140,7 @@ test("one of ten in ferrite caves is of purest iron, and nobody else's share cha
         const berries = berriesAround(cave), counts = { below: cave.biome.slice(10), in: 0, purest: 0, out: 0, berries: berries.length }, isPale = cave.biome === "minecraft:pale_garden";
         for (const one of berries.slice(0, 3)) if ((await ask(t, "light", { at: { ...one, y: one.y - 1 } })).isLight) wrong.push(`glow berries at ${JSON.stringify(one)} count as a light that somebody placed`);
         for (let round = 0; round < ROUNDS; round++) {
-            const { made, time: took } = await ask(t, "near", { at: cave.room, times: 8 });
+            const { made: all, time: took } = await ask(t, "near", { at: cave.room, times: 8 }), made = all.filter((one) => !isUnclear(floored(one.at)));
             time += took;
             calls += 8;
             const spots = made.map((one) => floored(one.at)), are = await isIn(t, spots);
