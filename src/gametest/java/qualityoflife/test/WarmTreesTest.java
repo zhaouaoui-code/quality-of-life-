@@ -54,7 +54,7 @@ public class WarmTreesTest {
 		}
 	}
 
-	/** Lily pads on the water, one of them above the place of the trunk, and torches that somebody put up on the land. */
+	/** Lily pads on the water, one of them above the place of the trunk, and torches and chests that somebody put on the land. */
 	private static void litter(ServerLevel level, BlockPos base, int depth) {
 		RandomSource random = RandomSource.create(depth);
 
@@ -70,7 +70,8 @@ public class WarmTreesTest {
 				boolean isMiddle = Math.abs(x) + Math.abs(z) <= 2;
 
 				if (isWater && x == 0 && z == 0 || random.nextInt(8) == 0 && (isWater || !isMiddle)) {
-					level.setBlock(pos, (isWater ? Blocks.LILY_PAD : Blocks.TORCH).defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+					Block thing = isWater ? Blocks.LILY_PAD : (x + z) % 2 == 0 ? Blocks.CHEST : Blocks.TORCH;
+					level.setBlock(pos, thing.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
 				}
 			}
 		}
