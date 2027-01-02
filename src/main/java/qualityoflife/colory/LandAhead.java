@@ -2,7 +2,6 @@ package qualityoflife.colory;
 
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Stream;
 
 import com.google.common.collect.MapMaker;
 import net.minecraft.core.BlockPos;

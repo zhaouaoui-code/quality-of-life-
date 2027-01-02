@@ -68,12 +68,7 @@ final class Rooms implements ColoryLand {
 				for (int y = 1; y < volume.sizeY(); y++) {
 					int index = volume.indexUnchecked(x, y, z);
 
-					if (!isOpen(x, y, z) || isOpen(x, y - 1, z) || countOpen(x, y, z) < MIN_OPEN) {
-						continue;
-					}
-
-
-					if (land.ifOpen(volume.blockX(x), volume.blockY(y), volume.blockZ(z)) == FLUID) {
+					if (!isOpen(x, y, z) || isOpen(x, y - 1, z) || countOpen(x, y, z) < MIN_OPEN || land.ifOpen(volume.blockX(x), volume.blockY(y), volume.blockZ(z)) == FLUID) {
 						continue;
 					}
 
