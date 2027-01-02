@@ -87,7 +87,7 @@ final class LandAhead implements AutoCloseable {
 		int sea = settings.seaLevel();
 		Aquifer.FluidStatus lava = new Aquifer.FluidStatus(Math.min(LAVA, sea), Blocks.LAVA.defaultBlockState());
 		Aquifer.FluidStatus water = new Aquifer.FluidStatus(sea, settings.defaultFluid());
-		noise = Clock.time("new 2 noise", () -> new NoiseChunk(context.randomState(), Beardifier.EMPTY, settings, (x, y, z) -> y < lava.fluidLevel() ? lava : water, Blender.empty(), volume(ColorySites.around(this.middles, 2 * ColorySites.BLUR))));
+		noise = Clock.time("new 2 noise", () -> new NoiseChunk(context.randomState(), Beardifier.EMPTY, settings, (x, y, z) -> y < lava.fluidLevel() ? lava : water, Blender.empty(), volume(ColorySites.around(this.middles))));
 	}
 
 	@Override
@@ -113,10 +113,6 @@ final class LandAhead implements AutoCloseable {
 		return others.isNear(box);
 	}
 
-	boolean hasFerriteCave() {
-		return !ferriteCaves.isEmpty();
-	}
-
 	boolean isInFerriteCave(BlockPos pos) {
 		return ferriteCaves.stream().anyMatch(cave -> FerriteCavePiece.of(cave).isHollow(pos));
 	}
@@ -135,9 +131,9 @@ final class LandAhead implements AutoCloseable {
 				})).filter(StructureStart::isValid).toList();
 	}
 
-	/** What there is at a block that the land leaves open. */
-	byte fluid(int x, int y, int z) {
-		return kind(noise.aquifer().computeSubstance(x, y, z, OPEN));
+	/** What there is at a block if the land is open there. */
+	byte ifOpen(int x, int y, int z) {
+		return withFerriteCaves(x, y, z, kind(noise.aquifer().computeSubstance(x, y, z, OPEN)));
 	}
 
 	private static byte kind(BlockState state) {
@@ -184,9 +180,15 @@ final class LandAhead implements AutoCloseable {
 
 	/** Each block of a small part of it. Outside of that everything counts as rock. */
 	final class Box implements ColoryLand {
+		/** Open or closed by the land itself, and nobody has asked yet what water, lava, tunnels and ravines make of that. */
+		private static final byte OPEN_LAND = 3;
+		private static final byte CLOSED_LAND = 4;
+
 		private final DensityVolume volume;
 		private final DensityBuffer density;
 		private final byte[] cells;
+		private boolean hasWater;
+		private boolean hasTunnels;
 
 		/** At first it knows nothing about tunnels, water and lava. */
 		Box(BoundingBox box) {
@@ -195,49 +197,47 @@ final class LandAhead implements AutoCloseable {
 			cells = new byte[volume.size()];
 
 			for (int i = 0; i < cells.length; i++) {
-				cells[i] = density.get(i) > 0.0F ? ROCK : AIR;
+				cells[i] = density.get(i) > 0.0F ? CLOSED_LAND : OPEN_LAND;
 			}
 		}
 
-		/** Adds water and lava. */
+		/** From now on there are water and lava. */
 		void flood() {
-			for (int x = volume.minBlockX(); x <= volume.maxBlockX(); x++) {
-				for (int z = volume.minBlockZ(); z <= volume.maxBlockZ(); z++) {
-					for (int y = volume.minBlockY(); y <= volume.maxBlockY(); y++) {
-						int index = index(x, y, z);
-
-						if (cells[index] == AIR) {
-							cells[index] = kind(noise.aquifer().computeSubstance(x, y, z, density.get(index)));
-						}
-					}
-				}
-			}
+			hasWater = true;
 		}
 
-		/** Adds tunnels and ravines. Between them and water there always stays some rock. */
+		/** From now on there are tunnels and ravines as well. */
 		void carve() {
-			for (int x = volume.minBlockX(); x <= volume.maxBlockX(); x++) {
-				for (int z = volume.minBlockZ(); z <= volume.maxBlockZ(); z++) {
-					CarvedCaves caves = carvers.at(x, z);
-
-					for (int y = volume.minBlockY(); y <= volume.maxBlockY(); y++) {
-						int index = index(x, y, z);
-
-						if (cells[index] == ROCK && caves.isHole(x, y, z)) {
-							cells[index] = kind(noise.aquifer().computeSubstance(x, y, z, 0.0));
-						}
-					}
-				}
-			}
-		}
-
-		private int index(int x, int y, int z) {
-			return volume.indexUnchecked(x - volume.minBlockX(), y - volume.minBlockY(), z - volume.minBlockZ());
+			hasTunnels = true;
 		}
 
 		@Override
 		public byte at(int x, int y, int z) {
-			return withFerriteCaves(x, y, z, x < volume.minBlockX() || x > volume.maxBlockX() || y < volume.minBlockY() || y > volume.maxBlockY() || z < volume.minBlockZ() || z > volume.maxBlockZ() ? ROCK : cells[index(x, y, z)]);
+			return withFerriteCaves(x, y, z, x < volume.minBlockX() || x > volume.maxBlockX() || y < volume.minBlockY() || y > volume.maxBlockY() || z < volume.minBlockZ() || z > volume.maxBlockZ() ? ROCK
+					: cell(x, y, z, volume.indexUnchecked(x - volume.minBlockX(), y - volume.minBlockY(), z - volume.minBlockZ())));
+		}
+
+		/** Only the blocks that somebody asks for are worked out, each once. */
+		private byte cell(int x, int y, int z, int index) {
+			if (cells[index] == OPEN_LAND) {
+				if (!hasWater) {
+					return AIR;
+				}
+
+				byte kind = kind(noise.aquifer().computeSubstance(x, y, z, density.get(index)));
+				cells[index] = kind == ROCK ? CLOSED_LAND : kind;
+			}
+
+			if (cells[index] == CLOSED_LAND) {
+				if (!hasTunnels) {
+					return ROCK;
+				}
+
+				// Between a tunnel and water there always stays some rock.
+				cells[index] = carvers.at(x, z).isHole(x, y, z) ? kind(noise.aquifer().computeSubstance(x, y, z, 0.0)) : ROCK;
+			}
+
+			return cells[index];
 		}
 	}
 }

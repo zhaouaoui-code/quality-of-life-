@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /** Looks for the walls of large caves with a floor on which one can walk up to them. */
@@ -15,13 +16,17 @@ final class ColorySites {
 	/** The ways in which a Colory can look, as on a compass. */
 	static final int TURNS = 16;
 	/** How much of the land around a place it looks at, to each side, downwards and upwards. */
-	private static final int SURROUNDINGS = 25;
+	private static final int SURROUNDINGS = 33;
 	private static final int BELOW = 6;
 	private static final int ABOVE = 14;
-	/** So far beside its real place there may be one that was only seen from afar. */
-	static final int BLUR = 4;
-	/** And so much higher or lower. */
-	private static final int BLUR_Y = 5;
+	/** The furthest block in front of it that counts. */
+	private static final int FURTHEST = 21;
+	/** So far beside its real place there may be one that was only seen from afar, and so much higher or lower. */
+	private static final int BLUR = 4;
+	private static final int BLUR_Y = 4;
+	/** To look twice at what is right around it can move it a little further. */
+	private static final int MOVED = BLUR + 4;
+	private static final int MOVED_Y = BLUR_Y + 2;
 	static final int NO_FLOOR = Integer.MIN_VALUE;
 	/** The room in front of the dome, in blocks: at least so wide to each side, so high, and so deep from its middle. */
 	private static final int ASIDE = 7;
@@ -44,8 +49,8 @@ final class ColorySites {
 	private static final int MIN_WALK = 110;
 	private static final int STEP = 2;
 	/** How many of the places that it has looked at it measures, and how many it gives back at most. */
-	private static final int MAX_LOOKS = 3;
-	private static final int MAX_SITES = 12;
+	private static final int MAX_LOOKS = 4;
+	private static final int MAX_SITES = 16;
 	/** So far around it there is no water or lava. */
 	static final int DRY = 11;
 	/** So far apart they are. */
@@ -99,9 +104,24 @@ final class ColorySites {
 		return WAYS_Z[turn];
 	}
 
-	/** What one has to know about the land to judge places in this box, and others so many blocks beside them. */
-	static BoundingBox around(BoundingBox middles, int blur) {
-		return new BoundingBox(middles.minX() - SURROUNDINGS, middles.minY() - BELOW, middles.minZ() - SURROUNDINGS, middles.maxX() + SURROUNDINGS, middles.maxY() + ABOVE, middles.maxZ() + SURROUNDINGS).inflatedBy(blur);
+	/** What one has to know about the land to judge all places in this box. */
+	static BoundingBox around(BoundingBox middles) {
+		return new BoundingBox(middles.minX() - SURROUNDINGS, middles.minY() - BELOW, middles.minZ() - SURROUNDINGS, middles.maxX() + SURROUNDINGS, middles.maxY() + ABOVE, middles.maxZ() + SURROUNDINGS);
+	}
+
+	/** What one has to know to find the real place of one that was only seen from afar. */
+	static BoundingBox around(Site far) {
+		BoundingBox around = new BoundingBox(far.x, far.y - BELOW, far.z, far.x, far.y + ABOVE, far.z);
+
+		for (int turn = far.turn - 1; turn <= far.turn + 1; turn++) {
+			Site site = new Site(far.x, far.y, far.z, Math.floorMod(turn, TURNS), 0.0);
+
+			for (int aside = -DRY; aside <= DRY; aside += 2 * DRY) {
+				around = around.encapsulate(new BlockPos(site.x(-DRY, aside), far.y, site.z(-DRY, aside))).encapsulate(new BlockPos(site.x(FURTHEST, aside), far.y, site.z(FURTHEST, aside)));
+			}
+		}
+
+		return around.inflatedBy(MOVED, MOVED_Y, MOVED);
 	}
 
 	/** The best of them first, and none near a better one. */
@@ -129,7 +149,7 @@ final class ColorySites {
 			}
 		}
 
-		return around.stream().sorted(Comparator.comparingDouble(site -> -site.score)).limit(MAX_LOOKS).flatMap(site -> lookAround(site).stream()).max(Comparator.comparingDouble(Site::score));
+		return around.stream().sorted(Comparator.comparingDouble(site -> -site.score)).limit(MAX_LOOKS).map(this::lookAround).flatMap(Optional::stream).findFirst();
 	}
 
 	/** The best place right around this one. */
@@ -235,7 +255,7 @@ final class ColorySites {
 		double wall = back < MIN_BACK ? 0.0 : rock(site, -4, 0, 9, 1, 5);
 		double ground = wall < MIN_WALL ? 0.0 : rock(site, 0, 5, 5, -3, -2);
 		double level = ground < MIN_GROUND ? 0.0 : level(site);
-		double score = level < MIN_LEVEL || walk(site) < MIN_WALK ? 0.0 : 2 * room + front + back + wall + level - 2 * rock(site, 6, 21, 11, 2, 12);
+		double score = level < MIN_LEVEL || walk(site) < MIN_WALK ? 0.0 : 2 * room + front + back + wall + level - 2 * rock(site, 6, FURTHEST, 11, 2, 12);
 		return new Site(site.x, site.y, site.z, site.turn, score);
 	}
 

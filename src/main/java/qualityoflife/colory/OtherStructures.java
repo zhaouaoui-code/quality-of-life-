@@ -37,13 +37,15 @@ final class OtherStructures {
 	/** So far around a structure there is none. Some of them also change the land around them. */
 	private static final int DISTANCE = 4;
 	private static final int DISTANCE_TO_CHANGES = 26;
-	/** Nothing of a village, an outpost or one of our own buildings is lower than this. They all stand on dry land, and the deepest of them are the wells. */
+	/** Nothing of our own buildings is lower than this, because they stand on dry and level land. */
 	private static final int LOWEST_BUILDING = 40;
+	/** And nothing of villages and outposts. Their streets can go down into caves that are open at the top. */
+	private static final int LOWEST_STREET = 0;
 	/** How much room a structure with jigsaws leaves between its edge and the furthest chunk that hears of it, if it changes the land around it. */
 	private static final int JIGSAW_EDGE = 12;
 
-	/** @param isBuilding whether it stands on the ground */
-	private record Kind(Structure structure, StructurePlacement placement, boolean isBuilding) {
+	/** @param lowest nothing of it is lower than this */
+	private record Kind(Structure structure, StructurePlacement placement, int lowest) {
 		private int distance() {
 			return structure.terrainAdaptation() == TerrainAdjustment.NONE ? DISTANCE : DISTANCE_TO_CHANGES;
 		}
@@ -65,12 +67,12 @@ final class OtherStructures {
 		this.climate = climate;
 		this.biomes = biomes;
 		kinds = context.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).listElements()
-				.flatMap(set -> set.value().structures().stream().map(entry -> entry.structure().value()).map(structure -> new Kind(structure, set.value().placement(), structure instanceof Findable || isBuilding(set))))
+				.flatMap(set -> set.value().structures().stream().map(entry -> entry.structure().value()).map(structure -> new Kind(structure, set.value().placement(), structure instanceof Findable ? LOWEST_BUILDING : hasStreets(set) ? LOWEST_STREET : Integer.MIN_VALUE)))
 				.filter(kind -> isOther(kind.structure) && kind.structure.biomes().stream().anyMatch(context.biomeSource().possibleBiomes()::contains))
 				.sorted(Comparator.comparing(kind -> kind.structure instanceof JigsawStructure)).toList();
 	}
 
-	private static boolean isBuilding(Holder<StructureSet> set) {
+	private static boolean hasStreets(Holder<StructureSet> set) {
 		return set.is(BuiltinStructureSets.VILLAGES) || set.is(BuiltinStructureSets.PILLAGER_OUTPOSTS);
 	}
 
@@ -83,7 +85,7 @@ final class OtherStructures {
 	boolean isNear(BoundingBox box) {
 		return kinds.stream().anyMatch(kind -> {
 			BoundingBox around = box.inflatedBy(kind.distance());
-			return !(kind.isBuilding && around.maxY() < LOWEST_BUILDING) && findStarts(kind.placement, around).map(chunk -> new Start(kind, chunk)).anyMatch(start -> isIn(start, around));
+			return around.maxY() >= kind.lowest && findStarts(kind.placement, around).map(chunk -> new Start(kind, chunk)).anyMatch(start -> Clock.time("structures " + start.kind.structure.getClass().getSimpleName() + (start.kind.structure.terrainAdaptation()) + start.kind.structure.step(), () -> isIn(start, around)));
 		});
 	}
 

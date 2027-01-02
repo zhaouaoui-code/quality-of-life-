@@ -122,7 +122,6 @@ public class ColoryPlaythroughTest extends Playthrough {
 			}
 
 			step("biomes", () -> server(level -> times.biomes((NoiseBasedChunkGenerator) Structures.World.overworld(level, 42).generator(), 42)));
-			step("pieces", () -> server(level -> times.pieces((NoiseBasedChunkGenerator) Structures.World.overworld(level, 42).generator(), 42)));
 
 			times.print();
 		}

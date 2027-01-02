@@ -140,7 +140,7 @@ public class ColoryStructure extends Structure implements Findable {
 			return null;
 		}
 
-		LandAhead.Box box = Clock.time("new 8 box", () -> land.new Box(ColorySites.around(new BoundingBox(new BlockPos(far.x(), far.y(), far.z())), 2 * ColorySites.BLUR)));
+		LandAhead.Box box = Clock.time("new 8 box", () -> land.new Box(ColorySites.around(far)));
 		ColorySites sites = new ColorySites(box);
 		ColorySites.Site near = Clock.time("new 9 near", () -> sites.find(far).orElse(null));
 
@@ -151,11 +151,8 @@ public class ColoryStructure extends Structure implements Findable {
 		Clock.count("moved by " + (Math.abs(near.x() - far.x()) + Math.abs(near.z() - far.z())) / 2, 1);
 		Clock.count("moved up by " + Math.abs(near.y() - far.y()), 1);
 
-		Clock.time("new 91 flood", () -> {
-			box.flood();
-			return null;
-		});
-		if (!ColorySites.isDry(box, near)) {
+		box.flood();
+		if (!Clock.time("new 91 dry", () -> ColorySites.isDry(box, near))) {
 			Clock.count("no 4: wet", 1);
 			return null;
 		}
@@ -165,10 +162,7 @@ public class ColoryStructure extends Structure implements Findable {
 			return null;
 		}
 
-		Clock.time("new 93 carve", () -> {
-			box.carve();
-			return null;
-		});
+		box.carve();
 		ColorySites.Site site = Clock.time("new 94 again", () -> sites.again(near).orElse(null));
 
 		if (site == null || !ColorySites.isDry(box, site)) {

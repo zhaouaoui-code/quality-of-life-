@@ -182,6 +182,17 @@ public final class ColoryTimes {
 			}
 
 			long end = System.nanoTime();
+			if (name.equals("ferrite_cave") || name.equals("cafe")) {
+				for (int i = 0; i < 400000; i++) {
+					int x = dice.nextInt(-200000, 200000);
+					int z = dice.nextInt(-200000, 200000);
+
+					if (structure.biomes().contains(biomes.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(319), QuartPos.fromBlock(z))) && !filter.isThere(x, 319, z)) {
+						System.out.println("PLAYTHROUGH measured: wrong for " + name + " at " + climate.sample(QuartPos.fromBlock(x), QuartPos.fromBlock(319), QuartPos.fromBlock(z)));
+					}
+				}
+			}
+
 			System.out.println("PLAYTHROUGH measured: biomes of " + name + ": " + right + " of 20000, " + wrong + " wrong, " + (middle - start) / 20000 + " ns each, with the filter " + (end - middle) / 20000);
 		}
 
@@ -207,7 +218,7 @@ public final class ColoryTimes {
 
 	public void print() {
 		heights.values().forEach(list -> list.sort(null));
-		System.out.println("PLAYTHROUGH measured: counts " + counts + " " + Clock.COUNTS + ", heights " + heights);
+		System.out.println("PLAYTHROUGH measured: counts " + counts + " " + Clock.COUNTS);
 		Stream.of(times, Clock.TIMES).flatMap(all -> all.entrySet().stream()).forEach(entry -> {
 			double[] sorted = entry.getValue().stream().mapToDouble(Double::doubleValue).sorted().toArray();
 			double sum = Arrays.stream(sorted).sum();
