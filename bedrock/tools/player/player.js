@@ -10,7 +10,7 @@ const name = process.argv[2];
 const say = (...parts) => console.log(`[TEST] note player ${name}:`, ...parts.map((part) => (typeof part === "string" ? part : JSON.stringify(part, (_, value) => (typeof value === "bigint" ? String(value) : value)))));
 let isThere = false;
 process.on("uncaughtException", (error) => {
-    say("broken", String(error.stack).slice(0, 600));
+    say("broken", String(error.stack).slice(0, 600), String(error.cause ?? ""));
     if (!isThere) process.exit(1);
 });
 setTimeout(() => isThere || process.exit(1), 30000);

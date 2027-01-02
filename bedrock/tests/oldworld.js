@@ -142,7 +142,7 @@ restartTest("wires, batteries, resistors and a hammer", async (t) => {
 restartTest("a tree that grows, and goats", async (t) => {
     const player = t.player(0, 0, 12), birch = t.spawn(`${Q}birch_saplinger`, 0, 0, 0);
     t.fill(22, 0, 22, 32, 5, 29, `${M}glass`);
-    t.fill(23, 0, 23, 31, 5, 28, `${M}air`);
+    t.fill(23, 0, 23, 31, 4, 28, `${M}air`);
     for (const [name, x, born] of [["Old goat", 25, false], ["Old kid", 28, true]]) t.dimension.spawnEntity(`${M}goat`, t.at(x + 0.5, 0, 25.5), born ? { spawnEvent: "minecraft:entity_born" } : {}).nameTag = name;
     await t.wait(10);
     await t.together();
@@ -170,8 +170,9 @@ restartTest("a tree that grows, and goats", async (t) => {
     }
     t.ok(Math.abs(count() - before) < 60, `the tree changed from ${before} to ${count()} blocks`);
     // Old goats can be tamed like new ones
-    const goat = t.entities(`${M}goat`).find((one) => one.nameTag === "Old goat");
-    t.ok(goat && t.entities(`${M}goat`).some((one) => one.nameTag === "Old kid"), "a goat is gone");
+    const named = (name) => t.entities(`${M}goat`).find((one) => one.nameTag === name);
+    await t.until(() => named("Old goat") && named("Old kid"), 100, "both goats are there");
+    const goat = named("Old goat");
     if (goat.hasComponent("minecraft:is_baby")) goat.triggerEvent("minecraft:ageable_grow_up");
     for (let i = 0; i < 40 && !goat.getComponent("minecraft:tameable")?.tamedToPlayerId; i++) {
         player.teleport({ x: goat.location.x + 1.5, y: goat.location.y, z: goat.location.z }, { facingLocation: goat.getHeadLocation() });
@@ -210,8 +211,13 @@ restartTest("a fight with the Shroomlord", async (t) => {
     t.equal(lords.length, 1, "bosses");
     t.near(t.health(lords[0]), before.health, 1, "his health");
     t.equal(lords[0].nameTag, "Old boss", "his name");
-    const player = t.player(0, 0, 9), start = t.health(player);
-    await t.until(() => !player.isValid || t.health(player) < start, 600, "he fights on");
+    const player = t.player(0, 0, 9), start = t.health(player), seen = [];
+    for (let i = 0; i < 600 && player.isValid && t.health(player) >= start; i++) {
+        if (i % 40 === 0) seen.push([lords[0].getProperty(`${Q}act`), player.hasTag(`${Q}shroomlord_prey`), lords[0].location, player.location].map((part) => JSON.stringify(part)).join(" "));
+        await t.wait(1);
+    }
+    t.log("what he does", seen);
+    t.ok(!player.isValid || t.health(player) < start, "he doesn't fight any more");
     if (t.round < LAST) return { ...before, health: t.health(lords[0]) };
     lords[0].kill();
     await t.until(() => t.entities(`${Q}shroomlord`).length === 0, 200, "he dies");
@@ -263,7 +269,7 @@ restartTest("roots, smoke, TNT, gunpowder and things that fly", async (t) => {
     t.equal(t.carried(player, `${Q}obsidian_shuriken`), stuck.length, "shuriken that were picked up");
 }, { ticks: 2400 });
 
-/** The small ones wither half a minute after they came. */
+/** The small ones wither as soon as the world is opened again, because their time also runs out while nobody is there. */
 const FIGHTERS = [`${Q}ore_jock`, `${Q}graze`, ...["red", "brown", "crimson", "warped"].map((kind) => `${Q}angry_${kind}_mushling`)];
 /** Each of them stands in a yard of its own with a player. */
 async function fighters(t) {
@@ -293,10 +299,9 @@ restartTest("mobs in the middle of an attack", async (t) => {
     await t.wait(CLOSING + 100);
     t.log("hits before", hits());
 }, async (t) => {
-    const stay = t.round < LAST ? FIGHTERS : FIGHTERS.slice(0, 2), gone = stay.filter((_, i) => !t.dimension.getEntities({ tags: [`fights ${i}`] }).length);
-    t.equal(gone.join(), "", "who is gone");
-    const hits = await fighters(t);
+    const left = FIGHTERS.filter((_, i) => t.dimension.getEntities({ tags: [`fights ${i}`] }).length), hits = await fighters(t);
+    t.equal(left.join(), FIGHTERS.slice(0, 2).join(), "who is still there");
     await t.wait(300);
     t.log("hits after", hits());
-    t.ok(stay.every((_, i) => hits()[i] > 0), "one of them doesn't fight any more");
+    t.ok(hits()[0] > 0 && hits()[1] > 0, "one of them doesn't fight any more");
 }, { ...AGAIN });

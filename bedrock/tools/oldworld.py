@@ -92,7 +92,7 @@ class Players:
                     line = server.lines[at]
                 at += 1
                 if found := re.search(r"\[PLAYER\] (\w+)", line):
-                    self.running.append(subprocess.Popen(f"for i in 1 2 3 4 5; do node player.js {found.group(1)} && break; sleep 2; done", shell=True, cwd=PLAYER, start_new_session=True))
+                    self.running.append(subprocess.Popen(f"for i in 1 2 3 4 5 6 7 8; do node player.js {found.group(1)} && break; sleep 2; done", shell=True, cwd=PLAYER, start_new_session=True))
         threading.Thread(target=look, daemon=True).start()
 
     def leave(self):
@@ -102,11 +102,21 @@ class Players:
         self.running = []
 
 
+def let_go(seconds=90):
+    """Waits until nothing belongs to the port of the last server any more. Linux keeps its connections for a minute, and nobody could join a server that starts meanwhile."""
+    since = time.time()
+    while time.time() < since + seconds and (left := subprocess.run(["ss", "-Htan", "sport = :19132"], capture_output=True, text=True).stdout.strip()):
+        time.sleep(1)
+    print(f"waited {time.time() - since:.0f} seconds for the port, left: {left}", flush=True)
+
+
 def open_world(server, name, players, lines, tests=True):
     """Starts the server and waits until the tests want to close the world or are done. Returns what went wrong, and whether there is more to do."""
     print(f"::group::{name}", flush=True)
     world = server / "worlds/test"
     print("the world asks for", {file.name: json.loads(file.read_text()) for file in sorted(world.glob("world_*_packs.json"))}, flush=True)
+    if players:
+        let_go()
     process = bedrock.Server(server)
     if players:
         players.watch(process)

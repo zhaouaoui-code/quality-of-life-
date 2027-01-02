@@ -48,6 +48,7 @@ restartTest("blocks in each of their states", async (t) => {
     // The player saved them in a structure
     const saved = world.structureManager.createEmpty("old:states", { x: 40, y: 1, z: 40 }, StructureSaveMode.World);
     all.forEach((permutation, i) => saved.setBlockPermutation({ x: i % 40, y: 0, z: Math.floor(i / 40) }, permutation));
+    saved.saveToWorld();
     write("states", all.map(blockText));
     // Each of them stands alone, and most wires and fuses turn into the same then
     t.fill(-39, 4, -39, 39, 4, 39, `${M}stone`);
@@ -251,12 +252,14 @@ const mobTypes = () => EntityTypes.getAll().map(({ id }) => id).filter((id) => i
 restartTest("mobs", async (t) => {
     const types = [...mobTypes().map((id) => [id, false]), ...["red", "brown", "crimson", "warped"].map((kind) => [`${Q}${kind}_mushling`, true]), [`${M}goat`, false], [`${M}goat`, true]];
     t.log(types.length, "mobs", types.map(([type, born]) => type.replace(Q, "") + (born ? " (young)" : "")).join(", "));
+    const listener = world.afterEvents.entityDie.subscribe(({ deadEntity, damageSource }) => deadEntity.nameTag.startsWith("Old ") && t.log(deadEntity.typeId, deadEntity.nameTag, "died of", damageSource.cause));
+    t.cleanup.push(() => world.afterEvents.entityDie.unsubscribe(listener));
     await makeMobs(t, types);
     await tie(t, types);
     await t.together();
     await t.wait(CLOSING);
     write(`mobs ${t.entry.name}`, { mobs: mobsIn(t, types), places: types.map((_, i) => named(t, i)?.location) });
-    t.ok(types.every((_, i) => named(t, i)), "some are gone before the world was closed");
+    t.equal(types.filter((_, i) => !named(t, i)).join(), "", "who is gone before the world was closed");
     return types;
 }, async (t, types) => {
     checkMobs(t, types);
@@ -282,7 +285,7 @@ const items = (player) => player.getComponent("minecraft:inventory").container;
 /** Real players come, who are the same ones every time. */
 async function come(t, names) {
     for (const name of names) console.info(`[PLAYER] ${name}`);
-    await t.until(() => names.every(find), 3000, "all players come");
+    await t.until(() => names.every(find), 1200, "all players come");
     await t.wait(20);
 }
 const WEARS = ["Head", "Chest", "Legs", "Feet", "Offhand"];

@@ -100,6 +100,34 @@ def chunks(folder):
     return {name: value for name, value in lives.items() if len(name) == 10 and name[:8] in done}, done
 
 
+def states(folder):
+    """How far each chunk of the Overworld is: 2 is finished, and the others still get trees, ores and caves."""
+    newest = {}
+    for file in sorted(Path(folder).iterdir()):
+        if file.suffix in (".ldb", ".log"):
+            for key, value in (table if file.suffix == ".ldb" else journal)(file.read_bytes()):
+                name, (number,) = key[:-8], struct.unpack("<Q", key[-8:])
+                if len(name) == 9 and name[8] == FINISHED and (name not in newest or newest[name][0] < number):
+                    newest[name] = number, value
+    return {struct.unpack("<ii", name[:8]): struct.unpack("<I", value)[0] for name, (number, value) in newest.items() if number & 1}
+
+
+def show(folder):
+    """Prints maps of the land, a digit for each chunk."""
+    left = states(folder)
+    while left:
+        near, island = [next(iter(left))], {}
+        while near:
+            x, z = near.pop()
+            if (x, z) in left:
+                island[x, z] = left.pop((x, z))
+                near += [(x + a, z + c) for a in (-1, 0, 1) for c in (-1, 0, 1)]
+        west, north = min(x for x, _ in island), min(z for _, z in island)
+        print(f"land from {west * 16} {north * 16}, {sum(state == 2 for state in island.values())} of {len(island)} chunks are finished")
+        for z in range(north, max(z for _, z in island) + 1):
+            print("  " + "".join(str(island.get((x, z), ".")) for x in range(west, max(x for x, _ in island) + 1)))
+
+
 SIZES = {1: 1, 2: 2, 3: 4, 4: 8, 5: 4, 6: 8}
 
 
@@ -177,6 +205,7 @@ def compare(before, after):
 
 def report(before, after):
     """Prints what is different, and returns what should not be."""
+    show(before)
     count, lost, changes, first = compare(before, after)
     print(f"{count} finished chunks in the old land, {lost} of them lost, {sum(changes.values())} blocks that are different")
     for (a, b), often in changes.most_common(40):
