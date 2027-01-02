@@ -68,13 +68,13 @@ const facesInside = (chest, heart) => {
     const [x, z] = SIDES[chest.permutation.getState("minecraft:cardinal_direction")];
     return x * (heart.x - chest.location.x) + z * (heart.z - chest.location.z) > 0;
 };
-/** What falls out of a chest. */
-async function breakChest(t, place) {
-    const dimension = world.getDimension("overworld");
+/** What falls out of a chest or a shelf. */
+async function breakOpen(t, place) {
+    const dimension = world.getDimension("overworld"), { typeId } = dimension.getBlock(place);
     dimension.runCommand(`setblock ${place.x} ${place.y} ${place.z} air destroy`);
     await t.wait(2);
     const items = dimension.getEntities({ type: "minecraft:item", location: place, maxDistance: 3 });
-    const text = items.map((e) => e.getComponent("minecraft:item").itemStack).filter((s) => s.typeId !== "minecraft:chest").map((s) => `${s.amount} ${s.typeId.split(":")[1]}`).sort().join(", ");
+    const text = items.map((e) => e.getComponent("minecraft:item").itemStack).filter((s) => s.typeId !== typeId).map((s) => `${s.amount} ${s.typeId.split(":")[1]}`).sort().join(", ");
     items.forEach((e) => e.remove());
     return text;
 }
@@ -94,9 +94,14 @@ test("the hut", async (t) => {
     t.equal(chests.length, 3, "chests");
     for (const place of chests) t.ok(facesInside(block(place), heart), "a chest looks at the wall");
     const loot = [];
-    for (const place of chests) loot.push(await breakChest(t, place));
+    for (const place of chests) loot.push(await breakOpen(t, place));
     t.log("chests", loot);
     t.ok(loot.every((items) => items.split(", ").length >= 4), "a chest without loot");
+    const shelves = [];
+    for (const place of count("minecraft:dark_oak_shelf")) shelves.push(await breakOpen(t, place));
+    t.log("shelves", shelves);
+    t.equal(shelves.length, 3, "shelves");
+    t.ok(![...loot, ...shelves].some((items) => items.includes("_spores")), "spores, which nobody should find any more");
     // One that is opened instead
     world.structureManager.placeJigsawStructure("quality_of_life:mushroom_hut", t.dimension, t.at(0, 200, 0), { ignoreStartHeight: true });
     await t.wait(5);

@@ -18,12 +18,22 @@ async function land(t, place, reach = 48) {
     await t.wait(20);
     return () => areas.removeTickingArea(name);
 }
+/** What falls out of a block that somebody breaks. */
+async function breakOpen(t, place) {
+    const overworld = world.getDimension("overworld"), { typeId } = overworld.getBlock(place);
+    overworld.runCommand(`setblock ${place.x} ${place.y} ${place.z} air destroy`);
+    await t.wait(2);
+    const items = overworld.getEntities({ type: "minecraft:item", location: place, maxDistance: 3 });
+    const things = items.map((e) => e.getComponent("minecraft:item").itemStack).filter((s) => s.typeId !== typeId).map((s) => `${s.amount} ${s.typeId.split(":")[1]}`).sort().join(", ");
+    items.forEach((e) => e.remove());
+    return things;
+}
 const heartsAround = (place, reach = 40) => [...world.getDimension("overworld").getBlocks(new BlockVolume({ x: place.x - reach, y: -60, z: place.z - reach }, { x: place.x + reach, y: 200, z: place.z + reach }), { includeTypes: [HEART] }, true).getBlockLocationIterator()];
 
 test("huts stand on dry land", async (t) => {
     const overworld = world.getDimension("overworld");
     t.equal(world.seed, "4242", "the seed");
-    const loot = [];
+    const loot = [], shelves = [];
     // Known from earlier runs. The next one is at a cliff, then one whose door would be in a hill, and one above a flooded cave. The last place is in shallow water.
     for (const [x, z, dry] of /** @type {[number, number, boolean][]} */ ([
         [4381, 10429, true], [4323, 10563, true], [-7213, -9859, true], [-17075, 30861, true], [2749, -11773, true], [3949, -15667, true], [-7165, -9789, false],
@@ -60,12 +70,12 @@ test("huts stand on dry land", async (t) => {
             for (const chest of overworld.getBlocks(box, { includeTypes: ["minecraft:chest"] }, true).getBlockLocationIterator()) {
                 const way = overworld.getBlock(chest).permutation.getState("minecraft:cardinal_direction"), [dx, dz] = SIDES[way];
                 t.ok(dx * (x - chest.x) + dz * (z - chest.z) > 0, "a chest looks at the wall");
-                overworld.runCommand(`setblock ${chest.x} ${chest.y} ${chest.z} air destroy`);
-                await t.wait(2);
-                const items = overworld.getEntities({ type: "minecraft:item", location: chest, maxDistance: 3 });
-                loot.push(items.map((e) => e.getComponent("minecraft:item").itemStack).filter((s) => s.typeId !== "minecraft:chest").map((s) => `${s.amount} ${s.typeId.split(":")[1]}`).sort().join(", "));
+                loot.push(await breakOpen(t, chest));
                 t.log("chest", way, loot.at(-1));
-                items.forEach((e) => e.remove());
+            }
+            for (const shelf of overworld.getBlocks(box, { includeTypes: ["minecraft:dark_oak_shelf"] }, true).getBlockLocationIterator()) {
+                shelves.push(await breakOpen(t, shelf));
+                t.log("shelf", shelves.at(-1));
             }
         }
         done();
@@ -76,6 +86,9 @@ test("huts stand on dry land", async (t) => {
     const balls = (items, kind) => items.split(", ").filter((item) => item.endsWith(` ${kind}_spore_ball`)).reduce((n, item) => n + parseInt(item), 0);
     t.ok(loot.every((items) => ["brown", "red"].every((kind) => balls(items, kind) >= 3 && balls(items, kind) <= 6)), "chests without 3 to 6 brown and red spore balls");
     t.ok(!loot.some((items) => /_spores|warped|crimson/.test(items)), "chests with spores or things of the Nether");
+    t.equal(shelves.length, 18, "shelves");
+    t.ok(shelves.every((items) => items.split(", ").reduce((n, item) => n + (parseInt(item) || 0), 0) === 3), "shelves without three things");
+    t.ok(!shelves.some((items) => /_spores|warped|crimson/.test(items)), "shelves with spores or things of the Nether");
 }, { ticks: 6000, alone: true });
 
 for (const [from, x, z, command] of /** @type {[string, number, number, string][]} */ ([["overworld", 4000, 10000, "quality_of_life:mushroom_hut"], ["nether", 0, 0, "mushroom_hut"]])) {
