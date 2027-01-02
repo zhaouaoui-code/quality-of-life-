@@ -6,7 +6,7 @@ import { visit } from "./ferriteland.js";
 import { test } from "./harness.js";
 
 /** How far from the middle of the world it looks, how long that may take in milliseconds, and how many mazes are written down. */
-const FAR = 9000, TIME = 14 * 60 * 1000, PICTURES = 4;
+const FAR = 9000, TIME = 9 * 60 * 1000, PICTURES = 4;
 const HALF = 96, LOW = 50, TOP = 160;
 const round = (n) => Math.round(n * 10) / 10;
 /** What grew in the first test, and the villages where nobody was, for the others. @type {{place: {x: number, z: number}, maze: any}[]} */
