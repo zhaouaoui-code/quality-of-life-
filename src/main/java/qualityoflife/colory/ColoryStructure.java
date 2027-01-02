@@ -144,7 +144,7 @@ public class ColoryStructure extends Structure implements Findable {
 		ColorySites sites = new ColorySites(box);
 		ColorySites.Site near = Clock.time("new 9 near", () -> sites.find(far).orElse(null));
 
-		if (near == null) {
+		if (near == null || !land.middles().isInside(near.x(), near.y(), near.z())) {
 			Clock.count("no 3: near", 1);
 			return null;
 		}

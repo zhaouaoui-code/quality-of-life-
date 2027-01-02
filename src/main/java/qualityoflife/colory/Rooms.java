@@ -14,8 +14,9 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
  */
 final class Rooms implements ColoryLand {
 	private static final int STEP = 8;
-	/** So far beyond the places that it looks for it knows the land. */
+	/** So far beyond the places that it looks for it knows the land, and so far above them. */
 	private static final int EDGE = 16;
+	private static final int ABOVE = 8;
 	/** How dense the land is where a ferrite cave changes it. */
 	private static final float EVEN = 0.1F;
 	/** How many of the 8 around one have to be open, or it is in a narrow cave. */
@@ -36,7 +37,7 @@ final class Rooms implements ColoryLand {
 		int minX = Math.floorDiv(middles.minX() - EDGE, STEP) * STEP;
 		int minY = Math.floorDiv(middles.minY(), STEP) * STEP;
 		int minZ = Math.floorDiv(middles.minZ() - EDGE, STEP) * STEP;
-		volume = new DensityVolume(Math.ceilDiv(middles.maxX() + EDGE - minX, STEP) + 1, Math.ceilDiv(middles.maxY() + EDGE - minY, STEP) + 1, Math.ceilDiv(middles.maxZ() + EDGE - minZ, STEP) + 1, minX, minY, minZ, STEP, STEP, STEP);
+		volume = new DensityVolume(Math.ceilDiv(middles.maxX() + EDGE - minX, STEP) + 1, Math.ceilDiv(middles.maxY() + ABOVE - minY, STEP) + 1, Math.ceilDiv(middles.maxZ() + EDGE - minZ, STEP) + 1, minX, minY, minZ, STEP, STEP, STEP);
 		density = new float[volume.size()];
 		DensityBuffer corners = Clock.time("new 4 density", () -> land.corners(volume));
 

@@ -16,7 +16,7 @@ final class ColorySites {
 	/** The ways in which a Colory can look, as on a compass. */
 	static final int TURNS = 16;
 	/** How much of the land around a place it looks at, to each side, downwards and upwards. */
-	private static final int SURROUNDINGS = 33;
+	private static final int SURROUNDINGS = 25;
 	private static final int BELOW = 6;
 	private static final int ABOVE = 14;
 	/** The furthest block in front of it that counts. */
@@ -106,7 +106,7 @@ final class ColorySites {
 
 	/** What one has to know about the land to judge all places in this box. */
 	static BoundingBox around(BoundingBox middles) {
-		return new BoundingBox(middles.minX() - SURROUNDINGS, middles.minY() - BELOW, middles.minZ() - SURROUNDINGS, middles.maxX() + SURROUNDINGS, middles.maxY() + ABOVE, middles.maxZ() + SURROUNDINGS);
+		return new BoundingBox(middles.minX() - SURROUNDINGS, middles.minY() - BELOW, middles.minZ() - SURROUNDINGS, middles.maxX() + SURROUNDINGS, middles.maxY() + ABOVE, middles.maxZ() + SURROUNDINGS).inflatedBy(MOVED, MOVED_Y, MOVED);
 	}
 
 	/** What one has to know to find the real place of one that was only seen from afar. */
