@@ -1,7 +1,7 @@
 // Ferrite caves below real cherry groves. The world of these tests is a normal one, and everything here was made by the game and grown by the scripts.
 // world: normal
 import { BlockPermutation, BlockVolume, GameMode, system, world } from "@minecraft/server";
-import { comeTo, watch, WAYS } from "./coming.js";
+import { askWhileLooking, comeTo, watch, WAYS } from "./coming.js";
 import { findPlaces, findSeed, goThere, growCaves, HALF, isCave, look, recall, SEED, spikeAt, visited } from "./ferritecaves.js";
 import { ask, inBox, overworld, visit } from "./ferriteland.js";
 import { restartTest, test } from "./harness.js";
@@ -95,6 +95,25 @@ test("nobody sees a cave appear who looks there all the time", async (t) => {
     }
     throw new Error("no cave has a sign");
 }, { ticks: 20 * 60 * 5, alone: true });
+
+test("the command brings somebody to the nearest cave although he looks towards it", async (t) => {
+    for (let n = 0; n < 6; n++) {
+        const place = await findNew(t), ground = await visit(t, place, 64, async (dimension) => dimension.getTopmostBlock(place).location), at = { x: ground.x + 60, y: ground.y + 40, z: ground.z + 30 };
+        const { location, ticks } = await askWhileLooking(t, at, ground, "ferritecave"), all = (await ask(t, "places", { from: at, far: 1000 })).places.map(([x, z]) => ({ x, z })), skipped = [];
+        let nearest;
+        for (const one of all) {
+            const cave = await recall(t, one);
+            if (isCave(cave)) { nearest = cave; break; }
+            if (cave !== null) skipped.push(one);
+        }
+        t.log(place, "after", ticks, "ticks at", location, "nearest", nearest?.sign, nearest?.at, "skipped", skipped);
+        t.equal(JSON.stringify(skipped), "[]", "places that are nearer and weren't looked at");
+        t.ok(nearest && Math.hypot(location.x - nearest.at.x, location.z - nearest.at.z) < 16, "he isn't at the nearest cave");
+        // The others never wait for anybody who looks there
+        if (nearest.sign && Math.hypot(nearest.at.x - at.x, nearest.at.z - at.z) < SIGHT) return;
+    }
+    throw new Error("no cave has a sign");
+}, { ticks: 20 * 60 * 6, alone: true });
 
 test("what somebody built stays", async (t) => {
     const place = await findNew(t);

@@ -1,7 +1,7 @@
 // Corn mazes in real land. Each of the areas cornwild, cornwildb and cornwildc runs this in a world of its own, where everything was made by the game and grown by the scripts.
 import { BlockVolume, GameMode, system, world } from "@minecraft/server";
 import { ask as askColory } from "./colorytools.js";
-import { comeTo, goOff, watch, WAYS } from "./coming.js";
+import { askWhileLooking, comeTo, goOff, watch, WAYS } from "./coming.js";
 import { ask, barrelOf, dump, find, HOUSES, inspect, overworld, STALKS, VILLAGE, wrongLoot } from "./cornland.js";
 import { isCave, recall as recallCave } from "./ferritecaves.js";
 import { ask as askFerrite, visit } from "./ferriteland.js";
@@ -166,6 +166,25 @@ test("the command brings somebody to the entrance of a corn maze", async (t) => 
         t.near(aside, 0, 5, "the way the player looks");
         t.ok(Math.hypot(maze.feet.x - x, maze.feet.z - z) < nearest + 150, "another one is much nearer");
     }
+}, { ticks: 20 * 60 * 6, alone: true });
+
+test("the command brings somebody to the nearest maze although he looks towards its place", async (t) => {
+    for (let n = 0; n < 6; n++) {
+        // So far away no place for a maze is too near to him
+        const place = await nextNew(t), at = { x: place.x - 140, y: 190, z: place.z };
+        const { location, ticks } = await askWhileLooking(t, at, { ...place, y: 64 }, "cornmaze"), all = (await ask(t, "villages", { from: at, far: 2000 })).places.map(([x, z]) => ({ x, z })), skipped = [];
+        let nearest;
+        for (const village of all) {
+            const { maze } = await ask(t, "recall", { place: village });
+            if (maze?.feet) { nearest = maze; break; }
+            if (maze !== null) skipped.push(village);
+        }
+        t.log(place, "after", ticks, "ticks at", location, "nearest", nearest?.feet, "skipped", skipped);
+        t.equal(JSON.stringify(skipped), "[]", "villages that are nearer and weren't looked at");
+        t.ok(nearest && Math.hypot(location.x - nearest.feet.x, location.z - nearest.feet.z) < 3, "he isn't at the nearest maze");
+        if (Math.hypot(nearest.middle.x - place.x, nearest.middle.z - place.z) < HALF) return;
+    }
+    throw new Error("no village has one");
 }, { ticks: 20 * 60 * 6, alone: true });
 
 /** How many barrels and how much corn there are around a village. */
@@ -334,7 +353,7 @@ test("villagers don't stay in a corn maze for good", async (t) => {
 }, { ticks: 4500, alone: true });
 
 test("no maze grows in land that is older than the add-on, or where somebody has built everywhere", async (t) => {
-    for (const how of ["old", "built"]) {
+    for (const how of ["old", "built", "lived in"]) {
         const place = await nextNew(t);
         let marks = 0;
         t.log(how, place);
@@ -351,8 +370,10 @@ test("no maze grows in land that is older than the add-on, or where somebody has
                         t.equal(mark.permutation.getState("infiniburn_bit"), false, "bedrock without the mark");
                     } else {
                         const top = dimension.getTopmostBlock({ x, z }).above();
-                        top.setType("minecraft:oak_planks");
+                        top.setType(how === "built" ? "minecraft:oak_planks" : "minecraft:chest");
                         planks.push(top.location);
+                        // From above this looks like a little hill
+                        if (how === "lived in") top.above().setType("minecraft:dirt");
                     }
                 }
                 await t.wait(1);
@@ -363,7 +384,8 @@ test("no maze grows in land that is older than the add-on, or where somebody has
         t.equal(maze, null, `what became of a village in ${how} land`);
         await visit(t, place, HALF, async (dimension) => {
             t.equal(grownAt(place), 0, "blocks of corn");
-            t.equal(planks.filter((at) => dimension.getBlock(at)?.typeId !== "minecraft:oak_planks").length, 0, "planks that are gone");
+            t.equal(planks.filter((at) => dimension.getBlock(at)?.typeId !== (how === "built" ? "minecraft:oak_planks" : "minecraft:chest")).length, 0, "blocks that are gone");
+            t.equal(planks.filter((at) => how === "lived in" && dimension.getBlock(at)?.above()?.typeId !== "minecraft:dirt").length, 0, "roofs that are gone");
         });
     }
 }, { ticks: 20 * 60 * 5, alone: true });

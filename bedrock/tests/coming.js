@@ -58,6 +58,23 @@ export async function goOff(t, { from, count, speed, ticks }, kinds) {
     return seen;
 }
 
+/** Somebody stays at a place and looks towards another one while he waits for a command to bring him away. Returns where he comes to, and how many ticks that took. @param {any} t @param {import("@minecraft/server").Vector3} at @param {import("@minecraft/server").Vector3} target @param {string} command */
+export async function askWhileLooking(t, at, target, command) {
+    const player = t.player(0, 0, 0, { mode: GameMode.Creative }), { dimension } = player, isThere = () => Math.hypot(player.location.x - at.x, player.location.z - at.z) < 8;
+    player.teleport(at, { facingLocation: target });
+    await t.wait(1);
+    const start = system.currentTick, clock = system.runInterval(() => void (player.isValid && isThere() && player.teleport(at, { dimension, facingLocation: target })));
+    t.cleanup.push(() => system.clearRun(clock));
+    player.runCommand(command);
+    await t.until(() => !isThere(), 6000, `brought away by ${command}`);
+    system.clearRun(clock);
+    const ticks = system.currentTick - start;
+    await t.wait(5);
+    const { location } = player;
+    player.disconnect();
+    return { location, ticks };
+}
+
 /** Somebody stays at a place and looks where he is told to, until he leaves. @param {any} t @param {import("@minecraft/server").Vector3} at @param {import("@minecraft/server").Vector3} target */
 export function watch(t, at, target) {
     const player = t.player(0, 0, 0, { mode: GameMode.Creative }), look = { target };

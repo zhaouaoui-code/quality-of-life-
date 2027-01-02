@@ -471,14 +471,15 @@ test("on a touch screen", async (t) => {
     await t.wait(10);
     player.useItemInSlot(0);
     await t.wait(40);
+    player.stopUsingItem();
     t.equal(`${t.held(player).amount} ${effectsOf(player)}`, "3 speed 0, strength 0", "eating beside one that shakes already");
     healthOf(horse).setCurrentValue(5);
     player.teleport({ ...horse.location, z: horse.location.z - 2.5 }, { facingLocation: horse.getHeadLocation() });
     await t.wait(3);
-    player.useItemInSlot(0);
+    const seen = player.getEntitiesFromViewDirection({ maxDistance: 5 }).map(({ entity, distance }) => `${entity.typeId} ${distance.toFixed(2)}`), isUsed = player.useItemInSlot(0);
     await t.wait(10);
     player.stopUsingItem();
-    t.equal(`${t.held(player).amount} ${healthOf(horse).currentValue}`, "2 15", "a horse");
+    t.equal(`${t.held(player).amount} ${healthOf(horse).currentValue}`, "2 15", `a horse, ${isUsed}, in front of him ${seen}`);
 });
 
 test("eating beside a horse on a touch screen", async (t) => {
