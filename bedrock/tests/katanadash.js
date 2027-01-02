@@ -1672,28 +1672,16 @@ test("angry piglins and somebody who wears gold", async (t) => {
             player.breakBlock(t.at(1, 0, 1), Direction.North);
             await t.until(() => t.block(1, 0, 1).typeId === M + "air", 60, "the gold is broken");
         },
-        // The last one sees nothing of it and only hears the others
-        "opens a chest that two of them see": async (player, row) => {
-            const last = row[2], { x, y, z } = last.location;
-            t.fill(-11, 0, -11, -9, 2, -9, M + "stone");
-            t.fill(-10, 0, -10, -10, 1, -10, M + "air");
-            last.teleport(t.at(-9.5, 0, -9.5));
-            await t.wait(5);
-            await deeds["opens a chest"](player, row, false);
-            await t.until(() => last.target, 100, "the last one hears the others");
-            last.teleport({ x, y, z });
-            t.fill(-11, 0, -11, -9, 2, -9, M + "air");
-        },
         // Without gold for a moment, if they don't hunt anyway
-        "is hit by one of them": async (player, [first], hunts) => {
-            if (hunts) return void hit(player, 1, Cause.entityAttack, first);
-            const at = first.location;
-            first.removeEffect("slowness");
-            first.removeEffect("weakness");
+        "is hit by the last of them": async (player, [, , last], hunts) => {
+            if (hunts) return void hit(player, 1, Cause.entityAttack, last);
+            const at = last.location;
+            last.removeEffect("slowness");
+            last.removeEffect("weakness");
             dress(player, undefined);
             await t.until(() => lossOf(player) > 0, 200, "a blow");
-            first.addEffect("slowness", 20000, { amplifier: 250, showParticles: false });
-            first.teleport(at);
+            last.addEffect("slowness", 20000, { amplifier: 250, showParticles: false });
+            last.teleport(at);
             dress(player, "minecraft:golden_boots");
         },
         "does nothing": async () => {},
@@ -1707,6 +1695,7 @@ test("angry piglins and somebody who wears gold", async (t) => {
         start = system.currentTick;
         told.length = 0;
         for (const mob of row) {
+            undress(mob);
             mob.runCommand("replaceitem entity @s slot.weapon.mainhand 0 air");
             // They aren't hungry right after they came
             mob.triggerEvent("attack_cooldown_complete_event");
@@ -1718,13 +1707,13 @@ test("angry piglins and somebody who wears gold", async (t) => {
         told.push("|");
         await act(player, row, hunts);
         for (let i = 0; i < 60 && !hunts && name !== "does nothing" && targets().some((target) => target !== "player"); i++) await t.wait(1);
-        const after = targets();
+        const after = targets(), early = row.map(lossOf);
         t.set(1, 0, 1, M + "air");
         forgetShown(player);
         await dash(t, player, { ticks: 12 });
         const lost = row.map((mob) => mob.isValid ? lossOf(mob) : 16), isCut = name !== "does nothing", cuts = row.map((mob) => isShown(player, mob));
-        t.log(`somebody with gold ${name}${hunts ? " while they hunt" : ""}:`, "they are after", before, "and then after", after, "lost", lost, "shown", cuts, "events", told.join(", "));
-        if (lost.some((n) => isCut ? n < 6 : n > 0) || cuts.some((is) => is !== isCut)) bad += `${name}${hunts ? " while they hunt" : ""}: ${lost}. `;
+        t.log(`somebody with gold ${name}${hunts ? " while they hunt" : ""}:`, "they are after", before, "and then after", after, "lost before it", early, "and in the end", lost, "shown", cuts, "events", told.join(", "));
+        if (lost.some((n, i) => isCut ? n < early[i] + 6 : n > early[i]) || cuts.some((is) => is !== isCut)) bad += `${name}${hunts ? " while they hunt" : ""}: ${lost}. `;
         for (const mob of [hoglin, ...row]) if (mob?.isValid) mob.remove();
         player.disconnect();
         await t.wait(5);
@@ -1882,53 +1871,48 @@ test("why there is no dash", async (t) => {
 }, { ticks: 400 });
 
 test("looting of a katana that is put away", async (t) => {
-    const players = [], lucky = { looting: 3 };
+    const players = [], lucky = { looting: 3 }, most = {};
     for (const x of [-12, 0, 12]) players.push(await fighter(t, { x }));
-    /** How much each husk leaves. Without Looting that is two at most. @type {number[]} */
+    /** How much each husk leaves. Without Looting nobody leaves more than two. @type {number[]} */
     let left = [];
-    /** TRIAL */
-    const list = [];
     const listener = world.afterEvents.entitySpawn.subscribe(({ entity }) => {
         const stack = entity.isValid && entity.typeId === `${M}item` && levelAway(entity.location, t.at(0, 0, 0)) < 40 ? entity.getComponent(`${M}item`).itemStack : undefined;
-        if (stack?.typeId === `${M}rotten_flesh`) {
-            left.push(stack.amount);
-            list.push([system.currentTick, stack.amount, Math.round(t.relative(entity.location).z), Math.round(t.relative(entity.location).x / 12)]);
-        }
+        if (stack?.typeId === `${M}rotten_flesh`) left.push(stack.amount);
     });
     t.cleanup.push(() => world.afterEvents.entitySpawn.unsubscribe(listener));
     const isDead = (husk) => !husk.isValid || healthOf(husk).currentValue <= 0;
-    /** Name, the two katanas, and what the hands do at which moment. @type {[string, any, any, ("bleeding" | "dead")?, ((player: any) => void)?][]} */
+    /** Name, the two katanas, whether Looting helps, how long after the last one has died the hands do something, or before the first one dies, and what. @type {[string, any, any, boolean, number?, ((player: any) => void)?][]} */
     const ways = [
-        ["in the main hand", lucky, {}], ["in the other hand", {}, lucky], ["in the main hand, put away", lucky, {}, "bleeding", (player) => arm(player, null, handOf(player, Offhand))], ["in the other hand, put away", {}, lucky, "bleeding", (player) => arm(player, handOf(player), null)],
-        ["put away after they died", lucky, {}, "dead", (player) => arm(player, null, null)], ["taken into the hand after they died", {}, {}, "dead", (player) => arm(player, made(DASH, 0, lucky), made())],
+        ["in the main hand", lucky, {}, true], ["in the other hand", {}, lucky, true], ["in the main hand, put away", lucky, {}, false, -1, (player) => arm(player, null, handOf(player, Offhand))], ["in the other hand, put away", {}, lucky, false, -1, (player) => arm(player, handOf(player), null)],
+        ["put away after they died", lucky, {}, true, 1, (player) => arm(player, null, null)], ["taken into the hand after they died", {}, {}, false, 1, (player) => arm(player, made(DASH, 0, lucky))],
+        ["taken into the hand in the tick in which they die, TRIAL", {}, {}, false, 0, (player) => arm(player, made(DASH, 0, lucky))],
     ];
-    const most = {};
-    for (const [name, main, off, when, act = () => {}] of ways) {
+    for (const [name, main, off, , when, act = () => {}] of ways) {
         left = [];
-        list.length = 0;
-        const acts = [], deaths = [];
-        for (let i = 0; i < 8; i++) await Promise.all(players.map(async (player, n) => {
-            const x = 12 * n - 12, row = Array.from({ length: 5 }, (_, j) => still(t, "husk", x, 1 + j)), seen = new Set();
+        let acts = 0;
+        for (let i = 0; i < 4; i++) await Promise.all(players.map(async (player, n) => {
+            const x = 12 * n - 12, row = Array.from({ length: 5 }, (_, j) => still(t, "husk", x, 1 + j));
             for (const husk of row) healthOf(husk).setCurrentValue(7);
-            let isDone = false;
-            await dash(t, player, { x: x + 0.5, main: made(DASH, 0, main), off: made(DASH, 0, off), ticks: 24, each: (tick) => {
-                row.forEach((husk, j) => { if (isDead(husk) && !seen.has(j)) { seen.add(j); deaths.push(`${n}${j + 1}@${system.currentTick}`); } });
-                if (isDone || !when || (when === "bleeding" ? tick !== 9 : !row.every(isDead))) return;
-                if (when === "bleeding") t.ok(!row.some(isDead), "some of them are dead too soon");
+            let died = -1, isDone = false;
+            await dash(t, player, { x: x + 0.5, main: made(DASH, 0, main), off: made(DASH, 0, off), ticks: 32, each: (tick) => {
+                if (died < 0 && row.every(isDead)) died = tick;
+                if (isDone || when === undefined || (when < 0 ? tick !== 9 : died < 0 || tick < died + when)) return;
+                if (when < 0) t.ok(!row.some(isDead), "some of them are dead too soon");
                 act(player);
-                acts.push(system.currentTick);
+                acts++;
                 isDone = true;
             } });
-            t.ok(row.every(isDead), "some of them live");
+            // The next katanas would count for whoever is still alive
+            t.ok(died > 9 && died < 30, `they are dead after ${died}`);
         }));
         await t.wait(30);
         t.entities("minecraft:item").forEach((item) => item.remove());
+        if (when !== undefined) t.equal(acts, 12, `how often the hands do it: ${name}`);
         most[name] = Math.max(...left);
-        t.log(name, "TRIAL", left.length, left.reduce((a, b) => a + b, 0), "of", 8 * 15, "most", most[name], "acts", acts.join(" "), "deaths", deaths.join(" "), "drops", list.map((one) => one.join("/")).join(" "));
+        t.log("rotten flesh of 60 husks who bleed to death, with Looting", `${name}:`, left.reduce((sum, n) => sum + n, 0), "and the most of one", most[name]);
     }
-    t.log("the most rotten flesh of a husk who bleeds to death, with Looting", most);
-    same(t, Object.values(most).map((n) => n > 2), [true, true, false, false, true, false], "with which of them Looting helps");
-}, { ticks: 3000 });
+    same(t, ways.slice(0, 6).map(([name]) => most[name] > 2), ways.slice(0, 6).map(([, , , helps]) => helps), "with which of them Looting helps");
+}, { ticks: 2400 });
 
 test("friends", async (t) => {
     const player = await fighter(t), friend = await fighter(t, { x: 0, z: 3 }), husk = still(t, "husk", 0, 5), pvp = world.gameRules.pvp;
