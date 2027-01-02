@@ -39,7 +39,6 @@ import qualityoflife.building.TeleportCommand;
 import qualityoflife.corn.Corn;
 import qualityoflife.corn.CornCropBlock;
 import qualityoflife.corn.CornMazePiece;
-import qualityoflife.corn.MazePlan;
 
 /** Corn mazes beside real villages: whether they stand well, and the way to the middle. */
 public class CornMazePlaythroughTest extends Playthrough {
@@ -497,13 +496,13 @@ public class CornMazePlaythroughTest extends Playthrough {
 
 		System.out.println("PLAYTHROUGH measured: to walk to the middle takes " + ticks + " ticks, through " + this.found.maze.plan().way() + " cells");
 
-		MazePlan.Column barrel = this.found.maze.plan().corners().getLast();
+		Vec3 barrel = Vec3.atBottomCenterOf(barrel());
 
 		for (int i = 0; i < 50; i++) {
 			if (i < 26) {
 				turnTo(at(HALF, 0.0, HALF), -18.0F, 0.2F);
 			} else {
-				turnTo(at(barrel.x(), 0.0, barrel.z()), 8.0F, 0.2F);
+				turnTo(barrel, 8.0F, 0.2F);
 			}
 
 			filmLong(clip, this.frames++);
@@ -517,7 +516,6 @@ public class CornMazePlaythroughTest extends Playthrough {
 		photograph("maze-room");
 	}
 
-	/** Turns only a part of the way to there, as somebody does who walks. */
 	private BlockPos barrel() {
 		CornMazePiece maze = this.found.maze;
 		return onServer(level -> maze.plan().corners().stream().map(corner -> maze.at(corner.x(), corner.z()).above(2)).filter(pos -> level.getBlockState(pos).is(Blocks.BARREL)).findFirst().orElseThrow());

@@ -361,38 +361,47 @@ public class CornMazeTest {
 		helper.succeed();
 	}
 
-	/** Fishermen work at barrels. One who has to go into the maze for that is lost. */
+	/** Fishermen work at barrels. One who has to go into the maze for that is lost. Where the room slopes, they stand higher at some of its corners. */
 	@GameTest(maxTicks = 700, environment = QualityOfLifeTests.DAY)
 	public void villagersDoNotWorkInIt(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
-		BlockPos ground = Structures.surface(level, 52800, 52005);
-		CornMazePiece maze = build(level, ground, Direction.SOUTH, 5L, new byte[SIZE * SIZE], List.of());
-		List<Villager> villagers = new ArrayList<>();
-		ChunkPos.rangeClosed(ChunkPos.containing(ground), 3).forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), true));
+		Map<Villager, String> villagers = new LinkedHashMap<>();
+		List<ChunkPos> chunks = new ArrayList<>();
+		BlockPos onTheGround = null;
 
-		for (int[] place : new int[][] {{Mazes.HALF - 1, Mazes.HALF + 1}, {Mazes.HALF + 1, Mazes.HALF + 1}, {Mazes.HALF + 1, Mazes.HALF - 1}, {Mazes.HALF - 1, Mazes.HALF - 1}}) {
-			Villager villager = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
-			Vec3 feet = Vec3.atBottomCenterOf(maze.at(place[0], place[1]).above());
-			villager.snapTo(feet.x, feet.y, feet.z, 0.0F, 0.0F);
-			level.addFreshEntity(villager);
-			villagers.add(villager);
+		for (Direction uphill : new Direction[] {null, Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST}) {
+			BlockPos ground = Structures.surface(level, 52800 - (uphill == null ? 0 : 200 * (uphill.get2DDataValue() + 1)), 51600);
+			byte[] heights = new byte[SIZE * SIZE];
+
+			for (int i = 0; i < heights.length && uphill != null; i++) {
+				int along = (i % SIZE - Mazes.HALF) * uphill.getStepX() + (i / SIZE - Mazes.HALF) * uphill.getStepZ();
+				heights[i] = (byte) (along < -1 ? -1 : along < 2 ? 0 : 1);
+			}
+
+			CornMazePiece maze = build(level, ground, Direction.SOUTH, 5L, heights, List.of());
+			ChunkPos.rangeClosed(ChunkPos.containing(ground), 3).forEach(chunks::add);
+
+			for (int[] place : new int[][] {{Mazes.HALF - 1, Mazes.HALF + 1}, {Mazes.HALF + 1, Mazes.HALF + 1}, {Mazes.HALF + 1, Mazes.HALF - 1}, {Mazes.HALF - 1, Mazes.HALF - 1}}) {
+				villagers.put(put(level, EntityTypes.VILLAGER, maze.at(place[0], place[1]).above()), uphill == null ? "on level land" : "where the " + uphill + " is higher");
+			}
+
+			onTheGround = maze.at(Mazes.HALF, SIZE + 6).above();
 		}
 
-		BlockPos onTheGround = maze.at(Mazes.HALF, SIZE + 6).above();
-		Villager outside = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
-		outside.snapTo(onTheGround.getX() + 2.5, onTheGround.getY(), onTheGround.getZ() + 0.5, 0.0F, 0.0F);
-		level.addFreshEntity(outside);
+		BlockPos barrel = onTheGround;
+		Villager outside = put(level, EntityTypes.VILLAGER, barrel.east(2));
+		chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), true));
 		helper.startSequence().thenExecuteAfter(300, () -> {
-			List<String> jobs = villagers.stream().map(villager -> villager.getVillagerData().profession().getRegisteredName()).toList();
-			helper.assertTrue(villagers.stream().allMatch(villager -> villager.getVillagerData().profession().is(VillagerProfession.NONE)) && outside.getVillagerData().profession().is(VillagerProfession.NONE), "They work as " + jobs);
-			villagers.forEach(Villager::discard);
+			List<String> jobs = villagers.keySet().stream().filter(villager -> !villager.getVillagerData().profession().is(VillagerProfession.NONE)).map(villager -> villager.getVillagerData().profession().getRegisteredName() + " " + villagers.get(villager)).toList();
+			villagers.keySet().forEach(Villager::discard);
+			helper.assertTrue(jobs.isEmpty() && outside.getVillagerData().profession().is(VillagerProfession.NONE), "They work as " + jobs);
 			// The same with a barrel where they can go.
-			level.setBlockAndUpdate(onTheGround, Blocks.BARREL.defaultBlockState());
+			level.setBlockAndUpdate(barrel, Blocks.BARREL.defaultBlockState());
 		}).thenExecuteAfter(300, () -> {
 			helper.assertTrue(outside.getVillagerData().profession().is(VillagerProfession.FISHERMAN), "Outside they work as " + outside.getVillagerData().profession().getRegisteredName() + ", so this test is worth nothing");
 			outside.discard();
-			level.setBlockAndUpdate(onTheGround, Blocks.AIR.defaultBlockState());
-			ChunkPos.rangeClosed(ChunkPos.containing(ground), 3).forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
+			level.setBlockAndUpdate(barrel, Blocks.AIR.defaultBlockState());
+			chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
 		}).thenSucceed();
 	}
 
@@ -462,100 +471,38 @@ public class CornMazeTest {
 		}).thenSucceed();
 	}
 
-	/** Who was brought there or works there stays in the maze. */
+	/** They find the work that somebody has put there before they are led out, or they take the barrel, to which the lecterns are a step. */
 	@GameTest(maxTicks = 1300, environment = QualityOfLifeTests.DAY)
-	public void whoBelongsThereStays(GameTestHelper helper) {
+	public void whoFindsWorkThereStays(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		BlockPos ground = Structures.surface(level, 53000, 52005);
 		CornMazePiece maze = build(level, ground, Direction.NORTH, 11L, new byte[SIZE * SIZE], List.of());
 		BoundingBox corn = Mazes.corn(maze);
 		ChunkPos.rangeClosed(ChunkPos.containing(ground), 3).forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), true));
-		List<Mob> mobs = new ArrayList<>();
+		List<Villager> villagers = new ArrayList<>();
 
 		for (int x : new int[] {Mazes.HALF - 1, Mazes.HALF + 1}) {
 			for (int side : new int[] {-1, 1}) {
 				level.setBlockAndUpdate(maze.at(x, Mazes.HALF + 2 * side).above(), Blocks.LECTERN.defaultBlockState());
-				mobs.add(put(level, EntityTypes.VILLAGER, maze.at(x, Mazes.HALF + side).above()));
+				villagers.add(put(level, EntityTypes.VILLAGER, maze.at(x, Mazes.HALF + side).above()));
 			}
 		}
 
-		IronGolem golem = put(level, EntityTypes.IRON_GOLEM, maze.at(Mazes.HALF, Mazes.HALF + 1).above());
-		golem.setPlayerCreated(true);
-		Cat cat = put(level, EntityTypes.CAT, maze.at(Mazes.HALF, Mazes.HALF - 1).above());
-		cat.setTame(true, true);
-		mobs.addAll(List.of(golem, cat));
 		helper.startSequence().thenExecuteAfter(1200, () -> {
-			List<String> gone = mobs.stream().filter(mob -> !corn.isInside(mob.blockPosition())).map(mob -> mob.getType().toShortString()).toList();
-			List<String> jobless = mobs.stream().filter(mob -> mob instanceof Villager villager && !villager.getVillagerData().profession().is(VillagerProfession.LIBRARIAN))
-					.map(mob -> mob.blockPosition().subtract(ground) + " " + mob.getBrain().getActiveNonCoreActivity()).toList();
-			mobs.forEach(Mob::discard);
+			List<String> jobless = villagers.stream().filter(villager -> villager.getBrain().getMemory(MemoryModuleType.JOB_SITE).filter(place -> corn.isInside(place.pos())).isEmpty())
+					.map(villager -> villager.getVillagerData().profession().getRegisteredName() + " at " + villager.blockPosition().subtract(ground).toShortString()).toList();
+			villagers.forEach(Mob::discard);
 			ChunkPos.rangeClosed(ChunkPos.containing(ground), 3).forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
 			helper.assertTrue(jobless.isEmpty(), "At " + level.getDefaultClockTime() + " these found no work in the maze: " + jobless);
-			helper.assertTrue(gone.isEmpty(), gone + " left the maze");
-		}).thenSucceed();
-	}
-
-	/** For one run: what those do who find no work in a maze with enough of it. */
-	@GameTest(maxTicks = 1300, environment = QualityOfLifeTests.DAY)
-	public void whoFindsNoWork(GameTestHelper helper) {
-		ServerLevel level = helper.getLevel();
-		Map<Villager, List<String>> stories = new LinkedHashMap<>();
-		Map<Villager, CornMazePiece> places = new LinkedHashMap<>();
-		List<ChunkPos> chunks = new ArrayList<>();
-
-		for (int i = 0; i < 12; i++) {
-			BlockPos ground = Structures.surface(level, 55000 + 200 * i, 52005);
-			CornMazePiece maze = build(level, ground, Direction.NORTH, 11L + i % 3, new byte[SIZE * SIZE], List.of());
-			ChunkPos.rangeClosed(ChunkPos.containing(ground), 3).forEach(chunks::add);
-
-			for (int x : new int[] {Mazes.HALF - 1, Mazes.HALF + 1}) {
-				for (int side : new int[] {-1, 1}) {
-					level.setBlockAndUpdate(maze.at(x, Mazes.HALF + 2 * side).above(), Blocks.LECTERN.defaultBlockState());
-					Villager villager = put(level, EntityTypes.VILLAGER, maze.at(x, Mazes.HALF + side).above());
-					stories.put(villager, new ArrayList<>());
-					places.put(villager, maze);
-				}
-			}
-		}
-
-		chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), true));
-		Map<Villager, String> last = new HashMap<>();
-		helper.onEachTick(() -> stories.forEach((villager, story) -> {
-			BlockPos middle = places.get(villager).middle();
-			var brain = villager.getBrain();
-			String state = List.of(MemoryModuleType.JOB_SITE, MemoryModuleType.POTENTIAL_JOB_SITE).stream().map(memory -> brain.getMemory(memory).map(place -> place.pos().subtract(middle).toShortString()).orElse("-")).toList() + " "
-					+ brain.getMemory(MemoryModuleType.WALK_TARGET).map(target -> target.getTarget().currentBlockPosition().subtract(middle).toShortString()).orElse("-")
-					+ " free " + level.getPoiManager().getInRange(type -> type.is(net.minecraft.world.entity.ai.village.poi.PoiTypes.LIBRARIAN), middle, 8, net.minecraft.world.entity.ai.village.poi.PoiManager.Occupancy.HAS_SPACE).count();
-
-			if (!state.equals(last.put(villager, state))) {
-				story.add(helper.getTick() + " at " + villager.blockPosition().subtract(middle).toShortString() + " " + state);
-			}
-		}));
-		helper.startSequence().thenExecuteAfter(1200, () -> {
-			List<Villager> jobless = stories.keySet().stream().filter(villager -> !villager.getVillagerData().profession().is(VillagerProfession.LIBRARIAN)).toList();
-			System.out.println("CORN without work: " + jobless.size() + " of " + stories.size());
-
-			for (Villager villager : jobless) {
-				System.out.println("CORN the one without work: " + stories.get(villager).stream().limit(60).toList());
-				stories.forEach((other, story) -> {
-					if (other != villager && places.get(other) == places.get(villager)) {
-						System.out.println("CORN another one there: " + story.stream().limit(14).toList());
-					}
-				});
-			}
-
-			stories.keySet().forEach(Mob::discard);
-			chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
 		}).thenSucceed();
 	}
 
 	/** Nitwits never work, so only a bed keeps them there. */
 	@GameTest(maxTicks = 1300, environment = QualityOfLifeTests.DAY)
-	public void whoSleepsThereStays(GameTestHelper helper) {
+	public void whoFindsABedThereStays(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		BlockPos ground = Structures.surface(level, 53200, 52005);
 		CornMazePiece maze = build(level, ground, Direction.NORTH, 12L, new byte[SIZE * SIZE], List.of());
-		BoundingBox corn = Mazes.corn(maze);
 		ChunkPos.rangeClosed(ChunkPos.containing(ground), 3).forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), true));
 		BlockPos foot = maze.at(Mazes.HALF + 1, Mazes.HALF + 1).above();
 		BlockPos head = maze.at(Mazes.HALF + 1, Mazes.HALF + 2).above();
@@ -565,12 +512,11 @@ public class CornMazeTest {
 		Villager nitwit = put(level, EntityTypes.VILLAGER, maze.at(Mazes.HALF - 1, Mazes.HALF + 1).above());
 		nitwit.setVillagerData(nitwit.getVillagerData().withProfession(level.registryAccess(), VillagerProfession.NITWIT));
 		helper.startSequence().thenExecuteAfter(1200, () -> {
-			boolean isInMaze = corn.isInside(nitwit.blockPosition());
 			boolean hasBed = nitwit.getBrain().isMemoryValue(MemoryModuleType.HOME, GlobalPos.of(level.dimension(), head));
 			BlockPos place = nitwit.blockPosition().subtract(ground);
 			nitwit.discard();
 			ChunkPos.rangeClosed(ChunkPos.containing(ground), 3).forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
-			helper.assertTrue(isInMaze && hasBed, "At " + place + (hasBed ? " with" : " without") + " a bed");
+			helper.assertTrue(hasBed, "They have no bed and are at " + place.toShortString());
 		}).thenSucceed();
 	}
 
@@ -620,6 +566,42 @@ public class CornMazeTest {
 			chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
 			helper.assertTrue(led.get(false).size() == 3, "Of those in a maze without ears only these are led: " + led.get(false));
 			helper.assertTrue(led.get(true).isEmpty(), "On the field where the maze was these are led: " + led.get(true));
+		}).thenSucceed();
+	}
+
+	/** Nobody leads those who live or work there or were brought there by a player. */
+	@GameTest(maxTicks = 300)
+	public void whoBelongsThereIsNotLed(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos ground = Structures.surface(level, 54600, 52005);
+		CornMazePiece maze = build(level, ground, Direction.EAST, 15L, new byte[SIZE * SIZE], List.of());
+		ChunkPos.rangeClosed(ChunkPos.containing(ground), 3).forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), true));
+		Map<Mob, String> mobs = new LinkedHashMap<>();
+		int place = 0;
+
+		for (MemoryModuleType<GlobalPos> memory : List.of(MemoryModuleType.HOME, MemoryModuleType.JOB_SITE, MemoryModuleType.POTENTIAL_JOB_SITE)) {
+			Villager villager = put(level, EntityTypes.VILLAGER, maze.at(Mazes.HALF - 1 + place % 2 * 2, Mazes.HALF - 1 + place / 2 * 2).above());
+			villager.getBrain().setMemory(memory, GlobalPos.of(level.dimension(), maze.at(Mazes.HALF, Mazes.HALF + 2).above()));
+			mobs.put(villager, memory.toString());
+			place++;
+		}
+
+		Cat cat = put(level, EntityTypes.CAT, maze.at(Mazes.HALF + 1, Mazes.HALF + 1).above());
+		cat.setTame(true, true);
+		mobs.put(cat, "a tame cat");
+		// In the middle of the way in, because it is wider than a block.
+		IronGolem golem = put(level, EntityTypes.IRON_GOLEM, maze.at(maze.plan().entrance(), SIZE - 3).above());
+		golem.snapTo(Vec3.atBottomCenterOf(maze.at(maze.plan().entrance(), SIZE - 3).above()).lerp(Vec3.atBottomCenterOf(maze.at(maze.plan().entrance() + 1, SIZE - 2).above()), 0.5));
+		golem.setPlayerCreated(true);
+		mobs.put(golem, "a golem somebody has built");
+		mobs.keySet().forEach(Mob::removeFreeWill);
+		Map<Mob, Vec3> before = new HashMap<>();
+		mobs.keySet().forEach(mob -> before.put(mob, mob.position()));
+		helper.startSequence().thenExecuteAfter(200, () -> {
+			List<String> led = mobs.keySet().stream().filter(mob -> isLed(mob) || mob.position().distanceTo(before.get(mob)) > 1.0).map(mobs::get).toList();
+			mobs.keySet().forEach(Mob::discard);
+			ChunkPos.rangeClosed(ChunkPos.containing(ground), 3).forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
+			helper.assertTrue(led.isEmpty(), "These are led out of the maze: " + led);
 		}).thenSucceed();
 	}
 
@@ -689,6 +671,8 @@ public class CornMazeTest {
 		List<Double> times = new ArrayList<>();
 		List<Integer> fromStart = new ArrayList<>();
 		List<Integer> reach = new ArrayList<>();
+		int lowCorners = 0;
+		int onlyLowCorners = 0;
 		Map<String, Integer> neighbors = new TreeMap<>();
 		helper.assertTrue(mazes.spacing() == villages.spacing() && mazes.separation() == villages.separation(), "It asks every " + mazes.spacing() + " chunks");
 
@@ -748,6 +732,10 @@ public class CornMazeTest {
 					}
 
 					slopes.add(highest - lowest);
+					List<MazePlan.Column> low = piece.plan().corners().stream().filter(corner -> Stream.of(piece.at(corner.x() + Integer.signum(Mazes.HALF - corner.x()), corner.z()), piece.at(corner.x(), corner.z() + Integer.signum(Mazes.HALF - corner.z())))
+							.anyMatch(beside -> beside.getY() > piece.at(corner.x(), corner.z()).getY())).toList();
+					lowCorners += low.contains(piece.plan().corners().getLast()) ? 1 : 0;
+					onlyLowCorners += low.size() == 3 ? 1 : 0;
 					helper.assertTrue(lowest >= world.generator().getSeaLevel() - 1, "It is as low as " + lowest + where);
 					countNeighbors(helper, world, state, maze, where, neighbors);
 				}
@@ -755,8 +743,9 @@ public class CornMazeTest {
 		}
 
 		System.out.println("CORN villages " + counts + ", with a maze " + withMaze + ". To the next house " + spread(toHouse) + " blocks, to anything of the village " + spread(toVillage) + ", to where it starts " + spread(fromStart)
-				+ ". It goes up and down by " + spread(slopes) + ". To ask for one takes " + spread(times) + " ms. Villages reach " + spread(reach) + " chunks far. Around these " + toHouse.size() + " mazes there are " + neighbors);
+				+ ". It goes up and down by " + spread(slopes) + ", in " + lowCorners + " the barrel has to stand in another corner than on level land, and in " + onlyLowCorners + " there is none for it. To ask for one takes " + spread(times) + " ms. Villages reach " + spread(reach) + " chunks far. Around these " + toHouse.size() + " mazes there are " + neighbors);
 		helper.assertTrue(Collections.max(reach) <= 6, "A village reaches " + Collections.max(reach) + " chunks far");
+		helper.assertTrue(onlyLowCorners <= 1, "In " + onlyLowCorners + " mazes villagers may get at the barrel");
 		int plains = counts.get("village_plains");
 		int taiga = counts.get("village_taiga");
 		helper.assertTrue(withMaze.getOrDefault("village_plains", 0) * 10 > plains * 5 && withMaze.getOrDefault("village_plains", 0) * 10 < plains * 8, "Of " + plains + " villages in plains " + withMaze + " have one");

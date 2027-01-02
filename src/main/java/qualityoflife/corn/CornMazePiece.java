@@ -208,8 +208,13 @@ public class CornMazePiece extends StructurePiece {
 		put(HALF + 1, 2, HALF, fence.setValue(FenceBlock.WEST, true));
 		put(HALF, 3, HALF, Blocks.CARVED_PUMPKIN.defaultBlockState().setValue(CarvedPumpkinBlock.FACING, Direction.SOUTH));
 
+		List<MazePlan.Column> corners = new ArrayList<>(plan.corners());
+		MazePlan.Column best = corners.reversed().stream().filter(this::isHigh).findFirst().orElse(corners.getLast());
+		corners.remove(best);
+		corners.add(best);
+
 		for (int i = 0; i < 3; i++) {
-			MazePlan.Column corner = plan.corners().get(i);
+			MazePlan.Column corner = corners.get(i);
 			put(corner.x(), 1, corner.z(), hay);
 			// On a bale villagers don't take the barrel for a place to work at, and stay out of the maze.
 			put(corner.x(), 2, corner.z(), i == 0 ? hay : i == 1 ? lantern : Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, corner.x() < HALF ? Direction.EAST : Direction.WEST));
@@ -221,6 +226,12 @@ public class CornMazePiece extends StructurePiece {
 			put(x, 1, MazePlan.SIZE, hay);
 			put(x, 2, MazePlan.SIZE, lantern);
 		}
+	}
+
+	/** Whether the room is nowhere higher right beside this corner of it. From a higher place villagers get at what is on a bale. */
+	private boolean isHigh(MazePlan.Column corner) {
+		int height = at(corner.x(), corner.z()).getY();
+		return at(corner.x() + Integer.signum(HALF - corner.x()), corner.z()).getY() <= height && at(corner.x(), corner.z() + Integer.signum(HALF - corner.z())).getY() <= height;
 	}
 
 	private void put(int x, int above, int z, BlockState state) {
