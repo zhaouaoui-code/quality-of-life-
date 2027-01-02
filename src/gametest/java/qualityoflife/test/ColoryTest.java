@@ -133,6 +133,16 @@ public class ColoryTest {
 		return player;
 	}
 
+	/** Whether it has just hit the player. Somebody else may come along in the dark and do that too, which doesn't matter. */
+	private static boolean isHitBy(ServerPlayer player, OreJock jock) {
+		if (player.getHealth() == player.getMaxHealth()) {
+			return false;
+		}
+
+		player.setHealth(player.getMaxHealth());
+		return player.getLastDamageSource() != null && player.getLastDamageSource().getEntity() == jock;
+	}
+
 	@GameTest(maxTicks = 400)
 	public void jockMindsItsOwnBusiness(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
@@ -208,7 +218,7 @@ public class ColoryTest {
 				times[1] = tick;
 			}
 
-			if (times[2] < 0 && player.getHealth() < player.getMaxHealth()) {
+			if (times[2] < 0 && isHitBy(player, jock)) {
 				times[2] = tick;
 				System.out.println("PLAYTHROUGH measured: the wall was open at 80, the jock roared at " + times[0] + ", came at " + times[1] + " and hit at " + times[2] + ", " + jock.position().distanceTo(Vec3.atBottomCenterOf(colory.middle())) + " blocks from the middle");
 				helper.assertTrue(times[1] - times[0] >= 20, "It came after " + (times[1] - times[0]) + " ticks");
@@ -242,6 +252,7 @@ public class ColoryTest {
 			}
 
 			helper.assertTrue(colory.isHollow(jock.blockPosition()), "It came through a hole that is one block wide, to " + jock.position());
+			helper.assertFalse(isHitBy(player, jock), "It hit somebody far away");
 
 			if (came[0] < 0 && jock.isResting() && tick % 20 == 0) {
 				// From the sides one doesn't see through such a hole.
@@ -263,7 +274,6 @@ public class ColoryTest {
 				System.out.println("PLAYTHROUGH measured: the jock wanted to come at " + came[0] + " and stood " + nearest[0] + " blocks from the small hole");
 				helper.assertTrue(!jock.isResting() && jock.getTarget() == player, "It gave up");
 				helper.assertTrue(nearest[0] < 3.0, "It was never nearer to the hole than " + nearest[0]);
-				helper.assertTrue(player.getHealth() == player.getMaxHealth(), "It hit somebody far away");
 				player.discard();
 				discardAll(level, colory);
 				force(level, colory, false);

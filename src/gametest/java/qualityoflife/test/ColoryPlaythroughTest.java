@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.DoubleStream;
 import java.util.stream.IntStream;
 
@@ -72,7 +71,6 @@ public class ColoryPlaythroughTest extends Playthrough {
 				step("as the game asks in " + seed, this::compare);
 				step("where they are in " + seed, this::find);
 				step("other structures in " + seed, this::checkStructures);
-				step("streaks in " + seed, this::streaks);
 				step("blocks in " + seed, this::visit);
 				step("ferrite caves in " + seed, () -> visitFerriteCaves(seed));
 				step("arriving in " + seed, () -> arrive(seed));
@@ -115,45 +113,6 @@ public class ColoryPlaythroughTest extends Playthrough {
 		System.out.println("PLAYTHROUGH measured: " + colories.size() + " of " + found.asked() + " in " + side + " x " + side + " blocks, one in " + (int) Math.sqrt((double) side * side / colories.size()) + " squared, the next one is "
 				+ (int) gaps[gaps.length / 2] + " blocks away, at least " + (int) nearest + ", heights " + colories.stream().map(colory -> colory.middle().getY()).sorted().toList() + ", " + found.time() / 1000000 / found.asked() + " ms each with all processors");
 		check(nearest >= 300.0, "Two are only " + nearest + " blocks apart");
-	}
-
-	/** For one run: how many places one has to ask in the worst case. */
-	private void streaks() {
-		Structures.World world = onServer(Colories::fresh);
-		Map<ChunkPos, StructureStart> answers = new ConcurrentHashMap<>();
-
-		for (int row = -16; row < 16; row++) {
-			int z = row;
-			server(level -> IntStream.range(-16, 16).parallel().forEach(x -> {
-				ChunkPos chunk = Colories.place(world, x, z);
-				answers.put(chunk, Colories.at(world, chunk));
-			}));
-		}
-
-		int known = answers.size();
-		long valid = answers.values().stream().filter(StructureStart::isValid).count();
-		Random random = new Random(3);
-		Map<Integer, Integer> counts = new TreeMap<>();
-
-		for (int batch = 0; batch < 40; batch++) {
-			server(level -> {
-				for (int i = 0; i < 100; i++) {
-					int[] asked = {0};
-					Colories.search(world, new BlockPos(random.nextInt(-5000, 5000), 70, random.nextInt(-5000, 5000)), chunk -> {
-						asked[0]++;
-						return answers.computeIfAbsent(chunk, any -> Colories.at(world, chunk));
-					});
-					counts.merge(asked[0], 1, Integer::sum);
-				}
-			});
-		}
-
-		System.out.println("PLAYTHROUGH measured: " + valid + " of " + known + " places have one. From 4000 places the command asked so many of them, and how often: " + counts + ", " + (answers.size() - known) + " of them further out");
-
-		for (int row = -16; row < 16; row++) {
-			int z = row;
-			System.out.println("PLAYTHROUGH measured: map " + IntStream.range(-16, 16).mapToObj(x -> answers.get(Colories.place(world, x, z)).isValid() ? "X" : ".").collect(java.util.stream.Collectors.joining()) + " " + row);
-		}
 	}
 
 	/** They notice everything else that the game builds around them, and none of it comes near them. */

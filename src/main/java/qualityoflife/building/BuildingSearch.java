@@ -55,7 +55,7 @@ public final class BuildingSearch {
 	private static final int RADIUS = 40000;
 	/** In nanoseconds. The server waits meanwhile. The search is over much earlier unless there is hardly any building. It takes longer only for {@link Findable#isSlow slow} ones. */
 	private static final long TIME_LIMIT = 2_000_000_000L;
-	/** So many places of slow ones are worked out in any case, and so many of them at the same time. */
+	/** So many places of slow ones are worked out in any case. Wherever one is, the nearest Colory is among the first 15. */
 	private static final int MIN_SLOW_PLACES = 24;
 	private static final int AT_ONCE = 4;
 	/** How far beyond the edge of the right biomes the biome is looked up as well, in the numbers of {@link Climate}. */

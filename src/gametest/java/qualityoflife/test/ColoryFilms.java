@@ -232,6 +232,8 @@ final class ColoryFilms extends CaveFilms {
 		});
 		seeInTheDark();
 		turnTo(Colories.front(colory, 5.5, 0.0, 1.5));
+		// Or the first thing that the jock drops brings a message about them.
+		command("recipe give @p *");
 		context.waitTicks(50);
 		clearToasts();
 		context.waitTicks(5);
