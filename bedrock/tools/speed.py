@@ -62,8 +62,8 @@ def show_parts(server, part):
         nodes = {node["id"]: node["callFrame"] for node in profile["nodes"]}
         for node, micros in zip(profile["samples"], profile["timeDeltas"]):
             place, name = nodes[node]["url"].split("scripts/")[-1], nodes[node]["functionName"]
-            # Asking for the number of the tick takes no time. That is the last thing that happens in a tick, so the time until the next one is counted there.
-            if name.endswith("currentTick") and micros > 5000:
+            # It looks several times in each millisecond. The time until the next tick is counted for whatever was last.
+            if micros > 5000:
                 place, name = "(nothing to do)", ""
                 ticks.append(Counter())
             else:
