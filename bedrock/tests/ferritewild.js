@@ -50,17 +50,19 @@ async function inTheEnd(t, place, growing) {
 }
 
 /** From here on nobody sees a cave appear, and from so far away on they grow. */
-const SIGHT = 256, NEAR = 576;
+const SIGHT = 256, NEAR = 640;
 
 test("a cave is there before somebody who comes there can see it", async (t) => {
+    const late = [];
     for (const [name, speed] of Object.entries(WAYS)) {
         const place = await findNew(t), { what, away, ticks } = await comeTo(t, place, speed, async () => {
             const cave = await recall(t, place);
             return cave === null || isCave(cave) ? cave : undefined;
         }, { near: NEAR });
         t.log(name, "he is still", away, "blocks away after", ticks, "ticks:", what?.sign ?? what);
-        t.ok(away >= SIGHT, `${name} he is only ${away} blocks away`);
+        if (away < SIGHT) late.push(`${name} he is only ${away} blocks away`);
     }
+    t.equal(late.join("; "), "", "who was there too soon");
 }, { ticks: 20 * 60 * 6, alone: true });
 
 /** Whether somebody sees a place who looks at another one, but only to that side and neither up nor down. @param {import("@minecraft/server").Vector3} eyes */

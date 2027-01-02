@@ -16,7 +16,7 @@ const SHORT = { when: 0 };
 /** How long all jobs together may work in a tick, in milliseconds. The game warns as soon as all scripts need 10 on average. What else this add-on does takes 1 to 3, and there may be other add-ons. */
 const BUDGET = 4;
 /** And how long while a player waits, or will be there in fewer ticks than this. */
-const HURRIED = 6, URGENT = 400;
+const HURRIED = 6, URGENT = 600;
 /** What a step took too long is taken off the next ticks, but never more than this. A phone that was asleep would work on nothing for hours. */
 const MOST_DEBT = 1000;
 /** Every step counts a little, because the clock only knows whole milliseconds. */

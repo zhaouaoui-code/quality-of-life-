@@ -136,8 +136,8 @@ async function find(place, shape, turn) {
     const dimension = overworld(), seeds = findSeeds(place), from = cornerOf(place);
     // Land that is older than this add-on has none
     if (!seeds.length) return undefined;
-    const land = await turn.slowly(readLand(dimension, from, { x: WIDE, y: TOP - BOTTOM, z: WIDE })), isNew = new Set(seeds.map(({ x, z }) => `${x >> 4} ${z >> 4}`));
-    return turn.slowly(findSpot(land, shape, ([x, y, z]) => {
+    const land = await turn.think(readLand(dimension, from, { x: WIDE, y: TOP - BOTTOM, z: WIDE })), isNew = new Set(seeds.map(({ x, z }) => `${x >> 4} ${z >> 4}`));
+    return turn.think(findSpot(land, shape, ([x, y, z]) => {
         const at = add(from, { x, y, z });
         return [-REACH, REACH].every((a) => [-REACH, REACH].every((c) => isNew.has(`${at.x + a >> 4} ${at.z + c >> 4}`))) && !domesAround(at, APART).length && dimension.getBiome(at).id !== "minecraft:deep_dark";
     }));

@@ -73,10 +73,10 @@ async function grow(village, turn) {
         const middle = { x: village.x + 8, z: village.z + 8 };
         if (!STARTS.includes(biomeAt(dimension, { ...middle, y: dimension.getTopmostBlock(middle)?.y ?? 64 })?.id ?? "")) return null;
         const ground = new Ground(dimension, { x: village.x - HALF, z: village.z - HALF }, 2 * HALF);
-        await turn.slowly(ground.read());
+        await turn.think(ground.read());
         const dice = new Dice(mix(village.x, village.z, Number(BigInt.asIntN(32, BigInt(world.seed)))));
         if (!isVillage(ground)) return null;
-        const found = await turn.slowly(makePlan(ground, dice));
+        const found = await turn.think(makePlan(ground, dice));
         if (!found) return null;
         plan = found.plan;
         const places = visible(plan, found.felled);

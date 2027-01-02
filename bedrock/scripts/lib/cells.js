@@ -51,8 +51,12 @@ class Reader {
 
     /** @param {import("@minecraft/server").ListBlockVolume} blocks @param {number} kind */
     set(blocks, kind) {
-        const { land } = this, { cells, from } = land;
-        for (const { x, y, z } of blocks.getBlockLocationIterator()) cells[land.at(x - from.x, y - from.y, z - from.z)] = kind;
+        const { land } = this, { cells, from } = land, places = blocks.getBlockLocationIterator();
+        // To ask the game after each of them whether it was the last one takes long
+        for (let left = blocks.getCapacity(); left > 0; left--) {
+            const { x, y, z } = places.next().value;
+            cells[land.at(x - from.x, y - from.y, z - from.z)] = kind;
+        }
     }
 
     /** Marks all blocks of some types. @param {Box} box @param {BlockFilter} filter @param {number} kind @returns {Generator<void, void, void>} */

@@ -20,7 +20,7 @@ import { listChanges, readLand, writeLand } from "./reading.js";
 /** A cave that only has to be written into the world. @typedef {NonNullable<ReturnType<typeof thinkOut> extends Generator<any, infer T, any> ? T : never>} Thought */
 
 /** How near somebody has to be, in blocks. Farther than one sees, and it takes longer to get there than the cave needs. */
-const NEAR = 576;
+const NEAR = 640;
 /** When a place can be tried again after the land didn't come, and after somebody was in the way or looked all the time. Then everything is thought out already, and it doesn't wait long while others need land too. */
 const LATER = 1200, SOON = 100, SHORT = 20;
 /** How far below the hidden block, and how far above the highest ground, the land is looked at. */
@@ -126,7 +126,7 @@ async function grow(place, seed, turn, half) {
     const known = ready?.key === keyOf(place) ? ready.thought : undefined;
     // The next one needs as much memory
     ready = undefined;
-    const thought = known ?? await turn.slowly(thinkOut(place, seed, number, wide, half?.plan));
+    const thought = known ?? await turn.think(thinkOut(place, seed, number, wide, half?.plan));
     if (!thought) return null;
     const { land, plan, sign, changes } = thought, { from } = land, { mouth, spike, rooms: [room] } = plan;
     /** @param {number} x @param {number} y @param {number} z */

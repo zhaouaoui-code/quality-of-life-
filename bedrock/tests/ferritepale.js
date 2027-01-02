@@ -4,6 +4,7 @@
 import { BlockVolume, GameMode, StructureSaveMode, system, world } from "@minecraft/server";
 import { ask as askColory } from "./colorytools.js";
 import { ask as askCorn } from "./cornland.js";
+import { watch } from "./coming.js";
 import { findPlaces, goThere, grow, growCaves, isCave, recall } from "./ferritecaves.js";
 import { inBox, overworld, visit } from "./ferriteland.js";
 import { test } from "./harness.js";
@@ -90,11 +91,14 @@ async function feedAll(t, player, { x, z }) {
     const took = {};
     for (const [n, [kind, ground]] of Object.entries(FED).entries()) {
         const spot = { x: x + 40 * n, y: 200, z }, feet = { x: spot.x + 0.5, y: spot.y + 1, z: spot.z + 0.5 };
-        player.teleport({ ...feet, z: feet.z + 3 }, { dimension: overworld(), facingLocation: feet });
-        await t.until(() => overworld().getBlock(spot), 400, "land to stand on");
+        const come = () => player.teleport({ ...feet, z: feet.z + 3 }, { dimension: overworld(), facingLocation: feet });
+        await t.until(() => {
+            come();
+            return overworld().getBlock(spot);
+        }, 600, "land to stand on");
         overworld().fillBlocks(new BlockVolume({ x: spot.x - 4, y: spot.y, z: spot.z - 4 }, { x: spot.x + 4, y: spot.y, z: spot.z + 4 }), `minecraft:${ground}`);
         const saplinger = overworld().spawnEntity(/** @type {any} */ (`quality_of_life:${kind}_saplinger`), feet);
-        player.teleport({ ...feet, z: feet.z + 3 }, { dimension: overworld(), facingLocation: feet });
+        come();
         t.hold(player, "minecraft:carrot", 3);
         await t.wait(3);
         const start = system.currentTick;
@@ -109,8 +113,8 @@ test("who feeds a saplinger doesn't wait for a cave, a maze and a Colory that ar
     const here = { from: { x: 0, z: 0 }, far: FAR }, fresh = [];
     for (const place of await findPlaces(t, "minecraft:cherry_grove", FAR)) if (await recall(t, place) === undefined) fresh.push(place);
     const [cave] = fresh, villages = (await askCorn(t, "villages", here)).places.map(([x, z]) => ({ x, z })), colories = (await askColory(t, "places", { ...here, far: 4000 })).places.map(([x, z]) => ({ x, z }));
-    // Three are near one of each that isn't there yet, and one more feeds
-    for (const { x, z } of [cave, villages[villages.length - 1], colories[colories.length - 1]]) t.player(0, 0, 0, { mode: GameMode.Creative }).teleport({ x: x + 200, y: 200, z }, { dimension: overworld() });
+    // Three are near one of each that isn't there yet and look away, and one more feeds
+    for (const { x, z } of [cave, villages[villages.length - 1], colories[colories.length - 1]]) watch(t, { x: x + 200, y: 200, z }, { x: x + 400, y: 70, z });
     const isDone = async () => {
         const now = await recall(t, cave);
         return now === null || isCave(now);

@@ -13,6 +13,10 @@ const WAIT = 600, SHORT = 100;
 const PATIENCE = 2400, STUCK = 200;
 /** How many pieces of land there are at the same time at most. The second one is only for what somebody needs before the first. */
 const MOST = 2;
+/** After how many steps of a long job it looks whether anybody still needs it. */
+const OFTEN = 256;
+/** What a turn ends with that nobody needs any more. */
+const OVER = new Error("nobody comes there any more");
 /** All of this add-on begin like that, also those of buildings.js. */
 const OURS = "quality_of_life_", AREA = `${OURS}stays`;
 
@@ -34,9 +38,10 @@ world.afterEvents.worldLoad.subscribe(() => letGo(OURS));
 
 /** One thing that is done with land. */
 export class Turn {
-    /** @param {number} when the tick in which somebody needs it @param {string} [what] */
-    constructor(when, what) {
+    /** @param {number} when the tick in which somebody needs it @param {() => boolean} isNeeded @param {string} [what] */
+    constructor(when, isNeeded, what) {
         this.when = when;
+        this.isNeeded = isNeeded;
         this.what = what;
         /** What it keeps loaded. @type {string[]} */
         this.areas = [];
@@ -86,6 +91,19 @@ export class Turn {
         return slowly(steps, this);
     }
 
+    /** The same for a job that changes nothing yet. It ends the turn if nobody comes there any more. @template T @param {import("./slowly.js").Steps<T>} steps */
+    think(steps) {
+        const { isNeeded } = this;
+        return this.slowly((function* () {
+            for (let n = 1; ; n++) {
+                const { done, value } = steps.next();
+                if (done) return value;
+                if (n % OFTEN === 0 && !isNeeded()) throw OVER;
+                yield;
+            }
+        })());
+    }
+
     /** Waits until nobody looks. Returns whether nobody does now. @param {() => boolean} isWatched @param {number} [short] how long it waits while others need land too */
     async untilUnseen(isWatched, short = SHORT) {
         for (let n = 0; isWatched(); n += 10) {
@@ -96,7 +114,7 @@ export class Turn {
     }
 }
 
-/** What still has to be done. when: the tick in which somebody will need it. what: nothing else is done at the same time that has the same name. @type {{when: number, what?: string, job: (turn: Turn) => Promise<void>}[]} */
+/** What still has to be done. when: the tick in which somebody will need it. what: nothing else is done at the same time that has the same name. @type {{when: number, isNeeded: () => boolean, what?: string, job: (turn: Turn) => Promise<void>}[]} */
 const queue = [];
 
 /** What can be done now: what somebody needs first, unless something is being done that somebody needs even earlier. A player who waits never has to wait for what grows by itself. */
@@ -113,8 +131,8 @@ function next() {
 }
 
 /** @param {typeof queue[number]} first */
-async function start({ when, what, job }) {
-    const turn = new Turn(when, what), since = system.currentTick;
+async function start({ when, isNeeded, what, job }) {
+    const turn = new Turn(when, isNeeded, what), since = system.currentTick;
     turns.add(turn);
     await job(turn);
     turns.delete(turn);
@@ -130,9 +148,12 @@ function goOn() {
     if (!turns.size) letGo();
 }
 
-/** Does something with land as soon as it is its turn. @template T @param {(turn: Turn) => Promise<T>} job @param {number} [soon] in how many ticks somebody needs it. If it is missing he waits for it @param {() => boolean} [isNeeded] whether it still makes sense when it is its turn. If not, it isn't done @param {string} [what] the same thing isn't done twice at the same time @returns {Promise<T | undefined>} */
+/** Does something with land as soon as it is its turn. @template T @param {(turn: Turn) => Promise<T>} job @param {number} [soon] in how many ticks somebody needs it. If it is missing he waits for it @param {() => boolean} [isNeeded] whether it still makes sense. If not, it isn't done, or not any more @param {string} [what] the same thing isn't done twice at the same time @returns {Promise<T | undefined>} */
 export const inTurn = (job, soon = AT_ONCE.when, isNeeded = () => true, what = undefined) => new Promise((done, failed) => {
-    queue.push({ when: system.currentTick + soon, what, job: (turn) => (async () => (isNeeded() ? job(turn) : undefined))().then(done, failed) });
+    queue.push({
+        when: system.currentTick + soon, isNeeded, what,
+        job: (turn) => (async () => (isNeeded() ? job(turn) : undefined))().then(done, (error) => (error === OVER ? done(undefined) : failed(error))),
+    });
     goOn();
 });
 
