@@ -88,6 +88,15 @@ export function* readCells(dimension, land, { air, rock, strange, rocks, kinds }
                 // The game has sections of its own, and doesn't look at those that are empty
                 next = Math.min(land.high, (Math.floor((land.from.y + low) / SECTION) + 1) * SECTION - land.from.y);
                 const box = { x, y: low, z, wide: SECTION, high: next - low, deep: SECTION }, volume = reader.volume(box);
+                {
+                    const first = dimension.containsBlock(volume, NO_AIR, true), count = dimension.getBlocks(volume, NO_AIR, true).getCapacity(), size = 256 * box.high, kind = dimension.getBlock(volume.from)?.typeId;
+                    if (kind !== "minecraft:air" && count < 256) {
+                        /** @type {Record<string, number>} */
+                        const types = {};
+                        for (const at of volume.getBlockLocationIterator()) { const type = dimension.getBlock(at)?.typeId ?? "nothing"; types[type] = (types[type] ?? 0) + 1; }
+                        console.info(`[CHECK] ${JSON.stringify({ volume: [volume.from, volume.to], first, count, size, kind, types, plain: dimension.containsBlock(volume, plain, true), stone: dimension.getBlocks(volume, { includeTypes: ["minecraft:stone"] }, true).getCapacity(), air: dimension.getBlocks(volume, { includeTypes: ["minecraft:air"] }, true).getCapacity(), unknown: dimension.getBlocks(volume, unknown, true).getCapacity(), again: [dimension.containsBlock(volume, NO_AIR, true), dimension.getBlocks(volume, NO_AIR, true).getCapacity(), dimension.getBlocks(volume, {}, true).getCapacity()] })}`);
+                    }
+                }
                 // In a section that is the same everywhere the game finds nothing at all, whatever it is made of
                 if (!dimension.containsBlock(volume, NO_AIR, true)) {
                     reader.fill(box, ofType.get(dimension.getBlock(volume.from)?.typeId ?? "") ?? strange);

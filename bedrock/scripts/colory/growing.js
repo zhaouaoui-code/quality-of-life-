@@ -134,17 +134,6 @@ async function find(place, shape) {
     // Land that is older than this add-on has none
     if (!seeds.length) return undefined;
     const land = await slowly(readLand(dimension, from, { x: WIDE, y: TOP - BOTTOM, z: WIDE })), isNew = new Set(seeds.map(({ x, z }) => `${x >> 4} ${z >> 4}`));
-    {
-        const bad = /** @type {Record<string, number>} */ ({});
-        let all = 0, open = 0;
-        for (let x = 0; x < WIDE; x += 3) for (let z = 0; z < WIDE; z += 3) for (let y = 0; y < TOP - BOTTOM; y += 2) {
-            const type = dimension.getBlock(add(from, { x, y, z }))?.typeId ?? "nothing", is = land.kind([x, y, z]);
-            all++;
-            if (is === 0) open++;
-            if ((type === "minecraft:air") !== (is === 0)) bad[`${type} ${is} ${x >> 4} ${(y + BOTTOM) >> 4} ${z >> 4}`] = (bad[`${type} ${is} ${x >> 4} ${(y + BOTTOM) >> 4} ${z >> 4}`] ?? 0) + 1;
-        }
-        console.info(`[CHECK] ${place.x} ${place.z} ${all} open ${open} bad ${JSON.stringify(bad).slice(0, 1500)}`);
-    }
     return slowly(findSpot(land, shape, ([x, y, z]) => {
         const at = add(from, { x, y, z });
         return [-REACH, REACH].every((a) => [-REACH, REACH].every((c) => isNew.has(`${at.x + a >> 4} ${at.z + c >> 4}`))) && !domesAround(at, APART).length && dimension.getBiome(at).id !== "minecraft:deep_dark";
