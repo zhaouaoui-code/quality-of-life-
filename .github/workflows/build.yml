@@ -45,11 +45,36 @@ jobs:
           echo "JARSUM $(basename "$jar") $(sha256sum < "$jar" | cut -d' ' -f1)"
           base64 -w 3000 "$jar" | sed 's|^|JAR |'
 
+  # The same tests eight times at once, with "[test again]" in the commit message. It finds tests that only fail now and then.
+  again:
+    name: again (${{ matrix.copy }})
+    if: ${{ contains(github.event.head_commit.message, '[test again]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v6
+      - name: setup jdk
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - name: download libraries
+        run: |
+          chmod +x ./gradlew
+          for attempt in 1 2 3 4; do ./gradlew testClasses gametestClasses && break; sleep 20; done
+      - name: test
+        run: ./gradlew build
+
   # Playing through everything takes about 90 minutes of computing time, so it only runs when the commit message asks for it:
   # with "[test all]", which every release needs, or with "[test lightning]", "[test hammer]", "[test dynamite]", "[test gremlins]", "[test elementals]", "[test shulkers]", "[test obsidian]", "[test shroom]", "[test coffee]", "[test river]", "[test tree]", "[test press]", "[test barista]", "[test cafe]", "[test goats]", "[test katana]", "[test guard]", "[test dash]", "[test boots]", "[test ferrite]", "[test ferrite blocks]", "[test colory]", "[test corn]" or "[test apples]" for that part alone, or with "[test guard,dash]" for these two.
   # "[test old world]" is for the job "old-world" below.
   client:
-    if: ${{ contains(github.event.head_commit.message, '[test ') && (!contains(github.event.head_commit.message, '[test old world]') || contains(github.event.head_commit.message, '[test all]')) }}
+    if: ${{ contains(github.event.head_commit.message, '[test ') && !contains(github.event.head_commit.message, '[test again]') && (!contains(github.event.head_commit.message, '[test old world]') || contains(github.event.head_commit.message, '[test all]')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
