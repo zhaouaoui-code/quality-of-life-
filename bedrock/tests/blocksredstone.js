@@ -111,38 +111,46 @@ const isOpen = (t, x, z) => {
     return states.open_bit ?? states[`${Q}open`] ?? states.lit;
 };
 
-test("short signals while land with redstone on it is unloaded", async (t) => {
-    // Resistors and copper bulbs change with each signal, the others are open as long as it lasts
-    const kinds = [...WOODS, `${Q}resistor`, `${M}copper_bulb`], ways = ["a block of redstone", "a lever behind a stone", "a repeater behind a stone", "dust"], lengths = [2, 4, 8, 12, 16], ROUND = 44, places = [];
-    for (let x = -36; x <= 36; x += 4) for (let z = -36; z <= 34; z += 5) places.push({ x, z, kind: kinds[places.length % kinds.length], way: ways[Math.floor(places.length / kinds.length) % ways.length], rounds: places.length });
-    const give = ({ x, z, way }, on) => {
-        if (way === ways[1]) t.set(x, 0, z + 2, "minecraft:lever", { lever_direction: "south", open_bit: on });
-        else t.set(x, 0, z + { [ways[0]]: 1, [ways[2]]: 3, [ways[3]]: 2 }[way], on ? "minecraft:redstone_block" : "minecraft:air");
-    };
-    /** Whether the signal is there. The game itself loses one now and then. */
-    const isGiven = ({ x, z, way, on }) => {
-        if (way === ways[2]) return t.block(x, 0, z + 2).typeId === "minecraft:powered_repeater";
-        return way === ways[3] ? t.block(x, 0, z + 1).permutation.getState("redstone_signal") > 0 : on;
-    };
+// Resistors and copper bulbs change with each signal, the others are open as long as it lasts
+const LISTENERS = [...WOODS, `${Q}resistor`, `${M}copper_bulb`], turns = (kind) => /resistor|bulb/.test(kind);
+const SHORT_WAYS = ["a block of redstone", "a lever behind a stone", "a repeater behind a stone", "dust"];
+function give(t, { x, z, way }, on) {
+    if (way === SHORT_WAYS[1]) t.set(x, 0, z + 2, "minecraft:lever", { lever_direction: "south", open_bit: on });
+    else t.set(x, 0, z + { [SHORT_WAYS[0]]: 1, [SHORT_WAYS[2]]: 3, [SHORT_WAYS[3]]: 2 }[way], on ? "minecraft:redstone_block" : "minecraft:air");
+}
+/** Everything that listens, with each way to give it a signal. */
+function standAll(t) {
+    const places = [];
+    for (let x = -36; x <= 36; x += 4) for (let z = -36; z <= 34; z += 5) places.push({ x, z, kind: LISTENERS[places.length % LISTENERS.length], way: SHORT_WAYS[Math.floor(places.length / LISTENERS.length) % SHORT_WAYS.length], rounds: places.length });
     for (const place of places) {
         const { x, z, kind, way } = place;
         stand(t, x, z, kind);
-        if (way === ways[1] || way === ways[2]) t.set(x, 0, z + 1, "minecraft:stone");
-        if (way === ways[2]) t.set(x, 0, z + 2, "minecraft:unpowered_repeater", { "minecraft:cardinal_direction": "south" });
-        if (way === ways[3]) t.set(x, 0, z + 1, "minecraft:redstone_wire");
-        give(place, false);
+        if (way === SHORT_WAYS[1] || way === SHORT_WAYS[2]) t.set(x, 0, z + 1, "minecraft:stone");
+        if (way === SHORT_WAYS[2]) t.set(x, 0, z + 2, "minecraft:unpowered_repeater", { "minecraft:cardinal_direction": "south" });
+        if (way === SHORT_WAYS[3]) t.set(x, 0, z + 1, "minecraft:redstone_wire");
+        give(t, place, false);
     }
+    return places;
+}
+
+test("short signals while land with redstone on it is unloaded", async (t) => {
+    const lengths = [2, 4, 8, 12, 16], ROUND = 44, places = standAll(t);
+    /** Whether the signal is there. The game itself loses one now and then. */
+    const isGiven = ({ x, z, way, on }) => {
+        if (way === SHORT_WAYS[2]) return t.block(x, 0, z + 2).typeId === "minecraft:powered_repeater";
+        return way === SHORT_WAYS[3] ? t.block(x, 0, z + 1).permutation.getState("redstone_signal") > 0 : on;
+    };
     await t.wait(10);
     const land = unloadLand(t, 3), sums = {}, missed = {}, stuck = {};
     try {
         for (const start = system.currentTick; system.currentTick < start + 3000;) {
             for (const [i, place] of places.entries()) {
-                const age = (system.currentTick - start + i * 5) % ROUND, { kind, way, x, z } = place, turns = /resistor|bulb/.test(kind), length = lengths[place.rounds % lengths.length];
+                const age = (system.currentTick - start + i * 5) % ROUND, { kind, way, x, z } = place, length = lengths[place.rounds % lengths.length];
                 if (age === 3) Object.assign(place, { before: isOpen(t, x, z), given: false, heard: false, isUsed: true, on: true });
                 if (!place.isUsed) continue;
                 if (age === 3 || age === 3 + length) {
                     place.on = age === 3;
-                    give(place, place.on);
+                    give(t, place, place.on);
                 }
                 place.given ||= isGiven(place);
                 place.heard ||= isOpen(t, x, z) !== place.before;
@@ -151,7 +159,7 @@ test("short signals while land with redstone on it is unloaded", async (t) => {
                 if (place.given) {
                     (sums[name] ??= lengths.map(() => 0))[place.rounds % lengths.length]++;
                     if (!place.heard) (missed[name] ??= lengths.map(() => 0))[place.rounds % lengths.length]++;
-                    if (!turns && isOpen(t, x, z)) stuck[name] = (stuck[name] ?? 0) + 1;
+                    if (!turns(kind) && isOpen(t, x, z)) stuck[name] = (stuck[name] ?? 0) + 1;
                 }
                 place.rounds++;
             }
@@ -166,6 +174,46 @@ test("short signals while land with redstone on it is unloaded", async (t) => {
     t.equal(Object.keys(stuck).filter((name) => !name.startsWith("m:")).join("; "), "", "what stays open");
 }, { ticks: 6000, alone: true });
 
+test("short signals after the land of what listens was unloaded itself", async (t) => {
+    const places = standAll(t), missed = {}, other = unloadLand(t, 2), isThere = () => places.every(({ x, z }) => t.dimension.isChunkLoaded(t.at(x, 0, z)));
+    const giveAll = async (length, each = () => {}) => {
+        for (const on of [true, false]) {
+            for (const place of places) give(t, place, on);
+            for (let tick = 0; tick < (on ? length : 16); tick++) {
+                await t.wait(1);
+                places.forEach(each);
+            }
+        }
+    };
+    let signals = 0;
+    try {
+        for (let round = 0; round < 8; round++) {
+            // All of them have changed just before
+            await giveAll(12);
+            await t.wait(round);
+            t.dimension.runCommand(`tickingarea remove ${t.area}`);
+            await t.until(() => places.every(({ x, z }) => !t.dimension.isChunkLoaded(t.at(x, 0, z))), 400, "the land is unloaded");
+            await t.wait(5);
+            await t.prepare();
+            await t.until(isThere, 400, "the land is back");
+            await t.wait(5 * (round % 3));
+            for (const length of [2, 4, 8]) {
+                const before = places.map(({ x, z }) => isOpen(t, x, z)), heard = places.map(() => false);
+                await giveAll(length, ({ x, z }, i) => { heard[i] ||= isOpen(t, x, z) !== before[i]; });
+                places.forEach(({ kind, way }, i) => {
+                    signals++;
+                    const name = `${kind.replace(Q, "").replace(M, "m:")} beside ${way}`;
+                    if (!heard[i]) (missed[name] ??= []).push(`${length} in round ${round}`);
+                });
+            }
+        }
+    } finally {
+        await other.end();
+    }
+    t.log("of", signals, "signals these were missed:", missed);
+    t.equal(Object.keys(missed).filter((name) => !name.startsWith("m:")).join("; "), "", "signals missed");
+}, { ticks: 8000, alone: true });
+
 test("a clock that isn't meant for doors, trapdoors and gates leaves them alone", async (t) => {
     // An observer looks at each of them and tells whenever something writes to it. Every clock has its own pace
     const PACES = [3, 5, 10, 15], TIME = 1200, past = {
@@ -178,7 +226,7 @@ test("a clock that isn't meant for doors, trapdoors and gates leaves them alone"
         "dust beside an observer": (x, z) => { t.set(x, 0, z + 1, "minecraft:redstone_wire"); t.set(x - 1, 0, z + 1, "minecraft:observer", { "minecraft:facing_direction": "west" }); return [x, z + 2]; },
         "a stone": (x, z) => { t.set(x, 0, z + 1, "minecraft:stone"); return [x, z + 2]; },
     };
-    const places = Object.keys(past).flatMap((what) => PACES.flatMap((pace) => WOODS.map((kind) => ({ what, pace, kind })))).map((place, i) => ({ ...place, x: (i % 12) * 6 - 34, z: Math.floor(i / 12) * 5 - 37, pulses: 0, was: false, changes: 0, opened: 0 }));
+    const places = Object.keys(past).flatMap((what) => PACES.flatMap((pace) => WOODS.map((kind) => ({ what, pace, kind })))).map((place, i) => ({ ...place, x: (i % 12) * 6 - 34, z: Math.floor(i / 12) * 5 - 37, pulses: 0, was: false, opened: 0 }));
     for (const place of places) {
         const { x, z, kind, what } = place;
         stand(t, x, z, kind);
