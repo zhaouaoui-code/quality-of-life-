@@ -44,6 +44,11 @@ test("a cave grows before anybody is there", async (t) => {
     t.log("done", system.currentTick - start, "ticks after somebody came near", JSON.stringify(cave));
 }, { ticks: 4000, alone: true });
 
+/** What grew there in the end. As long as somebody is in the way or looks, it gives up now and then. @param {any} t @param {{x: number, z: number}} place @param {Promise<any>} growing */
+async function inTheEnd(t, place, growing) {
+    for (let cave = await growing; ; cave = await visited(t, place)) if (cave !== undefined) return cave;
+}
+
 /** From here on nobody sees a cave appear. */
 const SIGHT = 256;
 
@@ -68,7 +73,7 @@ test("nobody sees a cave appear who looks there all the time", async (t) => {
             await t.wait(300);
             const before = await recall(t, place);
             somebody.lookAt({ ...at, y: at.y + 50 });
-            const start = system.currentTick, cave = await growing;
+            const start = system.currentTick, cave = await inTheEnd(t, place, growing);
             t.log(place, "after 300 ticks", before === "half" ? "it isn't there yet" : before?.sign ?? "nothing shows", "and", system.currentTick - start, "ticks after he looked away", cave?.sign);
             somebody.leave();
             sign = cave?.sign;
@@ -139,7 +144,7 @@ test("what somebody does while a cave grows stays", async (t) => {
                 t.equal(t.health(player), 20, "health");
                 player.disconnect();
             }
-            cave = await growing;
+            cave = await inTheEnd(t, place, growing);
             const now = {};
             let changed = 0;
             for (const { at, type } of mine) {

@@ -3,7 +3,7 @@ import { BlockVolume, system, world } from "@minecraft/server";
 import { isSeen, placesToCome } from "../lib/coming.js";
 import { biomeAt, isNewChunk } from "../lib/places.js";
 import { slowly } from "../lib/slowly.js";
-import { inTurn, load } from "../lib/staying.js";
+import { inTurn, load, untilUnseen } from "../lib/staying.js";
 import { every } from "../lib/ticks.js";
 import { digCave } from "./cave.js";
 import { Dice, mix } from "./dice.js";
@@ -18,14 +18,14 @@ import { listChanges, readLand, writeLand } from "./reading.js";
 /** @typedef {import("./plan.js").Plan} Plan */
 
 /** How near somebody has to be, in blocks. Farther than one sees, and it takes longer to get there than the cave needs. */
-const NEAR = 300;
+const NEAR = 384;
 /** When a place can be tried again after the land didn't come, or after somebody was in the way all the time. */
 const LATER = 1200;
 /** How far below the hidden block, and how far above the highest ground, the land is looked at. */
 const DOWN = 52, UP = 12;
 const BOTTOM = -60, TOP = 319;
-/** Nothing appears in front of somebody, so it waits for so many ticks until nobody looks. What is farther away than that nobody notices. */
-const WAIT = 600, SIGHT = 256;
+/** Nothing appears in front of somebody. What is farther away than that nobody notices. */
+const SIGHT = 256;
 /** And never so near to somebody that he could fall into it or get stuck. */
 const IN_THE_WAY = 5;
 
@@ -122,10 +122,7 @@ async function grow(place, seed, half) {
     const spot = (x, y, z) => ({ x: Math.round(x) + from.x, y: Math.round(y) + from.y, z: Math.round(z) + from.z });
     const at = mouth ? spot(mouth.x, mouth.y, mouth.z) : spike ? spot(spike.x, spike.y + 1, spike.z) : spot(room.x, land.ground[Math.round(room.x) * land.deep + Math.round(room.z)] + 1, room.z);
     const isInTheWay = () => dimension.getPlayers().some(({ location: { x, y, z } }) => land.turnsNear({ x: Math.floor(x) - from.x, y: Math.floor(y) - from.y, z: Math.floor(z) - from.z }, IN_THE_WAY));
-    for (let n = 0; isInTheWay() || isSeen(changes.visible, SIGHT); n += 10) {
-        if (n >= WAIT) return undefined;
-        await system.waitTicks(10);
-    }
+    if (!await untilUnseen(() => isInTheWay() || isSeen(changes.visible, SIGHT))) return undefined;
     await slowly(writeLand(dimension, land, changes, kindOf(place).greens));
     return { ...(sign && { sign: mouth ? "opening" : "spike" }), at, ...(mouth && { ahead: mouth.ahead }), room: spot(room.x, room.y, room.z), middle: { x: plan.middle.x + from.x, z: plan.middle.z + from.z }, size: plan.size };
 }
@@ -153,7 +150,7 @@ async function look() {
     for (;;) {
         waiting = waiting.filter((place) => !isCave(recall(place)));
         /** @type {(Place & {soon?: number})[]} */
-        const places = [...waiting, ...await slowly(placesToCome(placesAround, NEAR))], place = places.find(isLeft);
+        const places = [...waiting, ...await slowly(placesToCome(placesAround, NEAR, SIGHT))], place = places.find(isLeft);
         if (!place) return;
         if (await visited(place, place.soon) === undefined) failed.set(keyOf(place), system.currentTick);
     }

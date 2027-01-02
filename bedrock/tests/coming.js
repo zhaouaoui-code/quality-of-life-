@@ -3,8 +3,8 @@ import { GameMode, system } from "@minecraft/server";
 
 /** How far one gets in a tick, in blocks. */
 export const WAYS = { "on foot": 0.216, "at a run": 0.281, "on a horse": 0.6, "with elytra and rockets": 1.65 };
-/** From so far away nobody has asked for the land yet, and the same for somebody who will be much nearer in ten seconds. */
-const START = 460, AHEAD = 200, FAST = 0.35;
+/** From so far away nobody has asked for the land yet, and the same for somebody who will be much nearer in 15 seconds. */
+const START = 460, AHEAD = 300, FAST = 0.35;
 
 /** Somebody comes straight to a place until something is there, and looks at it. Returns what it is, how far away he still was, and how long that took. @param {any} t @param {{x: number, z: number}} place @param {number} speed @param {() => Promise<any>} find what is there, or undefined */
 export async function comeTo(t, place, speed, find) {

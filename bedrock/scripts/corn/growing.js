@@ -4,7 +4,7 @@ import { Dice, mix } from "../ferrite/dice.js";
 import { isSeen, placesToCome } from "../lib/coming.js";
 import { biomeAt } from "../lib/places.js";
 import { slowly } from "../lib/slowly.js";
-import { stayAt } from "../lib/staying.js";
+import { stayAt, untilUnseen } from "../lib/staying.js";
 import { every } from "../lib/ticks.js";
 import { build, clear, packed } from "./building.js";
 import { Ground } from "./ground.js";
@@ -23,8 +23,8 @@ const NEAR = 448;
 const HALF = 96;
 /** When a village can be tried again after its land didn't come, or after somebody looked at it all the time. */
 const LATER = 1200;
-/** No maze appears where somebody sees it, so it waits for so many ticks until nobody looks. What is farther away than that nobody notices. */
-const WAIT = 600, SIGHT = 256;
+/** No maze appears where somebody sees it. What is farther away than that nobody notices. */
+const SIGHT = 256;
 /** A maze should not appear in front of somebody, so it stays so far away from all players. */
 const TOO_NEAR = 40;
 /** How far the leaves of trees reach that stand in the maze. */
@@ -79,10 +79,7 @@ async function grow(village) {
         if (!found) return null;
         plan = found.plan;
         const places = visible(plan, found.felled);
-        for (let n = 0; isSeen(places, SIGHT); n += 10) {
-            if (n >= WAIT) return undefined;
-            await system.waitTicks(10);
-        }
+        if (!await untilUnseen(() => isSeen(places, SIGHT))) return undefined;
         remember(village, { plan });
         clear(dimension, found.felled);
     }
@@ -115,7 +112,7 @@ async function look() {
     waiting ??= unfinished();
     for (const village of waiting) if (await visited(village) !== undefined) waiting = waiting.filter((other) => other !== village);
     for (;;) {
-        const village = (await slowly(placesToCome(villagesAround, NEAR))).find((village) => {
+        const village = (await slowly(placesToCome(villagesAround, NEAR, SIGHT))).find((village) => {
             const known = recall(village);
             return known !== null && !isMaze(known) && system.currentTick - (failed.get(`${village.x} ${village.z}`) ?? -Infinity) >= LATER;
         });

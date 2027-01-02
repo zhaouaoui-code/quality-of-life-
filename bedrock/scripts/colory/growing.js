@@ -33,10 +33,12 @@ const BOTTOM = -58, TOP = 64;
 const FERRITE = 190;
 /** Nobody may be nearer than that when it appears, or see it from farther away. */
 const TOO_NEAR = 24, SIGHT = 160;
+/** From farther away than that, as seen from above, nobody has found a way down to it yet. */
+const DOWN = 64;
 /** How glow lichen says on which side of it the wall is. @type {Record<string, number>} */
 const LICHEN = { "0 -1 0": 1, "0 1 0": 2, "0 0 1": 4, "-1 0 0": 8, "0 0 -1": 16, "1 0 0": 32 };
 /** What is used to fill holes below a dome, if it is right there. */
-const STONES = new Set(["stone", "deepslate", "tuff", "granite", "diorite", "andesite"].map((name) => `minecraft:${name}`));
+const STONES = new Set(["stone", "deepslate", "tuff", "granite", "diorite", "andesite", "packed_ice", "calcite"].map((name) => `minecraft:${name}`));
 /** What falls. Above caves it often hangs in the air until something beside it changes. */
 const LOOSE = new Set(["gravel", "sand", "red_sand"].map((name) => `minecraft:${name}`));
 const CHUNK = 16;
@@ -185,7 +187,7 @@ async function look() {
     /** @param {Place} place */
     const keyOf = ({ x, z }) => `${x} ${z}`;
     for (;;) {
-        const place = (await slowly(placesToCome(placesAround, NEAR))).find((place) => recall(place) === undefined && system.currentTick - (failed.get(keyOf(place)) ?? -Infinity) >= LATER);
+        const place = (await slowly(placesToCome(placesAround, NEAR, DOWN))).find((place) => recall(place) === undefined && system.currentTick - (failed.get(keyOf(place)) ?? -Infinity) >= LATER);
         if (!place) return;
         if (await visited(place, place.soon) === undefined) failed.set(keyOf(place), system.currentTick);
     }

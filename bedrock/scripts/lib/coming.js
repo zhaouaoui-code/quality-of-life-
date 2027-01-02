@@ -9,7 +9,7 @@ import { distance, dot, minus } from "./vectors.js";
 /** How far somebody gets in a tick who walks, and from how far on he comes so fast that it looks ahead of him. Who gets farther than the last was brought there. */
 const WALK = 0.2, FAST = 0.35, FASTEST = 4;
 /** How far ahead it looks then, and how often it looks where somebody is, both in ticks. */
-const AHEAD = 200, OFTEN = 20;
+const AHEAD = 300, OFTEN = 20;
 /** Somebody who is so near hears or notices it, wherever he looks. */
 const TOO_NEAR = 12;
 /** What is farther away from the middle of what he sees than this isn't on his screen: about 75 degrees. */
@@ -33,10 +33,10 @@ function travelers() {
 }
 
 /**
- * All places near players, and near to where those will be soon who are fast. The first is the one that somebody reaches first, `soon` is in how many ticks.
- * @template {Place} P @param {(from: Place, far: number) => Generator<void, P[], void>} placesAround @param {number} far @returns {Generator<void, (P & {soon: number})[], void>}
+ * All places near players, and near to where those will be soon who are fast. The first is the one that somebody sees first, `soon` is in how many ticks.
+ * @template {Place} P @param {(from: Place, far: number) => Generator<void, P[], void>} placesAround @param {number} far @param {number} sight from how far away one sees what grows there @returns {Generator<void, (P & {soon: number})[], void>}
  */
-export function* placesToCome(placesAround, far) {
+export function* placesToCome(placesAround, far, sight) {
     /** @type {Map<string, P & {soon: number}>} */
     const found = new Map();
     for (const { x, z, way } of travelers()) {
@@ -44,7 +44,7 @@ export function* placesToCome(placesAround, far) {
         for (const ticks of isFast ? [0, AHEAD] : [0]) {
             for (const place of yield* placesAround({ x: x + way.x * ticks, z: z + way.z * ticks }, far)) {
                 const key = `${place.x} ${place.z}`, away = Math.hypot(place.x - x, place.z - z);
-                const soon = away / Math.max(WALK, ((place.x - x) * way.x + (place.z - z) * way.z) / (away || 1)), known = found.get(key);
+                const soon = Math.max(0, away - sight) / Math.max(WALK, ((place.x - x) * way.x + (place.z - z) * way.z) / (away || 1)), known = found.get(key);
                 if (!known || soon < known.soon) found.set(key, { ...place, soon });
             }
         }

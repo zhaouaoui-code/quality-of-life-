@@ -14,7 +14,7 @@ function makeLists() {
     const ores = words(["coal", "iron", "copper", "gold", "lapis", "redstone", "diamond", "emerald"].map((ore) => `${ore}_ore deepslate_${ore}_ore`).join(" "));
     const rocks = [...ores, ...words(`
         stone deepslate granite diorite andesite tuff gravel clay sand red_sand sandstone red_sandstone dripstone_block infested_stone infested_deepslate raw_iron_block raw_copper_block sulfur cinnabar
-        dirt coarse_dirt dirt_with_roots grass_block podzol mycelium mud moss_block bedrock quality_of_life:ferrite quality_of_life:colory_seed`)];
+        dirt coarse_dirt dirt_with_roots grass_block podzol mycelium mud moss_block packed_ice calcite bedrock quality_of_life:ferrite quality_of_life:colory_seed`)];
     const ferrite = words("quality_of_life:ferrite");
     // In a ferrite cave this is natural too. Elsewhere somebody put it there, or it belongs to a monster room.
     const cobbled = words("cobblestone mossy_cobblestone cobbled_deepslate");
@@ -24,7 +24,7 @@ function makeLists() {
         [AIR, words("quality_of_life:gremlin_glow")],
         [WATER, words("water flowing_water ice seagrass kelp waterlily bubble_column")], [LAVA, words("lava flowing_lava")],
         [SOFT, words(`
-            pointed_dripstone glow_lichen cave_vines cave_vines_body_with_berries cave_vines_head_with_berries hanging_roots spore_blossom azalea flowering_azalea big_dripleaf small_dripleaf_block moss_carpet vine
+            pointed_dripstone icicle glow_lichen cave_vines cave_vines_body_with_berries cave_vines_head_with_berries hanging_roots spore_blossom azalea flowering_azalea big_dripleaf small_dripleaf_block moss_carpet vine
             short_grass tall_grass fern large_fern red_mushroom brown_mushroom`)],
         [KEEP, words("quality_of_life:iron_ferrite quality_of_life:thermite")],
     ];

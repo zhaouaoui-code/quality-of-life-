@@ -107,6 +107,7 @@ test("corn mazes beside villages", async (t) => {
 }, { ticks: 20 * 60 * 25, alone: true });
 
 test("boulders of old growth taigas are no village", async (t) => {
+    t.hurry();
     const land = ["mega_taiga", "redwood_taiga_mutated"].map((name) => `minecraft:${name}`), found = new Map(), wrong = [];
     const biomeNear = (at, biome, size) => overworld().calculateClosestBiomeFromSeed({ ...at, y: 64 }, biome, { boundingSize: { x: size, y: 128, z: size } });
     // Places for villages that lie in such land, where the game builds none
@@ -171,7 +172,10 @@ test("a corn maze grows by itself, and only one, when two players ride there fro
     for (let n = 0; n < 6 && !maze; n++) {
         place = places.shift();
         const sides = [-1, 1], start = system.currentTick, farNow = () => Math.max(END, START - (system.currentTick - start) * RIDE);
-        const players = sides.map(() => t.player(0, 0, 0, { mode: GameMode.Creative })), ride = () => players.forEach((player, i) => player.teleport({ x: place.x + sides[i] * farNow(), y: 200, z: place.z }, { dimension: overworld() }));
+        const players = sides.map(() => t.player(0, 0, 0, { mode: GameMode.Creative })), ride = () => players.forEach((player, i) => {
+            // They look ahead, and back to where they came from as soon as they are there. As long as they looked at it, no maze would appear.
+            player.teleport({ x: place.x + sides[i] * farNow(), y: 200, z: place.z }, { dimension: overworld(), facingLocation: { x: place.x + (farNow() > END ? 0 : sides[i] * START), y: 64, z: place.z } });
+        });
         for (maze = undefined; maze === undefined || maze?.plan;) {
             ride();
             await t.wait(10);

@@ -16,6 +16,8 @@ import server as bedrock
 ORDER = ("old", "new", "new", "old")
 # What the game itself has in server.properties. The other tests are more patient.
 WATCHDOG = {"script-watchdog-hang-threshold": 10000, "script-watchdog-spike-threshold": 100, "script-watchdog-slow-threshold": 10, "script-watchdog-memory-warning": 100}
+# The game doesn't say how much memory scripts need, only when it is more than this, in megabytes. So one of the runs of the new version asks for half as much.
+MEMORY = (100, 100, 50, 100, 100)
 SECONDS = os.sysconf("SC_CLK_TCK")
 # What is measured, and how many times as much as with the older release the processor may work then. New land has more in it now, and old land should cost next to nothing.
 PARTS = {"compare": {"travel": 2, "standing": 3, "ten directions": 3}, "again": {"at home": 1.5, "there": 1.5, "back": 1.3}}
@@ -33,7 +35,6 @@ def play(server, name, players, profiled=False):
     """Runs the tests once. Returns the lines, and how long the processor worked between two marks. The profiler makes everything slower, so that time doesn't count then."""
     print(f"::group::{name}", flush=True)
     oldworld.let_go()
-    start = time.time()
     process, work = bedrock.Server(server), {}
     players.watch(process)
     for part in PARTS[bedrock.asked_for("speed")]:
@@ -43,15 +44,11 @@ def play(server, name, players, profiled=False):
                 profile(process, server, part)
             if process.wait(f"MARK. {part} ends|TESTS DONE", 300):
                 work[part] = {"processor": round(worked(process.process) - begin, 1), "seconds": round(time.time() - since, 1)}
-                process.say("script watchdog exportstats")
             if profiled and part == "travel":
                 profile(process, server, "nine more come")
     process.wait("TESTS DONE", 300)
     process.stop()
     players.leave()
-    for file in server.rglob("*"):
-        if file.is_file() and "worlds" not in file.parts and file.stat().st_mtime > start:
-            print("FILE", file, file.stat().st_size, file.read_text(errors="replace")[:1500] if "stat" in file.name.lower() or file.suffix == ".json" else "")
     print("::endgroup::", flush=True)
     return process.lines, work
 
@@ -123,7 +120,6 @@ def run(server, commit):
     addons = {"old": oldworld.build_release(commit, work), "new": oldworld.build(oldworld.ROOT, work / "new")}
     file = server / "server.properties"
     text = re.sub(r"(?m)^script-watchdog.*\n", "", file.read_text())
-    file.write_text(text + "".join(f"{key}={value}\n" for key, value in WATCHDOG.items()))
     kind, wrong, lines, results, players = bedrock.asked_for("speed"), [], [], [], oldworld.Players()
     if kind == "again":
         lists = oldworld.put_in(server, addons["old"])
@@ -139,6 +135,7 @@ def run(server, commit):
         lists = oldworld.put_in(server, addons[which])
         oldworld.put_tests(server, lists)
         oldworld.activate(server / "worlds/test", lists)
+        file.write_text(text + "".join(f"{key}={value}\n" for key, value in (WATCHDOG | {"script-watchdog-memory-warning": MEMORY[i]}).items()))
         profiled = i == len(ORDER)
         said, took = play(server, f"{i + 1}: {addons[which].stem}{' with the profiler' if profiled else ''}", players, profiled)
         lines += said
@@ -153,6 +150,7 @@ def run(server, commit):
             if found := re.search(r"Slowdown from .* \((\d+)ms average", line):
                 slow.setdefault(part, []).append(int(found.group(1)))
         print("SPEED", which, "warnings that scripts are slow:", ", ".join(f"{len(times)} after '{part}' ({max(times)} ms at most)" for part, times in slow.items()) or "none")
+        print("SPEED", which, f"needs {'more' if any('High memory' in line for line in said) else 'less'} than {MEMORY[i]} MB for scripts")
         for line in said:
             if "Watchdog" in line and "Slowdown" not in line:
                 print("SPEED", which, line)

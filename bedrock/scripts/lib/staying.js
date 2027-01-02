@@ -4,6 +4,9 @@ import { system, world } from "@minecraft/server";
 
 /** The corner of a chunk. @typedef {{x: number, z: number}} Place */
 
+/** Nothing appears in front of somebody, so it waits for so many ticks until nobody looks, and not that long while others need land too. */
+const WAIT = 600, SHORT = 100;
+
 /** Ticks that it waits for the land, and after how many without any new chunk it asks for it again. */
 const PATIENCE = 2400, STUCK = 200;
 /** All of this add-on begin like that, also those of buildings.js. */
@@ -74,6 +77,15 @@ export const inTurn = (job, soon = 0) => new Promise((done, failed) => {
     queue.push({ when: system.currentTick + soon, start: () => job().then(done, failed) });
     goOn();
 });
+
+/** Waits until nobody looks. Returns whether nobody does now. @param {() => boolean} isWatched */
+export async function untilUnseen(isWatched) {
+    for (let n = 0; isWatched(); n += 10) {
+        if (n >= (queue.length ? SHORT : WAIT)) return false;
+        await system.waitTicks(10);
+    }
+    return true;
+}
 
 /** Keeps the land around a place loaded while something is done there. Nothing is done if it doesn't come. @param {Place & {y?: number}} at @param {() => Promise<void>} job @param {number} [half] how far to each side, in blocks @param {number} [soon] see inTurn() */
 export const stayAt = (at, job, half = 32, soon = 0) => inTurn(async () => {
