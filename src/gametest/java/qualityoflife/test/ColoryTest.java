@@ -327,7 +327,7 @@ public class ColoryTest {
 			for (LevelHeightAccessor height : List.of(LevelHeightAccessor.create(noise.minY(), noise.height()), LevelHeightAccessor.create(0, 48))) {
 				Colories.Found colories = Colories.in(new Structures.World(level, world.generator(), world.random(), world.seed(), height), 1);
 				found.put(key.identifier().getPath() + " up to " + height.getMaxY(), colories.starts().size());
-				helper.assertTrue(colories.starts().stream().map(start -> start.getBoundingBox()).noneMatch(box -> height.isOutsideBuildHeight(box.minY()) && height.isOutsideBuildHeight(box.maxY())), "One is outside of " + key.identifier());
+				helper.assertTrue(colories.starts().stream().map(start -> ColoryPiece.of(start).getBoundingBox()).noneMatch(box -> height.isOutsideBuildHeight(box.minY()) || height.isOutsideBuildHeight(box.maxY())), "One is partly outside of " + key.identifier());
 			}
 		}
 

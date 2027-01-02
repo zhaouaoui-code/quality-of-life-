@@ -39,7 +39,8 @@ public class ColoryStructure extends Structure implements Findable {
 
 	/** So far to each side of the chunk in which it starts it looks for a wall, in blocks. The distance between two such chunks keeps two of them at least 300 blocks apart. */
 	private static final int REACH = 48;
-	private static final int LOWEST = -50;
+	/** So far above the bottom of the world, where there is only lava and bedrock. In the Overworld that is at a height of -50. */
+	private static final int BOTTOM = 14;
 	/** Except for ferrite caves, which are high up in mountains. */
 	private static final int HIGHEST = 50;
 	/** There is at least so much above the cave that it isn't just a dent in the ground. */
@@ -109,7 +110,7 @@ public class ColoryStructure extends Structure implements Findable {
 		long seed = context.random().nextLong();
 		ChunkPos chunk = context.chunkPos();
 
-		try (LandAhead land = new LandAhead(context, generator, new BoundingBox(chunk.getMiddleBlockX() - REACH, LOWEST, chunk.getMiddleBlockZ() - REACH, chunk.getMiddleBlockX() + REACH, HIGHEST, chunk.getMiddleBlockZ() + REACH))) {
+		try (LandAhead land = new LandAhead(context, generator, new BoundingBox(chunk.getMiddleBlockX() - REACH, context.heightAccessor().getMinY() + BOTTOM, chunk.getMiddleBlockZ() - REACH, chunk.getMiddleBlockX() + REACH, HIGHEST, chunk.getMiddleBlockZ() + REACH))) {
 			Rooms rooms = new Rooms(land);
 			List<ColorySites.Site> sites = rooms.findSites(seed);
 
