@@ -43,13 +43,22 @@ restartTest("spores, which nobody finds any more, and a hut whose chests nobody 
         await t.until(() => t.dropped(`${Q}${kind}_spore_ball`) === 1, 60, `no ball out of an old ${kind} spore`);
     }
     for (const item of t.entities(`${M}item`)) item.remove();
-    const found = [], dropped = (thing) => KINDS.map((kind) => t.dropped(`${Q}${kind}_${thing}`));
-    for (const { x, y, z } of t.dimension.getBlocks(new BlockVolume(t.at(-13, -1, -13), t.at(13, 20, 13)), { includeTypes: [`${M}chest`] }).getBlockLocationIterator()) {
-        t.dimension.runCommand(`setblock ${x} ${y} ${z} air destroy`);
-        await t.wait(3);
-        found.push([...dropped("spore_ball"), ...dropped("spores")]);
-        for (const item of t.entities(`${M}item`)) item.remove();
-    }
-    t.log("balls of each kind in the chests, and then spores", found);
-    t.ok(found.length === 3 && found.every(([brown, red, ...others]) => [brown, red].every((n) => n >= 3 && n <= 6) && !others.some(Boolean)), "what is in the chests");
+    /** How many balls of each kind, and then spores, fall out of each block of a type in the hut. */
+    const breakAll = async (type) => {
+        const found = [], dropped = (thing) => KINDS.map((kind) => t.dropped(`${Q}${kind}_${thing}`));
+        for (const { x, y, z } of t.dimension.getBlocks(new BlockVolume(t.at(-13, -1, -13), t.at(13, 20, 13)), { includeTypes: [type] }).getBlockLocationIterator()) {
+            t.dimension.runCommand(`setblock ${x} ${y} ${z} air destroy`);
+            await t.wait(3);
+            found.push([...dropped("spore_ball"), ...dropped("spores")]);
+            for (const item of t.entities(`${M}item`)) item.remove();
+        }
+        t.log("balls of each kind, and then spores, in", type, found);
+        return found;
+    };
+    const chests = await breakAll(`${M}chest`);
+    t.ok(chests.length === 3 && chests.every(([brown, red, ...others]) => [brown, red].every((n) => n >= 3 && n <= 6) && !others.some(Boolean)), "what is in the chests");
+    // Huts of the old version had two spores on a shelf, and those that stand already keep them
+    const shelves = await breakAll(`${M}dark_oak_shelf`);
+    t.equal(shelves.filter((things) => things.some(Boolean)).join(" and "), "1,0,0,0,1,1,0,0", "what is on the shelves");
+    t.equal(shelves.length, 3, "shelves");
 }, { times: 2, ticks: 4800 });
