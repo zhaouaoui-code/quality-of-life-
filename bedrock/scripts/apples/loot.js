@@ -16,6 +16,8 @@ const ITEM = "minecraft:item", CART = "minecraft:chest_minecart", VAULT = "minec
 const CHESTS = new Set(["minecraft:chest", "minecraft:trapped_chest", "minecraft:barrel"]);
 /** What puts things into the chest beside it. */
 const FEEDERS = new Set(["minecraft:hopper", "minecraft:dropper", "minecraft:crafter"]);
+/** More stacks than this never come from there in one moment. */
+const FED = 10;
 /** So far above the middle of a vault its loot appears. */
 const ABOVE_VAULT = 0.575;
 /** In the middle of some ancient cities the game puts a golden apple into a chest without any loot table, always into this slot. The chest stands so far in front of the big frame and so far below it, and there is only one in a city. */
@@ -47,8 +49,8 @@ export function fill(chest) {
     const box = chest.isValid ? boxOf(chest) : undefined;
     if (!box) return;
     const stacks = Array.from({ length: box.size }, (_, slot) => box.getItem(slot)), found = stacks.filter((stack) => stack);
-    // A hopper may have put a golden apple into an empty chest in this moment. It uses the first slots, and loot lies anywhere
-    const isFilledInOrder = found.length < box.size && stacks.slice(0, found.length).every((stack) => stack);
+    // A hopper may have put a golden apple into an empty chest in this moment. It uses the first slots, and loot lies anywhere, or in nearly all of them
+    const isFilledInOrder = found.length <= FED && stacks.slice(0, found.length).every((stack) => stack);
     if (isFilledInOrder && mayBeFed(chest, box) || found.some((stack) => APPLES.includes(stack?.typeId ?? ""))) return;
     for (const stack of found) {
         const type = COUNTERPARTS.get(stack?.typeId), slot = type ? freeSlot(box) : undefined;
