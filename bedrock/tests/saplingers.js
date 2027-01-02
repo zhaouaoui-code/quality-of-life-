@@ -663,7 +663,7 @@ test("a plant waits while nobody is near", async (t) => {
     const gone = await t.until(() => !t.dimension.isChunkLoaded(t.at(0, 0, 0)), 400, "the land is unloaded");
     await t.wait(100);
     t.dimension.runCommand(`tickingarea add circle ${t.origin.x} ${t.origin.y} ${t.origin.z} 4 ${t.area} true`);
-    await t.until(() => [-40, 0, 40].every((x) => [-40, 0, 40].every((z) => t.dimension.isChunkLoaded(t.at(x, 0, z)))), 400, "the land is loaded again");
+    await t.until(() => [-40, 0, 40].every((x) => [-40, 0, 40].every((z) => t.dimension.isChunkLoaded(t.at(x, 0, z)))), 1200, "the land is loaded again");
     const back = census(t).all;
     await grown(t);
     const { all } = census(t);

@@ -34,7 +34,10 @@ const TOO_NEAR = 40;
 /** How far the leaves of trees reach that stand in the maze. */
 const CROWN = 8, TALLEST = 34;
 /** Huts of earth look like hills, and rooms below the grass like land. Who lives in one has some of these there, and no maze comes so near to them, in blocks: beside, below the lowest ground and above the highest. */
-const HOME = ["chest", "barrel", "bed", "crafting_table", "furnace", "lit_furnace", "torch", "wooden_door", "spruce_door", "ladder"], BESIDE = 5, BELOW = 3, ABOVE = 6;
+const HOME = [
+    "chest", "barrel", "bed", "crafting_table", "furnace", "lit_furnace", "torch", "lantern", "campfire", "ladder",
+    ...["wooden", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak", "poplar"].map((wood) => `${wood}_door`),
+], BESIDE = 5, BELOW = 5, ABOVE = 6;
 
 const overworld = () => world.getDimension("overworld");
 

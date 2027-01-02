@@ -524,6 +524,9 @@ test("holding the button with a pan with metal", async (t) => {
         }
         t.fill(0, 0, 0, 0, 0, 3, "minecraft:air");
         await t.wait(10);
+        // The metal of a pan that is gone lies there, and rolls to them now and then
+        for (const item of t.entities("minecraft:item")) item.remove();
+        container(player).clearAll();
     }
     // and doesn't empty it at once
     await holdFilled(t, player, [0, 0, 3, 0, 0]);

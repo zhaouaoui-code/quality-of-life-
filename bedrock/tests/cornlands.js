@@ -352,10 +352,14 @@ test("villagers don't stay in a corn maze for good", async (t) => {
     });
 }, { ticks: 4500, alone: true });
 
+/** @param {import("@minecraft/server").Block | undefined} block */
+const isEarth = (block) => ["minecraft:grass_block", "minecraft:dirt", "minecraft:coarse_dirt", "minecraft:podzol"].includes(block?.typeId);
+
 test("no maze grows in land that is older than the add-on, or where somebody has built everywhere", async (t) => {
     for (const how of ["old", "built", "lived in"]) {
-        const place = await nextNew(t);
-        let marks = 0;
+        let place = await nextNew(t), marks = 0;
+        // Without the chests there would be a maze
+        while (how === "lived in" && !(await ask(t, "why", { place })).why.free) place = await nextNew(t);
         t.log(how, place);
         const planks = [];
         await visit(t, place, HALF, async (dimension) => {
@@ -370,10 +374,11 @@ test("no maze grows in land that is older than the add-on, or where somebody has
                         t.equal(mark.permutation.getState("infiniburn_bit"), false, "bedrock without the mark");
                     } else {
                         const top = dimension.getTopmostBlock({ x, z }).above();
-                        top.setType(how === "built" ? "minecraft:oak_planks" : "minecraft:chest");
-                        planks.push(top.location);
-                        // From above this looks like a little hill
-                        if (how === "lived in") top.above().setType("minecraft:dirt");
+                        // From above nobody sees what is below the grass
+                        const at = how === "built" ? top : [1, 2, 3].map((deep) => top.below(deep)).find(isEarth)?.below();
+                        if (!at) continue;
+                        at.setType(how === "built" ? "minecraft:oak_planks" : "minecraft:chest");
+                        planks.push(at.location);
                     }
                 }
                 await t.wait(1);
@@ -385,7 +390,6 @@ test("no maze grows in land that is older than the add-on, or where somebody has
         await visit(t, place, HALF, async (dimension) => {
             t.equal(grownAt(place), 0, "blocks of corn");
             t.equal(planks.filter((at) => dimension.getBlock(at)?.typeId !== (how === "built" ? "minecraft:oak_planks" : "minecraft:chest")).length, 0, "blocks that are gone");
-            t.equal(planks.filter((at) => how === "lived in" && dimension.getBlock(at)?.above()?.typeId !== "minecraft:dirt").length, 0, "roofs that are gone");
         });
     }
 }, { ticks: 20 * 60 * 5, alone: true });

@@ -31,7 +31,10 @@ const GRAVITY = 0.08, DRAG = 0.98, AIR_DRAG = 0.91;
 const GROUND_DRAG = 0.546;
 
 world.afterEvents.entitySpawn.subscribe(({ entity, cause }) => {
-    if (entity.isValid && entity.typeId === TYPE && cause !== EntityInitializationCause.Loaded) matchForest(entity, 20);
+    if (!entity.isValid || entity.typeId !== TYPE || cause === EntityInitializationCause.Loaded) return;
+    matchForest(entity, 20);
+    // Now and then that is lost again in the moment when somebody appears
+    system.runTimeout(() => matchForest(entity, 0), 5);
 });
 
 /** Grazes of a pale garden are pale. @param {Entity} entity @param {number} tries */
