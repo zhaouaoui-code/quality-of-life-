@@ -98,21 +98,18 @@ function plan({ seen, fill }, number, shape, place) {
         put(below && STONES.has(below.typeId) ? below.typeId : at.y < 0 ? "minecraft:deepslate" : "minecraft:stone", at);
     };
     for (const block of fill) if (!types.has(nameOf(block))) putRock(place(block));
-    const isFilled = new Set([...types.keys(), ...fill.map(nameOf)]), /** @type {Set<string>} */ isHollowBelow = new Set();
+    const isFilled = new Set([...types.keys(), ...fill.map(nameOf)]);
     for (const [x, , z] of shape.ground) {
         let y = -1;
         while (isFilled.has(nameOf([x, y, z]))) y--;
         const hanging = [];
         let block = overworld().getBlock(place([x, y, z]));
         for (; block && LOOSE.has(block.typeId); block = block.below()) hanging.push(block.location);
-        if (isRock(block?.typeId)) continue;
-        hanging.forEach(putRock);
-        if (!hanging.length) isHollowBelow.add(nameOf([x, -1, z]));
+        if (!isRock(block?.typeId)) hanging.forEach(putRock);
     }
     for (const [name, type] of types) {
         const at = place(/** @type {Block} */ (name.split(" ").map(Number)));
-        // Gravel would fall into a cave below
-        put(madeOf(type === "gravel" && isHollowBelow.has(name) ? "cobblestone" : type, at.y), at);
+        put(madeOf(type, at.y), at);
     }
     all.set("minecraft:air", shape.hollow.map(place));
     return all;

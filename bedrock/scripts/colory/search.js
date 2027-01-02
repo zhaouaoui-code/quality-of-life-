@@ -230,10 +230,13 @@ function fit(view, shape) {
     /** @type {Place[]} */
     const fill = [];
     for (const [x, , z] of ground) {
-        for (let y = -1; !isSolid(view.kind(x, y, z)); y--) {
+        let y = -1;
+        for (; !isSolid(view.kind(x, y, z)); y--) {
             if (y < -DEEPEST) return undefined;
             fill.push([x, y, z]);
         }
+        // Its floor is never the ceiling of a cave below
+        if (y === -1 && !isSolid(view.kind(x, -2, z))) fill.push([x, -2, z]);
     }
     if (fill.length > MOST_FILL) return undefined;
     let covered = 0, columns = 0;

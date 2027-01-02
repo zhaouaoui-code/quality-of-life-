@@ -27,7 +27,7 @@ They are pretty rare: about one in every 600 x 600 blocks, and never two within 
 - They stay away from water and lava, and from mineshafts, geodes, trial chambers, the deep dark and everything else that somebody built.
 - Only land that nobody has explored yet has them.
 
-With cheats on, `/quality_of_life:colory` (or `/colory`) brings you to the floor of the cave in front of the nearest one, and lets you see in the dark for 30 seconds. If nobody was around there before, this takes a few seconds, and sometimes up to a minute. After 2 minutes without any it stops and says how far it has looked. Use it again and it goes on from there. In a flat world it only takes a few seconds to say that there are none.
+With cheats on, `/quality_of_life:colory` (or `/colory`) brings you to the floor of the cave in front of the nearest one, and lets you see in the dark for 30 seconds. If nobody was around there before, this takes a few seconds, and sometimes a minute or more. After 2 minutes without any it stops and says how far it has looked. Use it again and it goes on from there. In a flat world it only takes a few seconds to say that there are none.
 
 ## Different from Java
 

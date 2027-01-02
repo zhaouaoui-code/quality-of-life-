@@ -27,9 +27,9 @@ const letGo = (t) => t.dimension.runCommand(`tickingarea remove ${t.area}`);
 
 /** Where a test has its cave. The add-on has places of its own in this land, and would use up the hidden blocks where one of them overlaps with it. */
 async function freeLand(t) {
-    const start = { x: t.origin.x, z: 1400 + 700 * (t.index % 3) }, { places } = await ask(t, "places", { from: start, far: 700 });
+    const start = { x: t.origin.x, z: 1400 + 704 * (t.index % 3) }, { places } = await ask(t, "places", { from: start, far: 700 });
     const found = [0, 16, -16, 32, -32, 48, -48, 64, -64].flatMap((dx) => Array.from({ length: 20 }, (_, n) => ({ x: start.x + dx, z: start.z + 16 * n })))
-        .find(({ x, z }) => places.every(([a, c]) => Math.abs(a - x + 8) >= 2 * HALF || Math.abs(c - z + 8) >= 2 * HALF));
+        .find(({ x, z }) => places.every(([a, c]) => Math.abs(a - x + 8 - t.aside) >= 2 * HALF || Math.abs(c - z + 8) >= 2 * HALF));
     t.ok(found, "there is no free land");
     return found;
 }
@@ -38,8 +38,8 @@ async function freeLand(t) {
  * half: how wide it is to each side. aside: how far the marked land is moved to the side */
 async function cave(t, { floor = 20, half = 20, aside = 0, rock = floor < 0 ? "minecraft:deepslate" : "minecraft:stone", isMarked = () => true } = {}) {
     letGo(t);
-    t.origin = { ...await freeLand(t), y: floor };
     t.aside = aside;
+    t.origin = { ...await freeLand(t), y: floor };
     await keep(t, HALF + Math.abs(aside));
     await land(t, true);
     for (let x = -56; x < 40; x += 32) for (let z = -56; z < 40; z += 32) {
@@ -128,6 +128,15 @@ for (const [floor, rock] of [[20], [-20], [-2], [10, "quality_of_life:ferrite"]]
     await t.until(() => floorCells.every(([x, y, z]) => t.dimension.getLightLevel({ x, y, z }) > 0), 40, "there is some light in every corner");
     await t.wait(100);
     t.equal(inspect(dome).wrong.join("; "), "", "what is wrong after a while");
+}, { ticks: 2400 });
+
+test("a Colory right above another cave", async (t) => {
+    await cave(t);
+    t.fill(-14, -6, -2, -10, -2, 2, "minecraft:air");
+    const dome = await visited(t);
+    t.ok(dome && t.relative(dome.at).x === -12 && t.relative(dome.at).z === 0, "it is not above the other cave");
+    t.equal(inspect(dome).wrong.join("; "), "", "what is wrong with it");
+    t.equal(t.count(-14, -2, -2, -10, -2, 2, "minecraft:air"), 0, "holes below its floor");
 }, { ticks: 2400 });
 
 test("nobody gets through the wall of a closed Colory", async (t) => {

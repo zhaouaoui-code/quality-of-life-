@@ -102,9 +102,11 @@ export function inspect({ at, turn, feet }) {
     const xs = hollow.map(([x]) => x), ys = hollow.map(([, y]) => y), zs = hollow.map(([, , z]) => z), size = [xs, ys, zs].map((all) => Math.max(...all) - Math.min(...all) + 1);
     if (Math.min(size[0], size[2]) < 8 || Math.max(size[0], size[2]) > 10 || size[1] !== 5) wrong.push(`${size} inside`);
 
-    // One layer: no more of the dark stone near to it than in the shell. A geode is never that near.
-    const allBasalt = [...types].filter(([key, type]) => type === "smooth_basalt" && key.split(" ").every((n, axis) => Math.abs(Number(n) - [at.x, at.y, at.z][axis]) <= 8)).length, inShell = shell.filter((place) => typeAt(place) === "smooth_basalt").length;
-    if (allBasalt !== inShell) wrong.push(`${allBasalt} smooth basalt around, but ${inShell} in its one layer`);
+    // One layer: no more of the dark stone right outside
+    for (const place of shell) for (const side of SIDES) {
+        const next = plus(place, side);
+        if (typeAt(next) === "smooth_basalt" && !seen.has(name(...next))) wrong.push(`a second layer of smooth basalt at ${next}`);
+    }
     for (const [x, y, z] of hollow) if (typeAt([x, y, z]) === "glow_lichen" && !isHeld(dimension.getBlock({ x, y, z }))) wrong.push(`glow lichen at ${[x, y, z]} holds on to nothing`);
     // Nothing hangs in the air
     for (const [x, y, z] of shell) if (!shell.some(([a, b, c]) => a === x && c === z && b === y - 1) && !hollow.some(([a, b, c]) => a === x && c === z && b === y - 1) && isOpen([x, y - 1, z])) wrong.push(`nothing below ${[x, y, z]}`);
