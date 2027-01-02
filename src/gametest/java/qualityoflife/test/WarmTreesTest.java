@@ -269,20 +269,23 @@ public class WarmTreesTest {
 		BlockPos base = helper.absolutePos(BlockPos.ZERO).atY(240);
 		long fewest = Long.MAX_VALUE;
 		long most = 0;
+		long all = 0;
 
 		for (int i = 0; i < 100; i++) {
 			Map<BlockPos, BlockState> plant = plan(helper, SaplingerType.COFFEE, base);
 			long leaves = count(plant, state -> state.is(CoffeeWood.LEAVES));
 			fewest = Math.min(fewest, leaves);
 			most = Math.max(most, leaves);
+			all += leaves;
 			int top = plant.keySet().stream().mapToInt(pos -> pos.getY() - base.getY() + 1).max().orElseThrow();
 			int reach = plant.keySet().stream().mapToInt(pos -> Math.max(Math.abs(pos.getX() - base.getX()), Math.abs(pos.getZ() - base.getZ()))).max().orElseThrow();
 			helper.assertTrue(top >= 14 && top <= 18 && reach >= 7 && reach <= 10, "It is " + top + " blocks high and reaches " + reach + " blocks to a side");
 			helper.assertTrue(count(plant, state -> !state.is(CoffeeWood.LEAVES) && !state.is(CoffeeWood.LOG) && !state.is(CoffeeWood.WOOD)) == 0, "Something else is in it");
 		}
 
-		System.out.println("COFFEE saplingers grow " + fewest + " to " + most + " leaves");
-		helper.assertTrue(fewest >= 250 && most <= 400, fewest + " to " + most + " leaves");
+		System.out.println("COFFEE saplingers grow " + fewest + " to " + most + " leaves, " + all / 100 + " on average");
+		// Of 5500 trees the smallest had 319 and the largest 403.
+		helper.assertTrue(fewest >= 300 && most <= 420 && all >= 340 * 100 && all <= 370 * 100, fewest + " to " + most + " leaves, " + all / 100 + " on average");
 		helper.succeed();
 	}
 

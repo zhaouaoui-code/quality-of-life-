@@ -590,6 +590,7 @@ public class CornMazeTest {
 	@GameTest(maxTicks = 500)
 	public void nobodyIsLedOverAField(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
+		Map<Boolean, CornMazePiece> mazes = new LinkedHashMap<>();
 		Map<Boolean, List<Mob>> mobs = new LinkedHashMap<>();
 		Set<Mob> led = new HashSet<>();
 		List<ChunkPos> chunks = new ArrayList<>();
@@ -608,19 +609,16 @@ public class CornMazeTest {
 			}
 
 			ChunkPos.rangeClosed(ChunkPos.containing(ground), 3).forEach(chunks::add);
-			mobs.put(isCut, putIdle(level, maze));
+			mazes.put(isCut, maze);
 		}
 
 		chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), true));
-		// They want nothing of their own, so whoever gets a way has it from the guide. Animals of this land may push them about.
-		helper.startSequence().thenExecuteFor(200, () -> mobs.values().stream().flatMap(List::stream).filter(mob -> isLed(mob) || mob.getNavigation().isInProgress()).forEach(led::add)).thenExecute(() -> {
+		// The upper half of the corn falls a moment later, and until then it still is a maze.
+		helper.startSequence().thenExecuteAfter(5, () -> mazes.forEach((isCut, maze) -> mobs.put(isCut, putIdle(level, maze))))
+				// They want nothing of their own, so whoever gets a way has it from the guide. Animals of this land may push them about.
+				.thenExecuteFor(200, () -> mobs.values().stream().flatMap(List::stream).filter(mob -> isLed(mob) || mob.getNavigation().isInProgress()).forEach(led::add)).thenExecute(() -> {
 			Map<Boolean, List<String>> names = new LinkedHashMap<>();
 			mobs.forEach((isCut, all) -> names.put(isCut, all.stream().filter(led::contains).map(mob -> mob.getType().toShortString()).toList()));
-			Mob villager = mobs.get(true).getFirst();
-			System.out.println("CORN beside the field where a maze was there are " + level.getEntitiesOfClass(Mob.class, villager.getBoundingBox().inflate(64.0)).stream().filter(mob -> mob != villager)
-					.collect(Collectors.groupingBy(mob -> mob.getType().toShortString(), TreeMap::new, Collectors.counting())) + ", and the villager at " + villager.position() + " wants to go to "
-					+ villager.getBrain().getMemory(MemoryModuleType.WALK_TARGET).map(target -> target.getTarget().currentPosition().toString()) + ", it looks at " + villager.getBrain().getMemory(MemoryModuleType.LOOK_TARGET).map(Object::toString)
-					+ ", the nearest villager is " + level.getEntitiesOfClass(Villager.class, villager.getBoundingBox().inflate(64.0)).stream().filter(mob -> mob != villager).mapToDouble(mob -> mob.distanceTo(villager)).min());
 			mobs.values().forEach(all -> all.forEach(Mob::discard));
 			chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
 			helper.assertTrue(names.get(false).size() == 3, "Of those in a maze without ears only these are led: " + names.get(false));
