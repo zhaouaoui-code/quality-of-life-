@@ -135,6 +135,7 @@ test("a real player dashes", async (t) => {
         await t.wait(10);
     }
     t.set(1, 0, 1, "minecraft:air");
+    await start();
     // Early presses
     tell("listen");
     real.runCommand("scriptevent quality_of_life:dash_rest 30");

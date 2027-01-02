@@ -1737,7 +1737,7 @@ test("why there is no dash", async (t) => {
     hungerOf(player).setCurrentValue(20);
     player.teleport(t.at(0.5, 24, 0.5), { rotation: { x: 0, y: 0 } });
     player.addEffect("slow_falling", 200, { showParticles: false });
-    await t.wait(2);
+    await t.wait(10);
     player.useItemInSlot(0);
     await t.wait(14);
     rest(player, 0);
@@ -1842,9 +1842,9 @@ test("taken somewhere else in the middle of a dash", async (t) => {
         husk.remove();
         await t.wait(4);
     }
-    // To another dimension. Nobody is left here then, and whoever has no name would be gone
+    // To another dimension. Without anybody else here the husk would be gone then
+    await fighter(t, { x: 12, z: 12 });
     const husk = still(t, "husk", 0, 5);
-    husk.nameTag = "husk";
     shown.length = 0;
     let taken = false;
     await dash(t, player, { ticks: 20, each: () => {
