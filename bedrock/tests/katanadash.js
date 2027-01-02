@@ -1686,6 +1686,8 @@ test("angry piglins and somebody who wears gold", async (t) => {
             }
             last.removeEffect("slowness");
             last.removeEffect("weakness");
+            // Otherwise the others are in its way, and get the blows
+            last.teleport(t.at(2.5, 0, 0.5));
             dress(player, undefined);
             await t.until(() => lossOf(player) > 0, 200, "a blow");
             last.addEffect("slowness", 20000, { amplifier: 250, showParticles: false });

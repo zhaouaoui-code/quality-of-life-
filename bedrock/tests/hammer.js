@@ -914,7 +914,9 @@ test("from above the highest block", async (t) => {
     const fly = async () => {
         const way = [];
         await press(t, player);
-        t.equal(upThere().length, 1, "it flies");
+        const there = upThere();
+        if (there.length !== 1) t.log("hammers up there", there.map((entity) => [entity.id, t.relative(entity.location)]), "players", t.dimension.getPlayers().map((other) => [other.name, t.relative(other.location), describe(inSlot(other))]), "tick", system.currentTick, "in hand", describe(inSlot(player)));
+        t.equal(there.length, 1, "it flies");
         await t.until(() => {
             for (const { location } of upThere()) way.push(t.relative(location));
             return inSlot(player);

@@ -875,7 +875,9 @@ async function each(t, cases) {
         const moved = (await Promise.all(players.map((player, n) => letDown(t, player, [mobs[n]], () => mobs[n].isValid && mobs[n].teleport(t.at(-31.5 + n * 16, 0, 2.5)))))).map(([one]) => one);
         for (const [n, [type, how]] of some.entries()) t.log(type, how, moved[n], "moves", shoved.get(players[n].id));
         for (const [n, [type, how]] of some.entries()) {
-            const { far, left, lost } = moved[n];
+            const { left, lost } = moved[n];
+            // A bee flies, so now and then it goes up more than away
+            const far = type === "bee" ? Math.hypot(moved[n].far, moved[n].up) : moved[n].far;
             // Once more, until it stays there
             if (left) {
                 todo.push(some[n]);
