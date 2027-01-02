@@ -82,9 +82,18 @@ export function* findLost() {
             seen.add(one.id);
             if (system.currentTick - since < LONG || isWatched(one.dimension, one.location) || isWatched(one.dimension, maze.feet) || !isLost(maze, one)) continue;
             // If he goes in again at once, he has as much time as before
-            if (bringOut(one, maze)) inside.delete(one.id);
+            const before = one.location, tell = (/** @type {string} */ when) => one.isValid && console.info(`[LOST] ${one.typeId} ${one.id} ${when} ${JSON.stringify(one.location)} was at ${JSON.stringify(before)} tick ${system.currentTick}`);
+            const isOut = bringOut(one, maze);
+            tell(`brought ${isOut}`);
+            system.runTimeout(() => void tell("1 later"), 1);
+            system.runTimeout(() => void tell("20 later"), 20);
+            if (isOut) inside.delete(one.id);
         }
         yield;
     }
-    for (const id of inside.keys()) if (!seen.has(id)) inside.delete(id);
+    for (const id of inside.keys()) if (!seen.has(id)) {
+        const one = world.getEntity(id);
+        console.info(`[LOST] forgot ${id} ${one?.typeId} at ${JSON.stringify(one?.location)} since ${inside.get(id)} tick ${system.currentTick}`);
+        inside.delete(id);
+    }
 }

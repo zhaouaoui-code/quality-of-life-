@@ -5,7 +5,7 @@ import { visit } from "./ferriteland.js";
 import { test } from "./harness.js";
 
 /** How far from the middle of the world it looks, how long that may take in milliseconds, and how many mazes are written down. */
-const FAR = 9000, TIME = 14 * 60 * 1000, PICTURES = 4;
+const FAR = 9000, TIME = 60 * 1000, PICTURES = 4;
 const HALF = 96, LOW = 50, TOP = 160;
 const round = (n) => Math.round(n * 10) / 10;
 /** What grew in the first test, and the villages where nobody was, for the others. @type {{place: {x: number, z: number}, maze: any}[]} */
@@ -195,7 +195,7 @@ test("villagers don't stay in a corn maze for good", async (t) => {
     const [{ maze }] = grown, player = t.player(0, 0, 0, { mode: GameMode.Creative }), isInside = ({ location }) => Math.abs(location.x - maze.middle.x - 0.5) < 12.5 && Math.abs(location.z - maze.middle.z - 0.5) < 12.5;
     player.teleport({ x: maze.middle.x + 40, y: maze.middle.y + 30, z: maze.middle.z }, { dimension: overworld() });
     await visit(t, maze.middle, 48, async () => {
-        const all = ["villager_v2", "villager_v2", "iron_golem", "cat"].map((type, i) => overworld().spawnEntity(`minecraft:${type}`, { x: maze.middle.x - 0.5 + i % 2 * 2, y: maze.middle.y + 1, z: maze.middle.z - 0.5 + (i >> 1) * 2 }));
+        const all = ["villager_v2", "villager_v2", "iron_golem", "cat", "villager_v2", "villager_v2", "iron_golem", "cat", "villager_v2", "villager_v2", "iron_golem", "cat"].map((type, i) => overworld().spawnEntity(`minecraft:${type}`, { x: maze.middle.x - 0.5 + i % 2 * 2, y: maze.middle.y + 1, z: maze.middle.z - 0.5 + (i >> 1 & 1) * 2 }));
         // And some who don't walk, everywhere in the maze
         const ways = [], { x, z } = maze.middle;
         for (let a = x - 12; a <= x + 12; a++) for (let c = z - 12; c <= z + 12; c++) {
@@ -225,6 +225,7 @@ test("villagers don't stay in a corn maze for good", async (t) => {
         t.log("how many of 4 were in the maze every 5 seconds", counts, "the one with a name", isInside(named), "the one beside a table", isInside(atHome));
         const stood = still.filter(isLost), walked = left();
         t.log(still.length, "stood still,", stood.length, "of them are still there", stood.map(at), "and so many are beside the table", [...still, ...all].filter((one) => one.isValid && isInside(one) && !isLost(one)).length);
+        for (const one of all) t.log(one.typeId, one.id, one.isValid, out.has(one.id));
         for (const one of walked) {
             const [x, y, z] = [one.location.x, one.location.y, one.location.z].map(Math.floor), near = new BlockVolume({ x: x - 3, y, z: z - 3 }, { x: x + 3, y: y + 1, z: z + 3 });
             t.log(one.typeId, "is still at", at(one), "around him", [...new Set([...overworld().getBlocks(near, {}, true).getBlockLocationIterator()].map((place) => overworld().getBlock(place).typeId))]);
