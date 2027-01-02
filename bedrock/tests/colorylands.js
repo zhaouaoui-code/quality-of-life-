@@ -2,18 +2,20 @@
 import { GameMode, system, world } from "@minecraft/server";
 import { dump } from "./coloryland.js";
 import { ask, guestsOf, inspect, isJock, overworld, wildLichen } from "./colorytools.js";
-import { visit } from "./ferriteland.js";
+import { ask as askFerrite, visit } from "./ferriteland.js";
 import { test } from "./harness.js";
 
 const SQUARE = 19 * 16;
 const round = (n) => Math.round(n * 10) / 10;
 /** How long it may take to look for them, in milliseconds. */
-const TIME = 4 * 60 * 1000;
+const TIME = 3 * 60 * 1000;
 const PICTURES = 5;
 
 test("bench", async (t) => {
     const { places } = await ask(t, "places", { from: { x: 0, z: 0 }, far: 2400 });
-    for (const [x, z] of places.slice(0, 14)) await ask(t, "bench", { place: { x, z } });
+    for (const [x, z] of places.slice(14, 24)) await ask(t, "bench", { place: { x, z } });
+    const { places: caves } = await askFerrite(t, "places", { from: { x: 420, z: 3300 }, far: 3000 });
+    for (const [x, z] of caves.slice(0, 5)) await ask(t, "bench2", { place: { x, z } });
 }, { ticks: 20 * 60 * 20, alone: true });
 
 test("colories in real land", async (t) => {

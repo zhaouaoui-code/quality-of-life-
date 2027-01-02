@@ -1,6 +1,7 @@
 // Reads a piece of the world into plain numbers, and writes a cave back into it.
-import { BlockVolume, ListBlockVolume } from "@minecraft/server";
+import { ListBlockVolume } from "@minecraft/server";
 import { known } from "../gremlins/grounds.js";
+import { readCells } from "../lib/cells.js";
 import { add, middle } from "../lib/vectors.js";
 import { AIR, BUILT, CAVE, COBBLE, DECOR, FERRITE, GRASS, IRON, LAID, LAVA, LEAVES, LOG, Land, MOSS, MOSSY, ORE, ORES, PETALS, PLANT, POOL, ROCK, SOFT, SOIL, STRANGE, THERMITE, VINE, WATER } from "./land.js";
 
@@ -39,60 +40,21 @@ function makeLists() {
             oak_planks dark_oak_planks cobblestone mossy_cobblestone`))],
         [LAID, known(...words("rail golden_rail detector_rail activator_rail torch"))],
     ];
-    const natural = [...rocks, ...kinds.flatMap(([, types]) => types), "minecraft:air"];
     // What can be changed, and what it still has to be then. What is no longer like that was changed by somebody else in the meantime, and stays: a shaft isn't filled, and earth that was put somewhere isn't taken away
     const open = [...plants, ...glow, "minecraft:air"];
     const same = new Map([[ROCK, rocks], [SOIL, soils], [SOFT, softs], [AIR, open], [PLANT, open], [IRON, iron], [THERMITE, thermite]]);
-    return { rocks, kinds, natural, same };
+    return { rocks, kinds, same };
 }
 /** @type {ReturnType<typeof makeLists> | undefined} */
 let lists;
 /** The game doesn't say which blocks it has before the world is there. */
-const blockLists = () => (lists ??= makeLists());
-
-/** In blocks, and in the sections of the game. */
-const CHUNK = 16;
+export const blockLists = () => (lists ??= makeLists());
 
 /** Reads a box of whole chunks. All of it has to be loaded. @param {Dimension} dimension @param {Vector3} from @param {Vector3} size */
 export function* readLand(dimension, from, size) {
-    const land = new Land(from, size), { cells, high } = land, { kinds, natural, rocks } = blockLists();
-    /** Returns how many there are. @param {BlockVolume} box @param {import("@minecraft/server").BlockFilter} filter @param {number} kind */
-    const mark = (box, filter, kind) => {
-        let count = 0;
-        for (const { x, y, z } of dimension.getBlocks(box, filter, true).getBlockLocationIterator()) {
-            cells[land.at(x - from.x, y - from.y, z - from.z)] = kind;
-            count++;
-        }
-        return count;
-    };
-    for (let x = from.x; x < from.x + size.x; x += CHUNK) {
-        for (let z = from.z; z < from.z + size.z; z += CHUNK) {
-            // Everything above the highest block is air
-            let top = from.y;
-            for (let a = 0; a < CHUNK; a++) {
-                for (let c = 0; c < CHUNK; c++) {
-                    const y = Math.min(from.y + high - 1, dimension.getTopmostBlock({ x: x + a, z: z + c })?.y ?? from.y), start = land.at(x + a - from.x, 0, z + c - from.z);
-                    cells.fill(AIR, start + y - from.y + 1, start + high);
-                    top = Math.max(top, y);
-                }
-            }
-            yield;
-            // The game doesn't look at empty sections, so it goes from one to the next
-            for (let low = from.y; low <= top; low = Math.floor(low / CHUNK) * CHUNK + CHUNK) {
-                const box = new BlockVolume({ x, y: low, z }, { x: x + CHUNK - 1, y: Math.min(top, Math.floor(low / CHUNK) * CHUNK + CHUNK - 1), z: z + CHUNK - 1 });
-                if (!dimension.containsBlock(box, { excludeTypes: ["minecraft:air"] }, true)) {
-                    for (let a = 0; a < CHUNK; a++) for (let c = 0; c < CHUNK; c++) cells.fill(AIR, land.at(x + a - from.x, low - from.y, z + c - from.z), land.at(x + a - from.x, box.to.y - from.y, z + c - from.z) + 1);
-                    continue;
-                }
-                // Where there is water in some block of a section, the game calls all of its blocks air too
-                if (mark(box, { includeTypes: ["minecraft:air"] }, AIR) > box.getCapacity() / 2) mark(box, { includeTypes: rocks }, ROCK);
-                for (const [kind, types] of kinds) if (dimension.containsBlock(box, { includeTypes: types }, true)) mark(box, { includeTypes: types }, kind);
-                if (dimension.containsBlock(box, { excludeTypes: natural }, true)) mark(box, { excludeTypes: natural }, STRANGE);
-                yield;
-            }
-        }
-    }
-    land.found = cells.slice();
+    const land = new Land(from, size), { kinds, rocks } = blockLists();
+    yield* readCells(dimension, land, { air: AIR, rock: ROCK, strange: STRANGE, rocks, kinds });
+    land.found = land.cells.slice();
     return land;
 }
 
