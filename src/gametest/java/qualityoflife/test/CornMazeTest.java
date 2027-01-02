@@ -12,6 +12,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -881,6 +884,39 @@ public class CornMazeTest {
 
 	private static StructureStart village(ServerLevel level, Map<Structure, StructureStart> starts) {
 		return starts.values().stream().filter(start -> level.registryAccess().lookupOrThrow(Registries.STRUCTURE).wrapAsHolder(start.getStructure()).is(StructureTags.VILLAGE)).findFirst().orElse(null);
+	}
+
+	/** Many threads make land at the same time, and what one of them has found is remembered for the others. */
+	@GameTest(maxTicks = 400)
+	public void isTheSameForManyAtOnce(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		Structure structure = Mazes.structure(level).value();
+		RandomSpreadStructurePlacement mazes = Structures.placement(level, "villages_corn_mazes");
+		Structures.World world = Structures.World.overworld(level, 20261231L);
+		ChunkGeneratorStructureState state = state(world);
+		List<ChunkPos> chunks = IntStream.range(0, 16).mapToObj(i -> mazes.getPotentialStructureChunk(world.seed(), (i % 4 - 2) * mazes.spacing(), (i / 4 - 2) * mazes.spacing())).toList();
+		List<CompoundTag> alone = chunks.stream().map(chunk -> save(level, world.forgetful().ask(Mazes.structure(level), chunk, structure.biomes()::contains))).toList();
+		List<Future<CompoundTag>> together;
+
+		try (ExecutorService threads = Executors.newFixedThreadPool(8)) {
+			// Each chunk four times, two of them as the game makes it.
+			together = IntStream.range(0, 4 * chunks.size()).mapToObj(i -> threads.submit(() -> {
+				ChunkPos chunk = chunks.get(i / 4);
+				return save(level, i % 2 == 0 ? world.ask(Mazes.structure(level), chunk, structure.biomes()::contains) : starts(world, state, chunk).getOrDefault(structure, StructureStart.INVALID_START));
+			})).toList();
+		}
+
+		for (int i = 0; i < together.size(); i++) {
+			helper.assertTrue(together.get(i).resultNow().equals(alone.get(i / 4)), "At " + chunks.get(i / 4) + " there is " + together.get(i).resultNow() + " instead of " + alone.get(i / 4));
+		}
+
+		long found = alone.stream().filter(maze -> !maze.isEmpty()).count();
+		helper.assertTrue(found > 4, "There are only " + found);
+		helper.succeed();
+	}
+
+	private static CompoundTag save(ServerLevel level, StructureStart start) {
+		return start.isValid() ? CornMazePiece.of(start).createTag(StructurePieceSerializationContext.fromLevel(level)) : new CompoundTag();
 	}
 
 	/** The server waits while somebody looks for one, also in a world where many chunks were there before there were any. */
