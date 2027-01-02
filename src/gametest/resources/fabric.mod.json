@@ -67,7 +67,8 @@
 			"qualityoflife.test.ThorsHammerTest",
 			"qualityoflife.test.OldVillagerBucketTest",
 			"qualityoflife.test.BiomeFilterTest",
-			"qualityoflife.test.ColorySearchTest"
+			"qualityoflife.test.ColorySearchTest",
+			"qualityoflife.test.WarmTreesTest"
 		],
 		"fabric-client-gametest": [
 			"qualityoflife.test.ApplesPlaythroughTest",

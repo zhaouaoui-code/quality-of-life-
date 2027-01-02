@@ -56,15 +56,15 @@ With cheats on, `/teleport mushroom_hut` brings you to the nearest hut.
 
 ### Saplingers
 
-Rare little walking saplings live in every kind of forest, the Nether's two forests and the End. Feed one and it
+Rare little walking saplings live in every kind of forest, savannas, mangrove swamps, the Nether's two forests and the End. Feed one and it
 **turns into a giant tree that grows before your eyes**. Every kind has a shape of its own that you
-won't find anywhere else in the world, from a wide old oak to a chorus plant like a candlestick, and no two are the same.
+won't find anywhere else in the world, from a wide old oak to a mangrove on arched roots that you can row a boat through, and no two are the same.
 
-- **Tree saplingers** (oak, birch, spruce, jungle, dark oak, cherry, pale oak, poplar) like carrots.
+- **Tree saplingers** (oak, birch, spruce, jungle, dark oak, cherry, pale oak, poplar, mangrove, acacia, coffee) like carrots.
 - **Crimson and warped saplingers** like either nether fungus.
 - **Chorus saplingers** like chorus fruit.
 
-The plant needs the same ground as in vanilla, and spruce, jungle, dark oak and pale oak need a flat 2×2 patch. It only pushes aside
+The plant needs the same ground as in vanilla, and spruce, jungle, dark oak and pale oak need a flat 2×2 patch. Mangroves also grow in calm water up to 2 blocks deep. It only pushes aside
 leaves and weak plants, never your blocks: branches stop at whatever is in their way. If there isn't enough room for the plant,
 you get a message and keep both your treat and the saplinger.
 You can lead saplingers on a lead.
@@ -318,6 +318,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - New: the barista, a villager who works at a French press, buys berries and beans, and sells coffee. With the mod Villagers and Buckets you can carry baristas in a bucket.
 - New: cafés in savannas, in newly generated land, each with a barista, a French press and 2 chests. `/teleport cafe` and `/tp cafe` bring you to the nearest one. You need cheats for that.
 - New: panning for gold and iron. Hold right-click with the pan at the water of a river: near deserts and mesas for gold, and near cherry groves and pale gardens for iron and ferrite dust. A part of a river is empty after 40 scoops and fills up again within a day. Put the pan down and right-click it to take everything out.
+- New: mangrove, acacia and coffee saplingers in mangrove swamps, savannas and jungles, each with a giant tree of its own. Like all saplingers, they also turn up in land that you have already seen.
 - New: goats can be tamed with coffee berries. They follow you and ram your enemies. Wild goats are the same as before.
 - New: the Slash Katana, made of 2 purest iron ingots above a wave rod. Purest iron comes from ferrite dust in a furnace. One katana is like an iron sword. With one in each hand, your clicks become a big swing that sweeps, two cuts for up to 2 enemies, and three cuts for up to 3 enemies. Press T with two Slash Katanas to cross them: for 2.5 seconds they block what a shield blocks, for a little food and durability, and then letting them down throws enemies back. After that you rest for 15 seconds.
 - New: the Dash Katana, made of 2 purest iron ingots above a graze rod. It cuts like a Slash Katana, also together with one. Press T with two Dash Katanas to dash 7 blocks through your enemies. Nothing hurts you on the way, up to 5 of them lose 3 hearts and bleed for 2 seconds, the enchantments of the katana count, and in the air it makes your jump longer. After that you rest for 10 seconds.

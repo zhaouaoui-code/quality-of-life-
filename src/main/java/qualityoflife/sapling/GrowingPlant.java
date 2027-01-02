@@ -33,6 +33,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.MangrovePropaguleBlock;
 import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -394,9 +395,9 @@ public final class GrowingPlant {
 		return true;
 	}
 
-	/** Air, leaves, water, thin snow and the weak plants that saplings push aside in vanilla. */
+	/** Air, leaves and what hangs from them, water, thin snow and the weak plants that saplings push aside in vanilla. */
 	public static boolean canReplace(BlockState state) {
-		return state.isAir() || state.is(BlockTags.REPLACEABLE_BY_TREES) || state.is(Blocks.RED_SHRUB)
+		return state.isAir() || state.is(BlockTags.REPLACEABLE_BY_TREES) || state.is(Blocks.RED_SHRUB) || state.is(Blocks.MANGROVE_PROPAGULE) && state.getValue(MangrovePropaguleBlock.HANGING)
 				|| state.is(Blocks.SNOW) && state.getValue(SnowLayerBlock.LAYERS) == 1;
 	}
 

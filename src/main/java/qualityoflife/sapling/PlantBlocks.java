@@ -20,6 +20,7 @@ import net.minecraft.world.level.block.ChorusFlowerBlock;
 import net.minecraft.world.level.block.GrowingPlantHeadBlock;
 import net.minecraft.world.level.block.HangingMossBlock;
 import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.MangrovePropaguleBlock;
 import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.VineBlock;
@@ -27,6 +28,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluids;
 
+import qualityoflife.coffee.CoffeeWood;
 import qualityoflife.sapling.shape.PlantPart;
 import qualityoflife.sapling.shape.PlantShape;
 
@@ -51,7 +53,7 @@ final class PlantBlocks {
 			BlockPos pos = at(base, cell);
 			BlockState before = level.getBlockState(pos);
 
-			if (part.isHanging() && !hanging.contains(cell)) {
+			if (part.isHanging() && !hanging.contains(cell) || part == PlantPart.CARPET && !isOpen(level, pos, before)) {
 				return;
 			}
 
@@ -64,6 +66,9 @@ final class PlantBlocks {
 				case LIGHT -> Blocks.SHROOMLIGHT.defaultBlockState();
 				case VINE -> vines.get(cell);
 				case MOSS -> Blocks.PALE_HANGING_MOSS.defaultBlockState().setValue(HangingMossBlock.TIP, !hanging.contains(beside(cell, Direction.DOWN)));
+				case ROOT -> Blocks.MANGROVE_ROOTS.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, isInWater(before));
+				case PROPAGULE -> MangrovePropaguleBlock.createNewHangingPropagule(level.getRandom().nextInt(MangrovePropaguleBlock.MAX_AGE + 1));
+				case CARPET -> Blocks.MOSS_CARPET.defaultBlockState();
 				case CHORUS -> chorus(shape, cell);
 				case FLOWER -> Blocks.CHORUS_FLOWER.defaultBlockState().setValue(ChorusFlowerBlock.AGE, OLD_FLOWER);
 			};
@@ -99,12 +104,21 @@ final class PlantBlocks {
 			// Old vines stay where they are, because someone may be climbing on them.
 			boolean isOnVine = isMoss && before.is(BlockTags.CLIMBABLE);
 
-			if (isHeld && !isOnVine && before.getFluidState().isEmpty() && before.getCollisionShape(level, pos).isEmpty()) {
+			if (isHeld && !isOnVine && isOpen(level, pos, before)) {
 				hanging.add(cell);
 			}
 		}
 
 		return hanging;
+	}
+
+	/** Without water, and without leaves that someone may be standing on. */
+	private static boolean isOpen(ServerLevel level, BlockPos pos, BlockState state) {
+		return state.getFluidState().isEmpty() && state.getCollisionShape(level, pos).isEmpty();
+	}
+
+	private static boolean isInWater(BlockState state) {
+		return state.getFluidState().is(Fluids.WATER);
 	}
 
 	private static List<PlantShape.Cell> fromTheTop(PlantShape shape, Predicate<PlantPart> which) {
@@ -122,6 +136,9 @@ final class PlantBlocks {
 			case CHERRY -> Blocks.CHERRY_LOG;
 			case PALE_OAK -> Blocks.PALE_OAK_LOG;
 			case POPLAR -> Blocks.POPLAR_LOG;
+			case MANGROVE -> Blocks.MANGROVE_LOG;
+			case ACACIA -> Blocks.ACACIA_LOG;
+			case COFFEE -> CoffeeWood.LOG;
 			case CRIMSON -> Blocks.CRIMSON_STEM;
 			case WARPED -> Blocks.WARPED_STEM;
 		};
@@ -137,6 +154,9 @@ final class PlantBlocks {
 			case CHERRY -> Blocks.CHERRY_WOOD;
 			case PALE_OAK -> Blocks.PALE_OAK_WOOD;
 			case POPLAR -> Blocks.POPLAR_WOOD;
+			case MANGROVE -> Blocks.MANGROVE_WOOD;
+			case ACACIA -> Blocks.ACACIA_WOOD;
+			case COFFEE -> CoffeeWood.WOOD;
 			case CRIMSON -> Blocks.CRIMSON_HYPHAE;
 			case WARPED -> Blocks.WARPED_HYPHAE;
 		};
@@ -156,12 +176,15 @@ final class PlantBlocks {
 				case LEAVES_3 -> Blocks.YELLOW_POPLAR_LEAVES;
 				default -> Blocks.RED_POPLAR_LEAVES;
 			};
+			case MANGROVE -> Blocks.MANGROVE_LEAVES;
+			case ACACIA -> Blocks.ACACIA_LEAVES;
+			case COFFEE -> CoffeeWood.LEAVES;
 			case CRIMSON -> Blocks.NETHER_WART_BLOCK;
 			case WARPED -> Blocks.WARPED_WART_BLOCK;
 		};
 		BlockState state = block.defaultBlockState();
 		return state.hasProperty(LeavesBlock.DISTANCE)
-				? state.setValue(LeavesBlock.DISTANCE, distance).setValue(BlockStateProperties.WATERLOGGED, before.getFluidState().is(Fluids.WATER)) : state;
+				? state.setValue(LeavesBlock.DISTANCE, distance).setValue(BlockStateProperties.WATERLOGGED, isInWater(before)) : state;
 	}
 
 	private static BlockState chorus(PlantShape shape, PlantShape.Cell cell) {
@@ -204,7 +227,7 @@ final class PlantBlocks {
 
 			for (Direction direction : Direction.Plane.HORIZONTAL) {
 				PlantPart near = shape.get(beside(cell, direction));
-				boolean holds = near != null && !near.isHanging() || upper != null && upper.getValue(VineBlock.getPropertyForFace(direction));
+				boolean holds = near != null && near.holdsVines() || upper != null && upper.getValue(VineBlock.getPropertyForFace(direction));
 				state = state.setValue(VineBlock.getPropertyForFace(direction), holds);
 				held |= holds;
 			}

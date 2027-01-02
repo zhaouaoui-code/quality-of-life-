@@ -267,7 +267,7 @@ public class LagTest {
 		floor(level, corner, 5, Blocks.GRASS_BLOCK);
 		BlockPos spot = corner.offset(2, 1, 2);
 
-		for (SaplingerType type : List.of(SaplingerType.OAK, SaplingerType.JUNGLE, SaplingerType.CHERRY)) {
+		for (SaplingerType type : List.of(SaplingerType.OAK, SaplingerType.JUNGLE, SaplingerType.CHERRY, SaplingerType.MANGROVE, SaplingerType.ACACIA, SaplingerType.COFFEE)) {
 			measure("planning a tree: " + type.id(), 2, () -> type.plan(level, spot));
 		}
 

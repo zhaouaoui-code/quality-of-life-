@@ -21,16 +21,22 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 
 import qualityoflife.QualityOfLife;
+import qualityoflife.coffee.CoffeeWood;
+import qualityoflife.sapling.shape.AcaciaShape;
 import qualityoflife.sapling.shape.BirchShape;
 import qualityoflife.sapling.shape.CherryShape;
 import qualityoflife.sapling.shape.ChorusShape;
+import qualityoflife.sapling.shape.CoffeeShape;
 import qualityoflife.sapling.shape.CrimsonShape;
 import qualityoflife.sapling.shape.DarkOakShape;
 import qualityoflife.sapling.shape.JungleShape;
+import qualityoflife.sapling.shape.MangroveShape;
 import qualityoflife.sapling.shape.OakShape;
 import qualityoflife.sapling.shape.PaleOakShape;
 import qualityoflife.sapling.shape.PlantShape;
@@ -47,6 +53,9 @@ public enum SaplingerType {
 	CHERRY(Blocks.CHERRY_SAPLING, 1, CherryShape::draw),
 	PALE_OAK(Blocks.PALE_OAK_SAPLING, 2, PaleOakShape::draw),
 	POPLAR(Blocks.POPLAR_SAPLING, 1, PoplarShape::draw),
+	MANGROVE(Blocks.MANGROVE_PROPAGULE, 1, MangroveShape::draw),
+	ACACIA(Blocks.ACACIA_SAPLING, 1, AcaciaShape::draw),
+	COFFEE(CoffeeWood.SAPLING, 1, CoffeeShape::draw),
 	CRIMSON(Blocks.CRIMSON_FUNGUS, 1, CrimsonShape::draw),
 	WARPED(Blocks.WARPED_FUNGUS, 1, WarpedShape::draw),
 	CHORUS(Blocks.CHORUS_FLOWER, 1, ChorusShape::draw);
@@ -55,6 +64,8 @@ public enum SaplingerType {
 	private static final int LARGEST = 45;
 	/** Every drawing is a little different, so in a tight place the biggest of this many that fits is grown. */
 	private static final int ATTEMPTS = 8;
+	/** The swamps of mangroves are half water. */
+	private static final int DEEPEST_WATER = 2;
 
 	private final Block plant;
 	/** The trunk is this many blocks wide. */
@@ -86,9 +97,7 @@ public enum SaplingerType {
 
 	/** The same ground the plant needs in vanilla. */
 	public boolean canGrowAt(ServerLevel level, BlockPos pos) {
-		BlockState state = level.getBlockState(pos);
-
-		if (!GrowingPlant.canReplace(state) || !state.getFluidState().isEmpty()) {
+		if (!canReplace(level.getBlockState(pos)) || !isShallow(level, pos)) {
 			return false;
 		}
 
@@ -97,6 +106,35 @@ public enum SaplingerType {
 			case WARPED -> level.getBlockState(pos.below()).is(Blocks.WARPED_NYLIUM);
 			default -> this.plant.defaultBlockState().canSurvive(level, pos);
 		};
+	}
+
+	/** Dry for most of them, while mangroves may also stand in some still water. */
+	private boolean isShallow(ServerLevel level, BlockPos pos) {
+		for (int depth = 0; this == MANGROVE && depth < DEEPEST_WATER; depth++) {
+			FluidState fluid = level.getFluidState(pos.above(depth));
+
+			if (!fluid.is(Fluids.WATER)) {
+				return fluid.isEmpty();
+			}
+		}
+
+		return level.getFluidState(pos.above(this == MANGROVE ? DEEPEST_WATER : 0)).isEmpty();
+	}
+
+	/** Whoever floats stands above this place. Only a mangrove grows on the ground below the water. */
+	BlockPos groundBelow(ServerLevel level, BlockPos spot) {
+		BlockPos ground = spot;
+
+		while (this == MANGROVE && level.getFluidState(ground.below()).is(Fluids.WATER)) {
+			ground = ground.below();
+		}
+
+		return ground;
+	}
+
+	/** Mangroves grow through the moss on other roots, as in vanilla. */
+	private boolean canReplace(BlockState state) {
+		return GrowingPlant.canReplace(state) || this == MANGROVE && state.is(Blocks.MOSS_CARPET);
 	}
 
 	/**
@@ -109,7 +147,7 @@ public enum SaplingerType {
 				BlockPos.betweenClosedStream(entity.getBoundingBox()).forEach(near -> decorated.add(near.immutable())));
 		PlantShape.Room room = cell -> {
 			BlockPos pos = PlantBlocks.at(base, cell);
-			return level.isInsideBuildHeight(pos) && !decorated.contains(pos) && (this == CHORUS ? hasRoomForChorus(level, base, pos) : GrowingPlant.canReplace(level.getBlockState(pos)));
+			return level.isInsideBuildHeight(pos) && !decorated.contains(pos) && (this == CHORUS ? hasRoomForChorus(level, base, pos) : canReplace(level.getBlockState(pos)));
 		};
 		PlantShape biggest = null;
 
@@ -152,9 +190,9 @@ public enum SaplingerType {
 		return this == CRIMSON || this == WARPED;
 	}
 
-	/** Trunks, branches and stems, which need every block of their room. */
+	/** Trunks, branches, stems and roots, which need every block of their room. */
 	public static boolean isTrunk(BlockState state) {
-		return state.is(BlockTags.LOGS) || isChorus(state);
+		return state.is(BlockTags.LOGS) || state.is(Blocks.MANGROVE_ROOTS) || isChorus(state);
 	}
 
 	/** The full blocks of a plant, inside which nobody can breathe. */
@@ -188,7 +226,7 @@ public enum SaplingerType {
 	/** Which ground to ask for, as the end of a translation key. */
 	public String groundName() {
 		return switch (this) {
-			case CRIMSON, WARPED, CHORUS -> id();
+			case MANGROVE, CRIMSON, WARPED, CHORUS -> id();
 			default -> "sapling";
 		};
 	}

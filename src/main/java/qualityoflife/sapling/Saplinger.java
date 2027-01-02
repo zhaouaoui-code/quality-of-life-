@@ -95,7 +95,7 @@ public class Saplinger extends PathfinderMob {
 	/** Its plant takes its place, or this returns why it can't. */
 	private @Nullable Component turnIntoPlant(ServerLevel level, Player player) {
 		// Half a block up, because it sinks into ground such as farmland.
-		BlockPos spot = BlockPos.containing(getX(), getY() + 0.5, getZ());
+		BlockPos spot = this.sapling.groundBelow(level, BlockPos.containing(getX(), getY() + 0.5, getZ()));
 
 		if (!this.sapling.canGrowAt(level, spot)) {
 			return message("ground." + this.sapling.groundName());

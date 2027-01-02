@@ -124,6 +124,12 @@ public final class PlantShape {
 		return true;
 	}
 
+	/** What would have come after the end of a branch is lost too. */
+	void lose(int blocks) {
+		this.branches += blocks;
+		this.lost += blocks;
+	}
+
 	/**
 	 * A straight branch that ends where something is in its way. Returns its last block, which is {@code from} if
 	 * there was no room at all.
@@ -140,9 +146,7 @@ public final class PlantShape {
 			Cell next = from.offset(Math.round((float) x * i / steps), Math.round((float) y * i / steps), Math.round((float) z * i / steps));
 
 			if (!branch(next, part)) {
-				// What would have come after it is lost too.
-				this.branches += steps - i;
-				this.lost += steps - i;
+				lose(steps - i);
 				return last;
 			}
 
@@ -206,7 +210,7 @@ public final class PlantShape {
 		return this.lost == 0;
 	}
 
-	/** Takes out leaves that would decay, and vines and moss with nothing to hold on to. Returns false if the plant doesn't fit. */
+	/** Takes out leaves that would decay, and whatever hangs with nothing to hold on to. Returns false if the plant doesn't fit. */
 	private boolean finish(boolean leavesNeedLogs) {
 		if (this.branches > 0 && this.lost > MOST_LOST * this.branches) {
 			return false;
@@ -222,11 +226,11 @@ public final class PlantShape {
 				.sorted((one, other) -> other.y - one.y).toList().forEach(hanging -> {
 					PlantPart part = this.parts.get(hanging);
 					PlantPart above = this.parts.get(hanging.offset(0, 1, 0));
-					boolean held = above != null && (!above.isHanging() || above == part);
+					boolean held = above != null && (part == PlantPart.PROPAGULE ? above.isLeaves() : !above.isHanging() || above == part);
 
 					for (int[] side : SIDES) {
 						PlantPart near = this.parts.get(hanging.offset(side[0], side[1], side[2]));
-						held |= part == PlantPart.VINE && side[1] == 0 && near != null && !near.isHanging();
+						held |= part == PlantPart.VINE && side[1] == 0 && near != null && near.holdsVines();
 					}
 
 					if (!held) {

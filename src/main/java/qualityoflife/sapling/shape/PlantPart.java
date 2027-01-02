@@ -16,6 +16,12 @@ public enum PlantPart {
 	VINE,
 	/** Pale moss that hangs straight down from leaves or logs. */
 	MOSS,
+	/** Mangrove roots, which stand in water without a hole in it. */
+	ROOT,
+	/** Hangs from a leaf of a mangrove. */
+	PROPAGULE,
+	/** Moss on top of a root. */
+	CARPET,
 	/** The stems and the flowers of a chorus plant. */
 	CHORUS, FLOWER;
 
@@ -29,11 +35,15 @@ public enum PlantPart {
 
 	/** What hangs from the rest of the plant and holds nothing itself. */
 	public boolean isHanging() {
-		return this == VINE || this == MOSS;
+		return this == VINE || this == MOSS || this == PROPAGULE;
+	}
+
+	public boolean holdsVines() {
+		return !isHanging() && this != CARPET;
 	}
 
 	/** Trunks, branches and stems, which never replace the blocks of anyone. */
 	public boolean isTrunk() {
-		return isWood() || this == CHORUS || this == FLOWER;
+		return isWood() || this == ROOT || this == CHORUS || this == FLOWER;
 	}
 }

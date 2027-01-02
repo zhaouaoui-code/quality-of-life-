@@ -3,6 +3,7 @@ package qualityoflife.test;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -11,6 +12,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -89,6 +91,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -262,12 +265,14 @@ public class PlaythroughTest implements FabricClientGameTest {
 
 	private void saplingerSteps() {
 		step("saplingers picture", this::photographSaplingers);
+		step("mangrove, acacia and coffee saplinger together", this::photographTogether);
 
 		for (SaplingerType type : SaplingerType.values()) {
 			step(type.id() + " saplinger turns into its plant", () -> feedSaplinger(type));
 			step(type.id() + " saplinger on the wrong ground", () -> feedOnWrongGround(type));
 		}
 
+		step("mangrove saplinger in shallow water", this::feedInWater);
 		step("growing around a player", this::growAroundPlayer);
 		step("saplinger beside another", this::feedBesideAnother);
 		step("leaving while a tree grows", this::leaveWhileGrowing);
@@ -875,8 +880,22 @@ public class PlaythroughTest implements FabricClientGameTest {
 			case CHORUS -> Blocks.END_STONE;
 			case SPRUCE -> Blocks.PODZOL;
 			case OAK -> Blocks.DIRT;
+			case MANGROVE -> Blocks.MUD;
 			default -> Blocks.GRASS_BLOCK;
 		};
+	}
+
+	/** Gives the leaves and the water of some of them their real colors. */
+	private static String home(SaplingerType type) {
+		return switch (type) {
+			case MANGROVE -> "mangrove_swamp";
+			case ACACIA, COFFEE -> "savanna";
+			default -> "plains";
+		};
+	}
+
+	private void settle(String biome) {
+		command("fillbiome -15 " + (FLOOR - 4) + " -15 15 " + (FLOOR + 27) + " 15 minecraft:" + biome);
 	}
 
 	private static Block wrongGround(SaplingerType type) {
@@ -896,7 +915,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 			SaplingerType[] types = SaplingerType.values();
 
 			for (int i = 0; i < types.length; i++) {
-				spawn(level, Saplingers.TYPES.get(types[i]), new Vec3(2.4 - i % 4 * 1.6, FLOOR, 6.8 - i / 4 * 2.2), 180.0F).setNoAi(true);
+				spawn(level, Saplingers.TYPES.get(types[i]), new Vec3(2.8 - i % 5 * 1.4, FLOOR, 7.8 - i / 5 * 2.2), 180.0F).setNoAi(true);
 			}
 		});
 		placePlayer(0.0, 0.0, 0.0F, 18.0F);
@@ -908,6 +927,119 @@ public class PlaythroughTest implements FabricClientGameTest {
 			placePlayer(0.0, 0.0, 0.0F, 30.0F);
 			photograph("saplinger-" + type.id());
 		}
+	}
+
+	/** Where a swamp meets a savanna, with trees of both behind them. */
+	private void photographTogether() {
+		arena(Blocks.GRASS_BLOCK);
+		settle("savanna");
+		command("fillbiome 4 " + (FLOOR - 4) + " -15 15 " + (FLOOR + 27) + " 15 minecraft:mangrove_swamp");
+		command("fill 2 " + (FLOOR - 1) + " 1 15 " + (FLOOR - 1) + " 15 mud");
+		command("fill 4 " + (FLOOR - 1) + " 6 14 " + (FLOOR - 1) + " 14 water");
+		command("setblock 9 " + (FLOOR - 1) + " 11 mud");
+		command("place feature minecraft:mangrove 9 " + FLOOR + " 11");
+		command("place feature minecraft:acacia -2 " + FLOOR + " 13");
+		command("place feature quality_of_life:coffee_tree -9 " + FLOOR + " 10");
+		server(level -> {
+			RandomSource random = RandomSource.create(3);
+
+			for (BlockPos pos : BlockPos.betweenClosed(-15, FLOOR, 1, 1, FLOOR, 15)) {
+				if (random.nextInt(3) == 0 && level.isEmptyBlock(pos) && level.getBlockState(pos.below()).is(Blocks.GRASS_BLOCK)) {
+					level.setBlock(pos, Blocks.SHORT_GRASS.defaultBlockState(), Block.UPDATE_CLIENTS);
+				}
+			}
+
+			spawn(level, Saplingers.TYPES.get(SaplingerType.MANGROVE), new Vec3(2.6, FLOOR, 4.4), 190.0F).setNoAi(true);
+			spawn(level, Saplingers.TYPES.get(SaplingerType.ACACIA), new Vec3(0.6, FLOOR, 4.8), 180.0F).setNoAi(true);
+			spawn(level, Saplingers.TYPES.get(SaplingerType.COFFEE), new Vec3(-1.3, FLOOR, 4.4), 165.0F).setNoAi(true);
+		});
+		placePlayer(0.5, 1.2, 0.0F, 8.0F);
+		photograph("three-saplingers");
+		fly(0.5, FLOOR + 1.6, -5.6, 6.0F);
+		photograph("three-saplingers-from-ten-blocks");
+
+		// They come for the carrot.
+		hold(new ItemStack(Items.CARROT));
+		placePlayer(0.5, -2.0, 0.0F, 12.0F);
+		server(level -> all(level, Saplinger.class).forEach(saplinger -> saplinger.setNoAi(false)));
+		film("saplingers-follow-away-from-trees", 60, 1);
+		check(onServer(level -> all(level, Saplinger.class).stream().filter(saplinger -> saplinger.getZ() < 2.0).count()) == 3, "Not all three follow the carrot");
+		settle("plains");
+	}
+
+	/** Mud all around and below, water this deep in the middle, and a small island for the player. */
+	private void swamp(int depth) {
+		command("fill -15 " + (FLOOR - 3) + " -15 15 " + (FLOOR - 1) + " 15 mud");
+		command("fill -13 " + (FLOOR - depth) + " -13 13 " + (FLOOR - 1) + " 13 water");
+		command("fill 0 " + (FLOOR - depth) + " -2 1 " + (FLOOR - 1) + " -1 mud");
+	}
+
+	private void feedInWater() {
+		arena(Blocks.MUD);
+		settle("mangrove_swamp");
+		swamp(2);
+		server(level -> spawn(level, Saplingers.TYPES.get(SaplingerType.MANGROVE), new Vec3(0.5, FLOOR - 1.5, 0.5), 180.0F));
+		placePlayer(0.5, -1.4, 0.0F, 38.0F);
+		context.waitTicks(40);
+		check(onServer(level -> all(level, Saplinger.class).stream().allMatch(saplinger -> saplinger.isInWater() && saplinger.getEyeY() > FLOOR - 0.2)), "It does not swim");
+		server(level -> {
+			Saplinger saplinger = all(level, Saplinger.class).getFirst();
+			saplinger.setNoAi(true);
+			saplinger.snapTo(0.5, saplinger.getY(), 0.5, 180.0F, 0.0F);
+		});
+		hold(new ItemStack(Items.CARROT, 3));
+		photograph("mangrove-saplinger-in-water");
+		Set<BlockPos> water = onServer(PlaythroughTest::water);
+		use();
+		check(treatsLeft() == 2, "It did not take the treat in water");
+		fly(0.5, FLOOR + 10.5, -25.0, 2.0F);
+		film("growing-mangrove-tree-in-water", 80, 1);
+		context.waitTicks(20);
+		check(onServer(level -> !GrowingPlant.isGrowing() && level.getBlockState(new BlockPos(0, FLOOR - 2, 0)).is(Blocks.MANGROVE_ROOTS)), "Its foot is not on the ground below the water");
+		water.removeAll(onServer(PlaythroughTest::water));
+		check(water.isEmpty(), "Holes in the water: " + water);
+		photograph("grown-mangrove-in-water");
+		fly(4.5, FLOOR + 0.9, -8.5, -12.0F);
+		context.getInput().lookAt(20.0F, -12.0F);
+		photograph("between-the-roots-of-a-mangrove");
+		rowBetweenRoots();
+		command("fill -15 " + (FLOOR - 3) + " -15 15 " + (FLOOR - 3) + " 15 air");
+		settle("plains");
+	}
+
+	private static Set<BlockPos> water(ServerLevel level) {
+		Set<BlockPos> water = new HashSet<>();
+
+		for (BlockPos pos : BlockPos.betweenClosed(-15, FLOOR - 3, -15, 15, FLOOR, 15)) {
+			if (level.getFluidState(pos).is(Fluids.WATER)) {
+				water.add(pos.immutable());
+			}
+		}
+
+		return water;
+	}
+
+	/** In a straight line from one side of the tree to the other, as close to the trunk as there is a way. */
+	private void rowBetweenRoots() {
+		Integer lane = onServer(level -> Stream.of(1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6).filter(x ->
+				BlockPos.betweenClosedStream(x, FLOOR - 1, -12, x + 1, FLOOR + 1, 12).allMatch(pos -> level.getBlockState(pos).getCollisionShape(level, pos).isEmpty())).findFirst().orElse(null));
+		check(lane != null, "There is no way for a boat");
+		server(level -> {
+			player().setGameMode(GameType.SURVIVAL);
+			player().getInventory().clearContent();
+			Entity boat = spawn(level, EntityTypes.MANGROVE_BOAT, new Vec3(lane + 1.0, FLOOR, -11.0), 0.0F);
+			check(player().startRiding(boat), "The player did not get into the boat");
+		});
+		context.waitTicks(10);
+		context.getInput().lookAt(0.0F, 0.0F);
+		context.getInput().holdKey(options -> options.keyUp);
+		film("boat-between-the-roots", 70, 1);
+		context.getInput().releaseKey(options -> options.keyUp);
+		double end = onServer(level -> player().getZ());
+		System.out.println("PLAYTHROUGH measured: the boat went along x " + lane + " to z " + end);
+		check(end > 8.0, "The boat only came to " + end);
+		server(level -> player().stopRiding());
+		clearEntities();
 	}
 
 	/** Puts a saplinger in front of the player, with three treats in hand. */
@@ -959,6 +1091,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 
 	private void feedSaplinger(SaplingerType type) {
 		meetSaplinger(type, ground(type));
+		settle(home(type));
 		use();
 		check(treatsLeft() == 2, "It did not take the treat");
 		check(onServer(level -> all(level, Saplinger.class).isEmpty()), "It should turn into the plant");
@@ -998,10 +1131,17 @@ public class PlaythroughTest implements FabricClientGameTest {
 
 		for (SaplingerType type : SaplingerType.values()) {
 			meetSaplinger(type, ground(type));
+			settle(home(type));
 			use();
-			boolean isTall = type == SaplingerType.SPRUCE || type == SaplingerType.JUNGLE || type == SaplingerType.POPLAR;
-			fly(0.5, FLOOR + (isTall ? 19.0 : 12.5), isTall ? -40.0 : -30.0, 2.0F);
-			film("growing-" + type.id().replace('_', '-'), 80, 1);
+
+			switch (type) {
+				case SPRUCE, JUNGLE, POPLAR -> fly(0.5, FLOOR + 19.0, -40.0, 2.0F);
+				case MANGROVE, ACACIA -> fly(0.5, FLOOR + 11.0, -25.0, 2.0F);
+				case COFFEE -> fly(0.5, FLOOR + 8.0, -20.0, 2.0F);
+				default -> fly(0.5, FLOOR + 12.5, -30.0, 2.0F);
+			}
+
+			film("growing-" + type.id().replace('_', '-') + (home(type).equals("plains") ? "" : "-tree"), 80, 1);
 		}
 	}
 
@@ -1032,6 +1172,17 @@ public class PlaythroughTest implements FabricClientGameTest {
 			check(grown.size() > 200 || type == SaplingerType.CHORUS && grown.size() > 60, type + " has only " + grown.size() + " blocks");
 			check(gone.isEmpty(), type + " lost " + gone.size() + ": " + gone.subList(0, Math.min(gone.size(), 8)));
 			check(onServer(level -> all(level, ItemEntity.class).isEmpty()), type + " dropped something");
+
+			if (type == SaplingerType.MANGROVE || type == SaplingerType.ACACIA || type == SaplingerType.COFFEE) {
+				server(level -> {
+					grown.keySet().stream().filter(pos -> level.getBlockState(pos).is(BlockTags.LOGS)).forEach(pos -> level.removeBlock(pos, false));
+					level.getGameRules().set(GameRules.RANDOM_TICK_SPEED, 300, level.getServer());
+				});
+				context.waitTicks(200);
+				server(level -> level.getGameRules().set(GameRules.RANDOM_TICK_SPEED, speed, level.getServer()));
+				long leaves = plantBlocks().values().stream().filter(state -> state.is(BlockTags.LEAVES)).count();
+				check(leaves == 0, leaves + " leaves of " + type + " stay without a log");
+			}
 		}
 	}
 
@@ -1616,7 +1767,8 @@ public class PlaythroughTest implements FabricClientGameTest {
 	}
 
 	private void spawnInForests() {
-		for (SaplingerType type : List.of(SaplingerType.OAK, SaplingerType.SPRUCE, SaplingerType.JUNGLE, SaplingerType.DARK_OAK, SaplingerType.CHERRY, SaplingerType.PALE_OAK, SaplingerType.POPLAR)) {
+		for (SaplingerType type : List.of(SaplingerType.OAK, SaplingerType.SPRUCE, SaplingerType.JUNGLE, SaplingerType.DARK_OAK, SaplingerType.CHERRY, SaplingerType.PALE_OAK, SaplingerType.POPLAR,
+				SaplingerType.MANGROVE, SaplingerType.ACACIA, SaplingerType.COFFEE)) {
 			String biome = switch (type) {
 				case SPRUCE -> "taiga";
 				case JUNGLE -> "jungle";
@@ -1624,22 +1776,32 @@ public class PlaythroughTest implements FabricClientGameTest {
 				case CHERRY -> "cherry_grove";
 				case PALE_OAK -> "pale_garden";
 				case POPLAR -> "dappled_forest";
+				case MANGROVE -> "mangrove_swamp";
+				case ACACIA -> "windswept_savanna";
+				case COFFEE -> "bamboo_jungle";
 				default -> "forest";
 			};
-			arena(Blocks.GRASS_BLOCK);
+			arena(ground(type));
 			command("fillbiome -15 " + (FLOOR - 4) + " -15 15 " + (FLOOR + 8) + " 15 minecraft:" + biome);
-			boolean spawned = onServer(level -> {
-				for (int i = 0; i < 400; i++) {
-					if (SaplingerSpawner.spawnNear(level, new BlockPos(0, FLOOR, 34))) {
-						return true;
-					}
-				}
+			Set<SaplingerType> found = EnumSet.noneOf(SaplingerType.class);
 
-				return false;
-			});
-			check(spawned, "Nothing spawned in " + biome);
-			SaplingerType found = onServer(level -> all(level, Saplinger.class).getFirst().sapling);
-			check(found == type || type == SaplingerType.OAK && found == SaplingerType.BIRCH, "A " + found + " saplinger spawned in " + biome);
+			// Several kinds share some of the forests.
+			for (int round = 0; round < 30 && !found.contains(type); round++) {
+				clearEntities();
+				check(onServer(level -> {
+					for (int i = 0; i < 400; i++) {
+						if (SaplingerSpawner.spawnNear(level, new BlockPos(0, FLOOR, 34))) {
+							return true;
+						}
+					}
+
+					return false;
+				}), "Nothing spawned in " + biome);
+				found.add(onServer(level -> all(level, Saplinger.class).getFirst().sapling));
+			}
+
+			check(found.contains(type), "Only " + found + " saplingers spawned in " + biome);
+			check(onServer(level -> found.stream().allMatch(other -> level.getBiome(new BlockPos(0, FLOOR, 0)).is(other.biomes))), "Some of " + found + " don't belong to " + biome);
 		}
 
 		arena(Blocks.GRASS_BLOCK);
