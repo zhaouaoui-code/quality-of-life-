@@ -1,17 +1,22 @@
-// Does long jobs a little in every tick. All of them share one budget, so that ten of them cost a player no more than one.
+// Does long jobs a little in every tick. All of them share one budget, so that ten of them cost a player no more than one. What somebody needs first comes first.
 import { system } from "@minecraft/server";
 import { TESTING } from "./testing.js";
 
 /** A long job. Each yield ends a step, and only between two steps it can rest. @template [T=void] @typedef {Generator<void, T, void>} Steps */
+/** In which tick somebody needs something. That can change while it is being done. @typedef {{when: number}} Need */
 /**
  * used: how long it has worked, in milliseconds, counted from where the others were when it came. who: from where it was started, for the tests.
- * @typedef {{steps: Steps<any>, used: number, who: string, done: (value: any) => void, failed: (error: unknown) => void}} Job
+ * @typedef {{steps: Steps<any>, need: Need, used: number, who: string, done: (value: any) => void, failed: (error: unknown) => void}} Job
  */
 
+/** A player waits for it. That comes before everything that grows by itself. @type {Need} */
+export const AT_ONCE = { when: -Infinity };
+/** And so does what only takes a moment, and is done again and again. @type {Need} */
+const SHORT = { when: 0 };
 /** How long all jobs together may work in a tick, in milliseconds. The game warns as soon as all scripts need 10 on average. What else this add-on does takes 1 to 3, and there may be other add-ons. */
 const BUDGET = 4;
-/** And how long while a player waits for what they do, or will be there soon. */
-const HURRIED = 6;
+/** And how long while a player waits, or will be there in fewer ticks than this. */
+const HURRIED = 6, URGENT = 400;
 /** What a step took too long is taken off the next ticks, but never more than this. A phone that was asleep would work on nothing for hours. */
 const MOST_DEBT = 1000;
 /** Every step counts a little, because the clock only knows whole milliseconds. */
@@ -24,13 +29,12 @@ let clock;
 /** What is left of the budget. Less than 0 if a step took too long. */
 let left = 0;
 let budget = BUDGET;
-/** How many things are done right now that a player waits for. */
-let waiting = 0;
 
-/** Takes the job that had the least time so far, so that none waits for ever. */
+/** Takes the job that somebody needs first. Those that are needed at the same time take turns. Time goes on, so that none waits for ever. */
 function next() {
+    /** @type {Job | undefined} */
     let first;
-    for (const job of jobs) if (!first || job.used < first.used) first = job;
+    for (const job of jobs) if (!first || job.need.when < first.need.when || job.need.when === first.need.when && job.used < first.used) first = job;
     return first;
 }
 
@@ -49,7 +53,8 @@ function step(job) {
 }
 
 function work() {
-    left = Math.max(Math.min(left, 0) + (waiting ? Math.max(HURRIED, budget) : budget), -MOST_DEBT);
+    const isUrgent = [...jobs].some(({ need }) => need !== SHORT && need.when - system.currentTick < URGENT);
+    left = Math.max(Math.min(left, 0) + (isUrgent ? Math.max(HURRIED, budget) : budget), -MOST_DEBT);
     for (let job = next(), before = Date.now(); job && left > 0; job = next()) {
         step(job);
         const now = Date.now(), took = Math.max(0, now - before);
@@ -63,26 +68,17 @@ function work() {
     clock = undefined;
 }
 
-/** Does a long job a little in every tick, and returns what comes out of it. @template T @param {Steps<T>} steps @returns {Promise<T>} */
-export function slowly(steps) {
+/** Does a long job a little in every tick, and returns what comes out of it. @template T @param {Steps<T>} steps @param {Need} [need] @returns {Promise<T>} */
+export function slowly(steps, need = SHORT) {
+    const others = [...jobs].filter((job) => job.need.when === need.when).map(({ used }) => used);
     return new Promise((done, failed) => {
-        jobs.add({ steps, used: next()?.used ?? 0, who: TESTING ? callerOf(new Error().stack) : "", done, failed });
+        jobs.add({ steps, need, used: others.length ? Math.min(...others) : 0, who: TESTING ? callerOf(new Error().stack) : "", done, failed });
         clock ??= system.runInterval(work);
     });
 }
 
-/** Starts a long job that nobody waits for. @param {Steps} steps */
-export const begin = (steps) => void slowly(steps).catch((error) => console.error(`Armors, Mushrooms, and Conveniences: ${error} ${error instanceof Error ? error.stack : ""}`));
-
-/** Does something that a player waits for. Long jobs get more time until it is done. @template T @param {() => Promise<T>} action @returns {Promise<T>} */
-export async function hurried(action) {
-    waiting++;
-    try {
-        return await action();
-    } finally {
-        waiting--;
-    }
-}
+/** Starts a long job whose result nobody waits for. @param {Steps} steps @param {Need} [need] */
+export const begin = (steps, need) => void slowly(steps, need).catch((error) => console.error(`Armors, Mushrooms, and Conveniences: ${error} ${error instanceof Error ? error.stack : ""}`));
 
 /** For the tests: how long the jobs took that were started from each place, in milliseconds, how many steps they had, and how long the longest one was. @type {Map<string, {took: number, steps: number, longest: number}>} */
 const notes = new Map();

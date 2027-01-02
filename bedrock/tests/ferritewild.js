@@ -49,15 +49,15 @@ async function inTheEnd(t, place, growing) {
     for (let cave = await growing; ; cave = await visited(t, place)) if (cave !== undefined) return cave;
 }
 
-/** From here on nobody sees a cave appear. */
-const SIGHT = 256;
+/** From here on nobody sees a cave appear, and from so far away on they grow. */
+const SIGHT = 256, NEAR = 576;
 
 test("a cave is there before somebody who comes there can see it", async (t) => {
     for (const [name, speed] of Object.entries(WAYS)) {
         const place = await findNew(t), { what, away, ticks } = await comeTo(t, place, speed, async () => {
             const cave = await recall(t, place);
             return cave === null || isCave(cave) ? cave : undefined;
-        });
+        }, { near: NEAR });
         t.log(name, "he is still", away, "blocks away after", ticks, "ticks:", what?.sign ?? what);
         t.ok(away >= SIGHT, `${name} he is only ${away} blocks away`);
     }

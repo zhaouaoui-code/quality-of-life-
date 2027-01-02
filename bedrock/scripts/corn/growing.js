@@ -4,7 +4,7 @@ import { Dice, mix } from "../ferrite/dice.js";
 import { isOnTheWay, isSeen, placesToCome } from "../lib/coming.js";
 import { biomeAt } from "../lib/places.js";
 import { slowly } from "../lib/slowly.js";
-import { stayAt, untilUnseen } from "../lib/staying.js";
+import { stayAt } from "../lib/staying.js";
 import { every } from "../lib/ticks.js";
 import { build, clear, packed } from "./building.js";
 import { Ground } from "./ground.js";
@@ -16,6 +16,7 @@ import { STARTS, isHalf, isMaze, recall, remember, unfinished, villagesAround } 
 /** @typedef {import("./villages.js").Place} Place */
 /** @typedef {import("./villages.js").Plan} Plan */
 /** @typedef {import("./villages.js").Maze} Maze */
+/** @typedef {import("../lib/staying.js").Turn} Turn */
 
 /** How near somebody has to be, in blocks. Farther than most see, and on a horse it takes longer to get there than most mazes need. */
 const NEAR = 448;
@@ -64,40 +65,40 @@ function visible({ middle, heights, low }, felled) {
     return [-12, -6, 0, 6, 12].flatMap((x) => [-12, -6, 0, 6, 12].map((z) => ({ x: middle.x + x, y: high, z: middle.z + z }))).concat(tops);
 }
 
-/** What becomes of a village whose land is there. Undefined if somebody would see it. @param {Place} village @returns {Promise<Maze | null | undefined>} */
-async function grow(village) {
+/** What becomes of a village whose land is there. Undefined if somebody would see it. @param {Place} village @param {Turn} turn @returns {Promise<Maze | null | undefined>} */
+async function grow(village, turn) {
     const dimension = overworld(), before = recall(village);
     let plan = isHalf(before) ? before.plan : undefined;
     if (!plan) {
         const middle = { x: village.x + 8, z: village.z + 8 };
         if (!STARTS.includes(biomeAt(dimension, { ...middle, y: dimension.getTopmostBlock(middle)?.y ?? 64 })?.id ?? "")) return null;
         const ground = new Ground(dimension, { x: village.x - HALF, z: village.z - HALF }, 2 * HALF);
-        await slowly(ground.read());
+        await turn.slowly(ground.read());
         const dice = new Dice(mix(village.x, village.z, Number(BigInt.asIntN(32, BigInt(world.seed)))));
         if (!isVillage(ground)) return null;
-        const found = await slowly(makePlan(ground, dice));
+        const found = await turn.slowly(makePlan(ground, dice));
         if (!found) return null;
         plan = found.plan;
         const places = visible(plan, found.felled);
-        if (!await untilUnseen(() => isSeen(places, SIGHT))) return undefined;
+        if (!await turn.untilUnseen(() => isSeen(places, SIGHT))) return undefined;
         remember(village, { plan });
         clear(dimension, found.felled);
     }
-    return slowly(build(dimension, plan));
+    return turn.slowly(build(dimension, plan));
 }
 
-/** What became of a village. Its maze grows now if it hasn't yet. Undefined if the land can't be loaded, or if somebody would see it. @param {Place} village @param {number} [soon] in how many ticks somebody gets there. 0 if he waits for it @param {() => boolean} [isNeeded] whether anybody still comes there when it is its turn @returns {Promise<Maze | null | undefined>} */
+/** What became of a village. Its maze grows now if it hasn't yet. Undefined if the land can't be loaded, or if somebody would see it. @param {Place} village @param {number} [soon] in how many ticks somebody gets there. If it is missing he waits for it @param {() => boolean} [isNeeded] whether anybody still comes there when it is its turn @returns {Promise<Maze | null | undefined>} */
 export async function visited(village, soon, isNeeded) {
     /** @type {Maze | null | undefined} */
     let result;
-    await stayAt({ ...village, y: 0 }, async () => {
+    await stayAt({ ...village, y: 0 }, async (turn) => {
         const known = recall(village);
         // Somebody else may have asked for it in the meantime
-        const grown = known === undefined || isHalf(known) ? await grow(village) : undefined;
+        const grown = known === undefined || isHalf(known) ? await grow(village, turn) : undefined;
         if (grown !== undefined) remember(village, grown);
         const now = recall(village);
         result = isHalf(now) ? undefined : now;
-    }, HALF, soon, isNeeded);
+    }, HALF, soon, isNeeded, `maze ${village.x} ${village.z}`);
     return result;
 }
 
@@ -110,7 +111,7 @@ let isBusy = false;
 /** Lets the mazes grow that are still missing near players, those first that somebody reaches first. */
 async function look() {
     waiting ??= unfinished();
-    for (const village of waiting) if (await visited(village) !== undefined) waiting = waiting.filter((other) => other !== village);
+    for (const village of waiting) if (await visited(village, 0) !== undefined) waiting = waiting.filter((other) => other !== village);
     for (;;) {
         const village = (await slowly(placesToCome(villagesAround, NEAR, SIGHT))).find((village) => {
             const known = recall(village);

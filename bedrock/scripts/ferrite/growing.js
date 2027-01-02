@@ -3,7 +3,7 @@ import { BlockVolume, system, world } from "@minecraft/server";
 import { isOnTheWay, isSeen, placesToCome } from "../lib/coming.js";
 import { biomeAt, isNewChunk } from "../lib/places.js";
 import { slowly } from "../lib/slowly.js";
-import { inTurn, load, untilUnseen } from "../lib/staying.js";
+import { inTurn } from "../lib/staying.js";
 import { every } from "../lib/ticks.js";
 import { digCave } from "./cave.js";
 import { Dice, mix } from "./dice.js";
@@ -16,10 +16,11 @@ import { listChanges, readLand, writeLand } from "./reading.js";
 /** @typedef {import("./places.js").Cave} Cave */
 /** @typedef {import("./land.js").Land} Land */
 /** @typedef {import("./plan.js").Plan} Plan */
+/** @typedef {import("../lib/staying.js").Turn} Turn */
 /** A cave that only has to be written into the world. @typedef {NonNullable<ReturnType<typeof thinkOut> extends Generator<any, infer T, any> ? T : never>} Thought */
 
 /** How near somebody has to be, in blocks. Farther than one sees, and it takes longer to get there than the cave needs. */
-const NEAR = 448;
+const NEAR = 576;
 /** When a place can be tried again after the land didn't come, and after somebody was in the way or looked all the time. Then everything is thought out already, and it doesn't wait long while others need land too. */
 const LATER = 1200, SOON = 100, SHORT = 20;
 /** How far below the hidden block, and how far above the highest ground, the land is looked at. */
@@ -44,18 +45,18 @@ const keyOf = ({ x, z }) => `${x} ${z}`;
 /** The last cave that was thought out and couldn't grow because somebody looked. Only one, because all of its land is in there. @type {{key: string, tick: number, thought: Thought} | undefined} */
 let ready;
 
-/** What became of the place for a cave. It grows now if it hasn't yet. Undefined if the land can't be loaded, or if somebody would see it. @param {Place} place @returns {Promise<Cave | null | undefined>} */
-async function visit(place) {
+/** What became of the place for a cave. It grows now if it hasn't yet. Undefined if the land can't be loaded, or if somebody would see it. @param {Place} place @param {Turn} turn @returns {Promise<Cave | null | undefined>} */
+async function visit(place, turn) {
     const before = recall(place);
     if (before === null || isCave(before)) return before;
-    if (!await load(place, 16)) return undefined;
+    if (!await turn.load(place, 16)) return undefined;
     const seed = findSeed(place);
     if (!isHalf(before) && !seed) {
         // Land that is older than this add-on has none
         remember(place, null);
         return null;
     }
-    const cave = await grow(place, seed ?? { ...place, y: overworld().getTopmostBlock(place)?.y ?? 64 }, before ?? undefined);
+    const cave = await grow(place, seed ?? { ...place, y: overworld().getTopmostBlock(place)?.y ?? 64 }, turn, before ?? undefined);
     if (cave === undefined) return undefined;
     const rest = findSeed(place);
     if (rest) overworld().setBlockType(rest, "minecraft:stone");
@@ -104,7 +105,7 @@ function* thinkOut(place, seed, number, wide, known) {
     if (!plan) {
         yield* findGrove(land, seed.y, kind.biomes[0]);
         const dice = new Dice(number), others = cavesAround(place);
-        plan = yield* makePlan(land, dice, sizeOf(dice), (x, z) => others.every(({ middle }) => Math.hypot(middle.x - from.x - x, middle.z - from.z - z) >= APART));
+        plan = yield* makePlan(land, dice, sizeOf(dice), (x, z) => others.every((other) => Math.hypot(other.x - from.x - x, other.z - from.z - z) >= APART));
         if (!plan) return undefined;
         plan.low = low;
         plan.half = wide;
@@ -117,31 +118,31 @@ function* thinkOut(place, seed, number, wide, known) {
     return { land, plan, sign, changes: yield* listChanges(land, sign) };
 }
 
-/** @param {Place} place @param {import("@minecraft/server").Vector3} seed @param {import("./places.js").Half} [half] @returns {Promise<Cave | null | undefined>} */
-async function grow(place, seed, half) {
+/** @param {Place} place @param {import("@minecraft/server").Vector3} seed @param {Turn} turn @param {import("./places.js").Half} [half] @returns {Promise<Cave | null | undefined>} */
+async function grow(place, seed, turn, half) {
     const dimension = overworld(), number = half?.number ?? mix(place.x, place.z, Number(BigInt.asIntN(32, BigInt(world.seed)))), wide = half?.plan.half ?? SIZES[sizeOf(new Dice(number))].half;
-    if (!await load(place, wide)) return undefined;
+    if (!await turn.load(place, wide)) return undefined;
     // What somebody did there in the meantime stays: nothing is written where it isn't as it was
     const known = ready?.key === keyOf(place) ? ready.thought : undefined;
     // The next one needs as much memory
     ready = undefined;
-    const thought = known ?? await slowly(thinkOut(place, seed, number, wide, half?.plan));
+    const thought = known ?? await turn.slowly(thinkOut(place, seed, number, wide, half?.plan));
     if (!thought) return null;
     const { land, plan, sign, changes } = thought, { from } = land, { mouth, spike, rooms: [room] } = plan;
     /** @param {number} x @param {number} y @param {number} z */
     const spot = (x, y, z) => ({ x: Math.round(x) + from.x, y: Math.round(y) + from.y, z: Math.round(z) + from.z });
     const at = mouth ? spot(mouth.x, mouth.y, mouth.z) : spike ? spot(spike.x, spike.y + 1, spike.z) : spot(room.x, land.ground[Math.round(room.x) * land.deep + Math.round(room.z)] + 1, room.z);
     const isInTheWay = () => dimension.getPlayers().some(({ location: { x, y, z } }) => land.turnsNear({ x: Math.floor(x) - from.x, y: Math.floor(y) - from.y, z: Math.floor(z) - from.z }, IN_THE_WAY));
-    if (!await untilUnseen(() => isInTheWay() || isSeen(changes.visible, SIGHT), SHORT)) {
+    if (!await turn.untilUnseen(() => isInTheWay() || isSeen(changes.visible, SIGHT), SHORT)) {
         ready = { key: keyOf(place), tick: system.currentTick, thought };
         return undefined;
     }
-    await slowly(writeLand(dimension, land, changes, kindOf(place).greens));
+    await turn.slowly(writeLand(dimension, land, changes, kindOf(place).greens));
     return { ...(sign && { sign: mouth ? "opening" : "spike" }), at, ...(mouth && { ahead: mouth.ahead }), room: spot(room.x, room.y, room.z), middle: { x: plan.middle.x + from.x, z: plan.middle.z + from.z }, size: plan.size };
 }
 
-/** What became of the place for a cave, after it grew. @param {Place} place @param {number} [soon] in how many ticks somebody gets there. 0 if he waits for it @param {() => boolean} [isNeeded] whether anybody still comes there when it is its turn */
-export const visited = (place, soon, isNeeded) => inTurn(() => visit(place), soon, isNeeded);
+/** What became of the place for a cave, after it grew. @param {Place} place @param {number} [soon] in how many ticks somebody gets there. If it is missing he waits for it @param {() => boolean} [isNeeded] whether anybody still comes there when it is its turn */
+export const visited = (place, soon, isNeeded) => inTurn((turn) => visit(place, turn), soon, isNeeded, `cave ${keyOf(place)}`);
 
 /** Places that could not be loaded or where somebody was in the way, and when they can be tried again. @type {Map<string, number>} */
 const again = new Map();
@@ -166,7 +167,7 @@ async function look() {
         if (!place) return;
         // Those that were half done don't wait for anybody
         const isNeeded = () => place.soon === undefined || isOnTheWay(place, NEAR);
-        if (await visited(place, place.soon, isNeeded) === undefined && isNeeded()) again.set(keyOf(place), system.currentTick + (ready?.key === keyOf(place) ? SOON : LATER));
+        if (await visited(place, place.soon ?? 0, isNeeded) === undefined && isNeeded()) again.set(keyOf(place), system.currentTick + (ready?.key === keyOf(place) ? SOON : LATER));
     }
 }
 

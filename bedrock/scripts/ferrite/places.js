@@ -100,7 +100,7 @@ export const unfinished = () => world.getDynamicPropertyIds().filter((id) => id.
     return { x, z };
 });
 
-/** All caves that are there already and may be too near to a new one. @param {Place} place */
+/** The middles of all caves that may be too near to a new one. They are there already, or it is known how they will be. @param {Place} place */
 export function cavesAround(place) {
     const found = [];
     for (const kind of KINDS) {
@@ -108,7 +108,8 @@ export function cavesAround(place) {
         for (let a = x - 2; a <= x + 2; a++) {
             for (let c = z - 2; c <= z + 2; c++) {
                 const other = placeIn(kind, a, c), known = other && recall(other);
-                if (isCave(known)) found.push(known);
+                if (isCave(known)) found.push(known.middle);
+                else if (other && isHalf(known)) found.push({ x: other.x - (known.plan.half ?? 0) + known.plan.middle.x, z: other.z - (known.plan.half ?? 0) + known.plan.middle.z });
             }
         }
     }

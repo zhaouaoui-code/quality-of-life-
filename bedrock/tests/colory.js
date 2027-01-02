@@ -469,12 +469,14 @@ for (const [name, { at: [x, y, z], wall: [x0, y0, z0, x1, y1, z1] = [] }] of Obj
 test("all long jobs together take a few milliseconds in a tick", async (t) => {
     const { busy, done } = await ask(t, "jobs", {}), sum = busy.reduce((all, millis) => all + millis, 0), jobs = [0, 1, 2, 3, 4].map((i) => done[`job ${i}`]);
     t.log("milliseconds in each tick", busy.join(" "), "done after so many ticks", done);
-    t.equal(sum, 380, "milliseconds in all");
-    t.ok(busy.every((millis) => millis <= 6 || millis >= 60), "several steps of a tick add up");
+    t.equal(sum, 480, "milliseconds in all");
+    t.ok(busy.every((millis) => millis <= 7 || millis >= 60), "several steps of a tick add up");
     t.ok(sum / busy.length < 4.5, `${sum / busy.length} milliseconds in a tick on average`);
     t.ok(done["this one goes wrong"] < 30, "the one that goes wrong is still waiting");
     t.ok(Math.max(...jobs) - Math.min(...jobs) < 6, "they don't take turns");
     t.ok(done["the last one"] < Math.min(...jobs), "whoever comes later has to wait for all others");
+    t.ok(done["somebody waits"] < 40 + 8, "a player has to wait for the others");
+    t.ok(Math.max(...jobs) < done["in 1000 ticks"] && done["in 1000 ticks"] < done["in 3000 ticks"], "what is needed later comes first");
 }, { ticks: 600, alone: true });
 
 test("the command in a flat world", async (t) => {

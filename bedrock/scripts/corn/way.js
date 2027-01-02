@@ -2,7 +2,7 @@
 import { system, world } from "@minecraft/server";
 import { showMessage } from "../lib/bar.js";
 import { addWay, findGround } from "../lib/buildings.js";
-import { slowly } from "../lib/slowly.js";
+import { AT_ONCE, slowly } from "../lib/slowly.js";
 import { stayAt } from "../lib/staying.js";
 import { visited } from "./growing.js";
 import { isFree } from "./lost.js";
@@ -17,7 +17,7 @@ const RADIUS = 16384, RING = 1024;
 /** The nearest maze. It grows first if nobody was there yet. @param {{x: number, z: number}} from */
 async function find(from) {
     for (let far = RING; far <= RADIUS; far += RING) {
-        for (const village of await slowly(villagesAround(from, far, far - RING))) {
+        for (const village of await slowly(villagesAround(from, far, far - RING), AT_ONCE)) {
             const known = recall(village), maze = isMaze(known) ? known : known === null ? null : await visited(village);
             if (maze) return maze;
         }

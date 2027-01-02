@@ -21,6 +21,7 @@ import { DRY, findSpot, turned } from "./search.js";
 /** @typedef {import("./dome.js").Place} Block a place in the plan of a dome */
 /** @typedef {import("./dome.js").Shape} Shape */
 /** @typedef {import("./search.js").Spot} Spot */
+/** @typedef {import("../lib/staying.js").Turn} Turn */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
 
 /** How near somebody has to be, in blocks, as seen from above. It takes longer to get there than to build it. */
@@ -61,7 +62,7 @@ function isWatched(at, beside) {
     });
 }
 
-/** What became of a place. It is built now if it hasn't been yet. Undefined if that isn't possible at the moment. @param {Place} place @param {number} [soon] in how many ticks somebody gets there. 0 if he waits for it @param {() => boolean} [isNeeded] whether anybody still comes there when it is its turn @returns {Promise<Dome | null | undefined>} */
+/** What became of a place. It is built now if it hasn't been yet. Undefined if that isn't possible at the moment. @param {Place} place @param {number} [soon] in how many ticks somebody gets there. If it is missing he waits for it @param {() => boolean} [isNeeded] whether anybody still comes there when it is its turn @returns {Promise<Dome | null | undefined>} */
 export async function visited(place, soon, isNeeded) {
     const before = recall(place);
     if (before !== undefined) return before;
@@ -69,22 +70,22 @@ export async function visited(place, soon, isNeeded) {
         const known = recallFerrite(cave);
         if (known !== null && !isCave(known) && await visitedFerrite(cave, soon, isNeeded) === undefined) return undefined;
     }
-    const number = mix(place.x, place.z, Number(BigInt.asIntN(32, BigInt(world.seed)))), shape = shapeOf(number), middle = { ...place, y: 0 };
+    const number = mix(place.x, place.z, Number(BigInt.asIntN(32, BigInt(world.seed)))), shape = shapeOf(number), middle = { ...place, y: 0 }, what = `colory ${place.x} ${place.z}`;
     /** @type {Dome | null | undefined} */
     let result;
     /** @type {Spot | undefined} */
     let spot;
-    await stayAt(middle, async () => {
+    await stayAt(middle, async (turn) => {
         result = recall(place);
         if (result !== undefined) return;
-        spot = await find(place, shape);
+        spot = await find(place, shape, turn);
         if (!spot) result = finish(place, null);
-    }, WIDE / 2, soon, isNeeded);
+    }, WIDE / 2, soon, isNeeded, what);
     // Water and lava can come from farther away, and some of it is only there when the land around is there too
-    if (spot) await stayAt(middle, async () => {
+    if (spot) await stayAt(middle, async (turn) => {
         result = recall(place);
-        if (result === undefined && spot) result = await slowly(build(place, spot, number, shape));
-    }, WIDE / 2 + CHUNK, soon);
+        if (result === undefined && spot) result = await turn.slowly(build(place, spot, number, shape));
+    }, WIDE / 2 + CHUNK, soon, undefined, what);
     return result;
 }
 
@@ -130,13 +131,13 @@ const thoseAt = (at) => overworld().getEntities({ location: add(at, { x: 0.5, y:
 /** The corner of the land that is looked at. @param {Place} place */
 const cornerOf = ({ x, z }) => ({ x: x - WIDE / 2, y: BOTTOM, z: z - WIDE / 2 });
 
-/** Looks for a place where a dome fits in this land. @param {Place} place @param {Shape} shape @returns {Promise<Spot | undefined>} */
-async function find(place, shape) {
+/** Looks for a place where a dome fits in this land. @param {Place} place @param {Shape} shape @param {Turn} turn @returns {Promise<Spot | undefined>} */
+async function find(place, shape, turn) {
     const dimension = overworld(), seeds = findSeeds(place), from = cornerOf(place);
     // Land that is older than this add-on has none
     if (!seeds.length) return undefined;
-    const land = await slowly(readLand(dimension, from, { x: WIDE, y: TOP - BOTTOM, z: WIDE })), isNew = new Set(seeds.map(({ x, z }) => `${x >> 4} ${z >> 4}`));
-    return slowly(findSpot(land, shape, ([x, y, z]) => {
+    const land = await turn.slowly(readLand(dimension, from, { x: WIDE, y: TOP - BOTTOM, z: WIDE })), isNew = new Set(seeds.map(({ x, z }) => `${x >> 4} ${z >> 4}`));
+    return turn.slowly(findSpot(land, shape, ([x, y, z]) => {
         const at = add(from, { x, y, z });
         return [-REACH, REACH].every((a) => [-REACH, REACH].every((c) => isNew.has(`${at.x + a >> 4} ${at.z + c >> 4}`))) && !domesAround(at, APART).length && dimension.getBiome(at).id !== "minecraft:deep_dark";
     }));

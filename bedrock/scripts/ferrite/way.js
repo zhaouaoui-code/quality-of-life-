@@ -3,7 +3,7 @@ import { BlockVolume, system, world } from "@minecraft/server";
 import { showMessage } from "../lib/bar.js";
 import { addWay, findGround } from "../lib/buildings.js";
 import { blockAt, sees } from "../lib/places.js";
-import { slowly } from "../lib/slowly.js";
+import { AT_ONCE, slowly } from "../lib/slowly.js";
 import { stayAt } from "../lib/staying.js";
 import { add, floor as blockOf, middle, minus, normalize, times } from "../lib/vectors.js";
 import { visited } from "./growing.js";
@@ -27,7 +27,7 @@ const HIGHEST = 4;
 /** The nearest cave. It grows first if nobody was there yet. @param {{x: number, z: number}} from */
 async function find(from) {
     for (let far = RING; far <= RADIUS; far += RING) {
-        for (const place of await slowly(placesAround(from, far, far - RING))) {
+        for (const place of await slowly(placesAround(from, far, far - RING), AT_ONCE)) {
             const known = recall(place), cave = isCave(known) ? known : known === null ? null : await visited(place);
             if (cave) return cave;
         }

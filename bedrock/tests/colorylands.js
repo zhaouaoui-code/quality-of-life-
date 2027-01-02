@@ -79,7 +79,7 @@ const NEAR = 128, DOWN = 400, ON_FOOT = 0.4;
 test("a place is done before somebody who comes there gets near", async (t) => {
     const { places } = await ask(t, "places", { from: { x: 0, z: 0 }, far: 4000 });
     for (const [name, speed] of Object.entries(WAYS)) {
-        const [x, z] = places.pop(), { what, away, ticks } = await comeTo(t, { x, z }, speed, async () => (await ask(t, "recall", { place: { x, z } })).dome, DOWN);
+        const [x, z] = places.pop(), { what, away, ticks } = await comeTo(t, { x, z }, speed, async () => (await ask(t, "recall", { place: { x, z } })).dome, { stays: DOWN });
         t.log(name, away < 0 ? `he has been there for ${Math.round(-away / speed)} ticks` : `he is still ${away} blocks away`, "after", ticks, "ticks:", what ? "a dome" : "none");
         t.ok(speed > ON_FOOT || away >= NEAR, `${name} he is only ${away} blocks away`);
     }

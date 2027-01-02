@@ -3,7 +3,7 @@ import { BlockVolume, CommandPermissionLevel, CustomCommandStatus, Player, syste
 import { showMessage } from "./bar.js";
 import { blockAt, sees } from "./places.js";
 import { isSafe, isWeak, standing, topOf } from "./room.js";
-import { hurried, slowly } from "./slowly.js";
+import { AT_ONCE, slowly } from "./slowly.js";
 import { add } from "./vectors.js";
 
 /** @typedef {import("@minecraft/server").Dimension} Dimension */
@@ -119,7 +119,7 @@ function* placesIn(kind, dimension, from, ring) {
 /** The nearest building that was really built, or undefined. @param {Kind} kind @param {Dimension} dimension @param {Place} from */
 async function find(kind, dimension, from) {
     for (let ring = 0; ring * SQUARE <= RADIUS; ring++) {
-        for (const place of await slowly(placesIn(kind, dimension, from, ring))) {
+        for (const place of await slowly(placesIn(kind, dimension, from, ring), AT_ONCE)) {
             const building = known.get(place.key) ?? await visit(kind, dimension, place);
             if (building) return building;
         }
@@ -158,7 +158,11 @@ async function load(kind, dimension, place) {
     letGo(kind);
     const far = kind.reach + kind.arrival.max;
     const area = { dimension, from: { x: place.x - far, y: 0, z: place.z - far }, to: { x: place.x + far, y: 0, z: place.z + far } };
-    if (!areas.hasCapacity(area)) return false;
+    // Caves and mazes that grow need land too
+    for (let i = 0; !areas.hasCapacity(area); i += 5) {
+        if (i >= PATIENCE) return false;
+        await system.waitTicks(5);
+    }
     await areas.createTickingArea(areaOf(kind), area);
     for (let i = 0; i < PATIENCE; i += 5) {
         if ([-far, 0, far].every((x) => [-far, 0, far].every((z) => dimension.isChunkLoaded({ x: place.x + x, y: 64, z: place.z + z })))) return true;
@@ -260,7 +264,7 @@ export function addWay(name, bringThere) {
             const { id } = sourceEntity;
             waiting.add(id);
             system.run(() => {
-                last = hurried(() => bringThere(sourceEntity, last)).catch((error) => console.error(`${name}: ${error}`)).finally(() => waiting.delete(id));
+                last = bringThere(sourceEntity, last).catch((error) => console.error(`${name}: ${error}`)).finally(() => waiting.delete(id));
             });
             return { status: CustomCommandStatus.Success };
         });

@@ -1,7 +1,7 @@
 // What grows where red and crimson spore balls land. Only on natural ground, built floors are left alone.
 import { BlockPermutation } from "@minecraft/server";
 import { blockAt, playSound, showParticle } from "../lib/places.js";
-import { begin } from "../lib/slowly.js";
+import { AT_ONCE, begin } from "../lib/slowly.js";
 import { middle } from "../lib/vectors.js";
 import { planFungus } from "./fungus.js";
 import { Ground, blocks, isNatural, isReplaceable, replace } from "./ground.js";
@@ -72,7 +72,7 @@ export function growGarden(dimension, center) {
     playSound(dimension, "item.bone_meal.use", middle(center));
     showParticle(dimension, "quality_of_life:spore_growth", { ...middle(center), y: center.y });
     // Trees are a lot of work for a phone, so each has a moment of its own.
-    begin(garden(new Garden(dimension, center)));
+    begin(garden(new Garden(dimension, center)), AT_ONCE);
 }
 
 /** @param {Garden} garden @returns {Generator<void, void, void>} */
@@ -161,7 +161,7 @@ export function growNether(dimension, center, thrower) {
     playSound(dimension, "item.firecharge.use", middle(center));
     playSound(dimension, "item.bone_meal.use", middle(center), { pitch: 0.7 });
     showParticle(dimension, "quality_of_life:crimson_growth", { ...middle(center), y: center.y });
-    begin(netherGarden(new Garden(dimension, center), thrower));
+    begin(netherGarden(new Garden(dimension, center), thrower), AT_ONCE);
 }
 
 /** @param {Garden} garden @param {Entity} [thrower] @returns {Generator<void, void, void>} */

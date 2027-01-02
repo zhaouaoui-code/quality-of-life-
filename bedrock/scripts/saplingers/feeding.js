@@ -2,7 +2,7 @@ import { ItemStack, MolangVariableMap, system, world } from "@minecraft/server";
 import { showMessage } from "../lib/bar.js";
 import { give, isCreative, useUp, worn } from "../lib/items.js";
 import { playSound, showParticle } from "../lib/places.js";
-import { hurried, slowly } from "../lib/slowly.js";
+import { AT_ONCE, slowly } from "../lib/slowly.js";
 import { userOn } from "../lib/who.js";
 import { livingIn } from "./bodies.js";
 import { grow } from "./growing.js";
@@ -25,7 +25,7 @@ let planning = Promise.resolve();
 
 /** @param {Kind} kind @param {import("@minecraft/server").Dimension} dimension @param {import("@minecraft/server").Vector3} base */
 function planFor(kind, dimension, base) {
-    const plan = planning.then(() => hurried(() => slowly(planPlant(kind, dimension, base))));
+    const plan = planning.then(() => slowly(planPlant(kind, dimension, base), AT_ONCE));
     planning = plan.catch(() => undefined);
     return plan;
 }

@@ -3,38 +3,21 @@ import { GameMode, system } from "@minecraft/server";
 
 /** How far one gets in a tick, in blocks. */
 export const WAYS = { "on foot": 0.216, "at a run": 0.281, "on a horse": 0.6, "with elytra and rockets": 1.65 };
-/** After so many ticks without any work nothing is missing any more where somebody is. */
-const QUIET = 100;
-/** When the add-on last worked on land, as far as it was asked. */
-let busy = 0;
-system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => {
-    if (id === "quality_of_life:land_answer" && message) busy = system.currentTick;
-}, { namespaces: ["quality_of_life"] });
-
-/** From so far away nobody has asked for the land yet, and the same for somebody who will be much nearer in 37 seconds. */
-const START = 460, AHEAD = 750, FAST = 0.35;
+/** So much farther away than the add-on looks nobody has asked for the land yet, and the same for somebody who will be much nearer in 37 seconds. */
+const MORE = 12, AHEAD = 750, FAST = 0.35;
 
 /**
- * Somebody comes straight to a place, from where all around him is done like for everybody who came there on his own, until something is there, and looks at it. Returns what it is, how far away he still was, and how long that took. Less than 0 blocks away means that he had arrived already.
- * @param {any} t @param {{x: number, z: number}} place @param {number} speed @param {() => Promise<any>} find what is there, or undefined @param {number} [stays] how many ticks he waits there for it
+ * Somebody comes straight to a place until something is there, and looks at it. Returns what it is, how far away he still was, and how long that took. Less than 0 blocks away means that he had arrived already.
+ * @param {any} t @param {{x: number, z: number}} place @param {number} speed @param {() => Promise<any>} find what is there, or undefined @param {{near?: number, stays?: number}} [more] how far away the add-on begins, and how many ticks he waits there for it
  */
-export async function comeTo(t, place, speed, find, stays = 0) {
-    const from = START + (speed > FAST ? AHEAD * speed : 0), player = t.player(0, 0, 0, { mode: GameMode.Creative }), awayNow = () => from - (start && system.currentTick - start) * speed;
-    let start = 0;
+export async function comeTo(t, place, speed, find, { near = 448, stays = 0 } = {}) {
+    const from = near + MORE + (speed > FAST ? AHEAD * speed : 0), start = system.currentTick, player = t.player(0, 0, 0, { mode: GameMode.Creative }), awayNow = () => from - (system.currentTick - start) * speed;
     const clock = system.runInterval(() => {
         const away = Math.max(0, awayNow());
         if (player.isValid) player.teleport({ x: place.x + 0.6 * away, y: 160, z: place.z + 0.8 * away }, { dimension: player.dimension, facingLocation: { ...place, y: 70 } });
     });
     t.cleanup.push(() => system.clearRun(clock));
     try {
-        system.sendScriptEvent("quality_of_life:slowly_budget", "40");
-        busy = system.currentTick;
-        await t.until(() => {
-            system.sendScriptEvent("quality_of_life:land_ask", "");
-            return system.currentTick - busy >= QUIET;
-        }, 6000, "nothing that is missing around him");
-        system.sendScriptEvent("quality_of_life:slowly_budget", "");
-        start = system.currentTick;
         for (;;) {
             const what = await find(), away = Math.round(awayNow());
             if (what !== undefined) return { what, away, ticks: system.currentTick - start };

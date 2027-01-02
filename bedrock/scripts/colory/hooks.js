@@ -1,6 +1,6 @@
 /** Lets the tests ask where Colories are, have them built, and try how long jobs share the time. */
 import { system } from "@minecraft/server";
-import { slowly } from "../lib/slowly.js";
+import { AT_ONCE, slowly } from "../lib/slowly.js";
 import { TESTING } from "../lib/testing.js";
 import { visited } from "./growing.js";
 import { placesAround, recall, remember } from "./places.js";
@@ -25,12 +25,16 @@ async function work() {
         yield;
         throw new Error("this one goes wrong");
     }
-    /** @param {string} name @param {Generator<void, void, void>} job */
-    const run = (name, job) => slowly(job).catch(({ message }) => (name = message)).then(() => void (done[name] = system.currentTick - start));
+    /** @param {string} name @param {Generator<void, void, void>} job @param {{when: number}} [need] */
+    const run = (name, job, need) => slowly(job, need).catch(({ message }) => (name = message)).then(() => void (done[name] = system.currentTick - start));
     const jobs = [0, 1, 2, 3, 4].map((i) => run(`job ${i}`, steps(60, 1)));
     jobs.push(run("", wrong()), run("one long step", steps(1, 60)));
+    // These wait until the others are done, because nobody needs them soon
+    for (const soon of [3000, 1000]) jobs.push(run(`in ${soon} ticks`, steps(40, 1), { when: start + soon }));
     await system.waitTicks(20);
-    await Promise.all([...jobs, run("the last one", steps(20, 1))]);
+    jobs.push(run("the last one", steps(20, 1)));
+    await system.waitTicks(20);
+    await Promise.all([...jobs, run("somebody waits", steps(20, 1), AT_ONCE)]);
     return { busy: Array.from(busy, (millis) => millis ?? 0), done };
 }
 

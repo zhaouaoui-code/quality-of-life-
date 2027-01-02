@@ -1,8 +1,10 @@
 // Ferrite caves below real pale gardens, and where they meet what the game builds into caves.
 // world: normal
 // seed: 20261
-import { BlockVolume, StructureSaveMode, world } from "@minecraft/server";
-import { findPlaces, goThere, grow, growCaves, recall } from "./ferritecaves.js";
+import { BlockVolume, GameMode, StructureSaveMode, system, world } from "@minecraft/server";
+import { ask as askColory } from "./colorytools.js";
+import { ask as askCorn } from "./cornland.js";
+import { findPlaces, goThere, grow, growCaves, isCave, recall } from "./ferritecaves.js";
 import { inBox, overworld, visit } from "./ferriteland.js";
 import { test } from "./harness.js";
 
@@ -79,3 +81,46 @@ test("mineshafts, monster rooms and geodes stay whole", async (t) => {
     t.equal(wrong.join("; "), "", "what is wrong");
     for (const name of Object.keys(GAMES)) t.ok(met[name] > 0, `no cave meets a ${name}`);
 }, { ticks: 20 * 60 * 20, alone: true });
+
+/** The saplingers that somebody feeds, and the ground that they need. Their plants are big, so it takes long to think them out. In so many ticks they have to be gone. */
+const FED = { oak: "grass_block", spruce: "podzol", jungle: "grass_block" }, HALF_A_SECOND = 10;
+
+/** Somebody feeds one after the other, high up in the air where there is room for their plants. Returns how many ticks each of them took. @param {any} t @param {any} player @param {{x: number, z: number}} at */
+async function feedAll(t, player, { x, z }) {
+    const took = {};
+    for (const [n, [kind, ground]] of Object.entries(FED).entries()) {
+        const spot = { x: x + 40 * n, y: 200, z }, feet = { x: spot.x + 0.5, y: spot.y + 1, z: spot.z + 0.5 };
+        player.teleport({ ...feet, z: feet.z + 3 }, { dimension: overworld(), facingLocation: feet });
+        await t.until(() => overworld().getBlock(spot), 400, "land to stand on");
+        overworld().fillBlocks(new BlockVolume({ x: spot.x - 4, y: spot.y, z: spot.z - 4 }, { x: spot.x + 4, y: spot.y, z: spot.z + 4 }), `minecraft:${ground}`);
+        const saplinger = overworld().spawnEntity(/** @type {any} */ (`quality_of_life:${kind}_saplinger`), feet);
+        player.teleport({ ...feet, z: feet.z + 3 }, { dimension: overworld(), facingLocation: feet });
+        t.hold(player, "minecraft:carrot", 3);
+        await t.wait(3);
+        const start = system.currentTick;
+        player.interactWithEntity(saplinger);
+        await t.until(() => !saplinger.isValid, 400, `the ${kind} saplinger takes the treat`);
+        took[kind] = system.currentTick - start;
+    }
+    return took;
+}
+
+test("who feeds a saplinger doesn't wait for a cave, a maze and a Colory that are built at the same time", async (t) => {
+    const here = { from: { x: 0, z: 0 }, far: FAR }, fresh = [];
+    for (const place of await findPlaces(t, "minecraft:cherry_grove", FAR)) if (await recall(t, place) === undefined) fresh.push(place);
+    const [cave] = fresh, villages = (await askCorn(t, "villages", here)).places.map(([x, z]) => ({ x, z })), colories = (await askColory(t, "places", { ...here, far: 4000 })).places.map(([x, z]) => ({ x, z }));
+    // Three are near one of each that isn't there yet, and one more feeds
+    for (const { x, z } of [cave, villages[villages.length - 1], colories[colories.length - 1]]) t.player(0, 0, 0, { mode: GameMode.Creative }).teleport({ x: x + 200, y: 200, z }, { dimension: overworld() });
+    const isDone = async () => {
+        const now = await recall(t, cave);
+        return now === null || isCave(now);
+    };
+    await t.wait(120);
+    t.ok(!await isDone(), "the cave was done too soon");
+    const beside = await feedAll(t, t.player(0, 0, 0, { mode: GameMode.Creative }), { x: cave.x + 200, z: cave.z + 64 }), isBusy = !await isDone();
+    while (!await isDone()) await t.wait(20);
+    await t.wait(400);
+    const alone = await feedAll(t, t.player(0, 0, 0, { mode: GameMode.Creative }), { x: cave.x + 200, z: cave.z - 64 });
+    t.log("ticks until a saplinger has taken its treat, while others grow", beside, isBusy ? "and the cave was still growing then" : "and the cave was done by then", "and alone", alone);
+    t.ok(Math.max(...Object.values(beside)) <= HALF_A_SECOND, `it takes ${JSON.stringify(beside)} ticks`);
+}, { ticks: 20 * 60 * 4, alone: true });
