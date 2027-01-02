@@ -8,11 +8,6 @@ import java.util.function.Supplier;
 
 /** TEMPORARY: where the time goes. */
 final class Clock {
-	public static int distance = 16;
-	public static int edge = 8;
-	public static int shifts = 0;
-	public static int looks = 4;
-
 	static final Map<String, List<Double>> TIMES = new TreeMap<>();
 	static final Map<String, Integer> COUNTS = new TreeMap<>();
 	static boolean isOn;

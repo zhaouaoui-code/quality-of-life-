@@ -24,6 +24,8 @@ final class ColorySites {
 	/** So far beside its real place there may be one that was only seen from afar, and so much higher or lower. */
 	private static final int BLUR = 4;
 	private static final int BLUR_Y = 3;
+	/** And so much does it look to another side. */
+	private static final int BLUR_TURN = 1;
 	/** To look twice at what is right around it can move it a little further. */
 	private static final int MOVED = BLUR + 4;
 	private static final int MOVED_Y = BLUR_Y + 2;
@@ -49,12 +51,12 @@ final class ColorySites {
 	private static final int MIN_WALK = 110;
 	private static final int STEP = 2;
 	/** How many of the places that it has looked at it measures, and how many it gives back at most. */
-	private static final int MAX_LOOKS = 4;
+	private static final int MAX_LOOKS = 8;
 	private static final int MAX_SITES = 16;
 	/** So far around it there is no water or lava. */
 	static final int DRY = 11;
 	/** So far apart they are. */
-	private static final int DISTANCE = 16;
+	private static final int DISTANCE = 8;
 
 	/** @param turn to which side it looks, see {@link #wayX} */
 	record Site(int x, int y, int z, int turn, double score) {
@@ -76,7 +78,7 @@ final class ColorySites {
 		}
 
 		private boolean isNear(Site other) {
-			return Math.abs(x - other.x) < Clock.distance && Math.abs(y - other.y) < Clock.distance && Math.abs(z - other.z) < Clock.distance;
+			return Math.abs(x - other.x) < DISTANCE && Math.abs(y - other.y) < DISTANCE && Math.abs(z - other.z) < DISTANCE;
 		}
 	}
 
@@ -113,7 +115,7 @@ final class ColorySites {
 	static BoundingBox around(Site far) {
 		BoundingBox around = new BoundingBox(far.x, far.y - BELOW, far.z, far.x, far.y + ABOVE, far.z);
 
-		for (int turn = far.turn - 1; turn <= far.turn + 1; turn++) {
+		for (int turn = far.turn - 2 * BLUR_TURN; turn <= far.turn + 2 * BLUR_TURN; turn++) {
 			Site site = new Site(far.x, far.y, far.z, Math.floorMod(turn, TURNS), 0.0);
 
 			for (int aside = -DRY; aside <= DRY; aside += 2 * DRY) {
@@ -137,7 +139,7 @@ final class ColorySites {
 
 		for (int x = far.x - BLUR; x <= far.x + BLUR; x += STEP) {
 			for (int z = far.z - BLUR; z <= far.z + BLUR; z += STEP) {
-				for (int turn = far.turn - 1; turn <= far.turn + 1; turn++) {
+				for (int turn = far.turn - BLUR_TURN; turn <= far.turn + BLUR_TURN; turn++) {
 					int way = Math.floorMod(turn, TURNS);
 					int y = floor(x, far.y, z, way, AHEAD / 2);
 					double score = y == NO_FLOOR ? 0.0 : lookAt(x, y, z, way);
@@ -149,19 +151,19 @@ final class ColorySites {
 			}
 		}
 
-		return around.stream().sorted(Comparator.comparingDouble(site -> -site.score)).limit(Clock.looks).map(this::lookAround).flatMap(Optional::stream).findFirst();
+		return around.stream().sorted(Comparator.comparingDouble(site -> -site.score)).limit(MAX_LOOKS).map(site -> lookAround(site, 0)).flatMap(Optional::stream).findFirst();
 	}
 
 	/** The best place right around this one. */
 	Optional<Site> again(Site site) {
-		return lookAround(site);
+		return lookAround(site, BLUR_TURN);
 	}
 
-	private Optional<Site> lookAround(Site site) {
+	private Optional<Site> lookAround(Site site, int turns) {
 		List<Site> around = new ArrayList<>();
 
 		for (int i = 0; i < 27; i++) {
-			for (int turn = -1; turn <= 1; turn++) {
+			for (int turn = -turns; turn <= turns; turn++) {
 				around.add(measure(new Site(site.x + i % 3 * 2 - 2, site.y + i / 3 % 3 - 1, site.z + i / 9 * 2 - 2, Math.floorMod(site.turn + turn, TURNS), 0.0)));
 			}
 		}

@@ -109,8 +109,8 @@ final class LandAhead implements AutoCloseable {
 		return generator.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, context.heightAccessor(), context.randomState()) - 1;
 	}
 
-	boolean hasStructure(BoundingBox box) {
-		return others.isNear(box);
+	OtherStructures others() {
+		return others;
 	}
 
 	boolean isInFerriteCave(BlockPos pos) {

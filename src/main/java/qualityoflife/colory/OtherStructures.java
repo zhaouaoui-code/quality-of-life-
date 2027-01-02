@@ -46,8 +46,8 @@ final class OtherStructures {
 
 	/** @param lowest nothing of it is lower than this */
 	private record Kind(Structure structure, StructurePlacement placement, int lowest) {
-		private int distance() {
-			return structure.terrainAdaptation() == TerrainAdjustment.NONE ? DISTANCE : DISTANCE_TO_CHANGES;
+		private BoundingBox around(BoundingBox box) {
+			return box.inflatedBy(structure.terrainAdaptation() == TerrainAdjustment.NONE ? DISTANCE : DISTANCE_TO_CHANGES);
 		}
 	}
 
@@ -83,27 +83,29 @@ final class OtherStructures {
 
 	/** Whether any of them comes near this box. */
 	boolean isNear(BoundingBox box) {
-		return kinds.stream().anyMatch(kind -> {
-			BoundingBox around = box.inflatedBy(kind.distance());
-			return around.maxY() >= kind.lowest && findStarts(kind.placement, around).map(chunk -> new Start(kind, chunk)).anyMatch(start -> Clock.time("structures " + start.kind.structure.getClass().getSimpleName() + (start.kind.structure.terrainAdaptation()) + start.kind.structure.step(), () -> {
-				boolean isIn = isIn(start, around);
-				Clock.count("no because of " + start.kind.structure.getClass().getSimpleName() + start.kind.structure.terrainAdaptation(), isIn ? 1 : 0);
-				return isIn;
-			}));
-		});
+		return kinds.stream().anyMatch(kind -> findStarts(kind, box).anyMatch(start -> canReach(start, box) && findPieces(start).stream().anyMatch(start.kind.around(box)::intersects)));
 	}
 
-	private boolean isIn(Start start, BoundingBox around) {
-		Optional<Structure.GenerationStub> stub = starts.computeIfAbsent(start, this::find);
+	/** Whether it takes long to answer that, because all parts of a large structure have to be put together. */
+	boolean takesLong(BoundingBox box) {
+		return kinds.stream().filter(kind -> kind.structure instanceof JigsawStructure).anyMatch(kind -> findStarts(kind, box).anyMatch(start -> canReach(start, box)));
+	}
 
-		// None of its parts is further away from the middle one than this.
-		if (stub.isEmpty() || start.kind.structure instanceof JigsawStructure jigsaw
-				&& !new BoundingBox(stub.get().position()).inflatedBy(JigsawStructure.MAX_TOTAL_STRUCTURE_RANGE - (jigsaw.terrainAdaptation() == TerrainAdjustment.NONE ? 0 : JIGSAW_EDGE) + 1).intersects(around)) {
-			return false;
-		}
+	/** Where the game asks for a structure of this kind that could come near this box. */
+	private Stream<Start> findStarts(Kind kind, BoundingBox box) {
+		BoundingBox around = kind.around(box);
+		return around.maxY() < kind.lowest ? Stream.empty() : findStarts(context, kind.placement, new ChunkPos((around.minX() >> 4) - RANGE, (around.minZ() >> 4) - RANGE), new ChunkPos((around.maxX() >> 4) + RANGE, (around.maxZ() >> 4) + RANGE))
+				.map(chunk -> new Start(kind, chunk));
+	}
 
-		Clock.count("pieces of " + start.kind.structure.getClass().getSimpleName() + start.kind.structure.terrainAdaptation(), 1);
-		return pieces.computeIfAbsent(start, any -> stub.get().getPiecesBuilder().build().pieces().stream().map(StructurePiece::getBoundingBox).toList()).stream().anyMatch(around::intersects);
+	/** Whether there is one, and not too far away. None of the parts of those with jigsaws is further away from the middle one than this. */
+	private boolean canReach(Start start, BoundingBox box) {
+		return starts.computeIfAbsent(start, this::find).filter(stub -> !(start.kind.structure instanceof JigsawStructure jigsaw)
+				|| new BoundingBox(stub.position()).inflatedBy(JigsawStructure.MAX_TOTAL_STRUCTURE_RANGE - (jigsaw.terrainAdaptation() == TerrainAdjustment.NONE ? 0 : JIGSAW_EDGE) + 1).intersects(start.kind.around(box))).isPresent();
+	}
+
+	private List<BoundingBox> findPieces(Start start) {
+		return pieces.computeIfAbsent(start, any -> starts.get(start).orElseThrow().getPiecesBuilder().build().pieces().stream().map(StructurePiece::getBoundingBox).toList());
 	}
 
 	/** Whether there is one, and where, as the game finds out. */
@@ -121,11 +123,7 @@ final class OtherStructures {
 				context.structureTemplateManager(), context.seed(), chunk, context.heightAccessor(), structure.biomes()::contains));
 	}
 
-	/** The chunks in which the game asks for a structure that could come into this box. */
-	private Stream<ChunkPos> findStarts(StructurePlacement placement, BoundingBox box) {
-		return findStarts(context, placement, new ChunkPos((box.minX() >> 4) - RANGE, (box.minZ() >> 4) - RANGE), new ChunkPos((box.maxX() >> 4) + RANGE, (box.maxZ() >> 4) + RANGE));
-	}
-
+	/** The chunks between these two in which the game asks for a structure. */
 	static Stream<ChunkPos> findStarts(Structure.GenerationContext context, StructurePlacement placement, ChunkPos from, ChunkPos to) {
 		if (!(placement instanceof RandomSpreadStructurePlacement spread)) {
 			return Colory.stateOf(context.randomState()).stream().flatMap(state -> ChunkPos.rangeClosed(from, to).filter(chunk -> placement.isStructureChunk(state, chunk.x(), chunk.z())));

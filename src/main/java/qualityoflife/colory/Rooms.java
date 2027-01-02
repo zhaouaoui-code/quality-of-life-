@@ -14,8 +14,9 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
  */
 final class Rooms implements ColoryLand {
 	private static final int STEP = 8;
-	/** So far beyond the places that it looks for it knows the land. */
-	private static final int EDGE = 8;
+	/** So far beyond the places that it looks for it knows the land, and so far above them. */
+	private static final int EDGE = 16;
+	private static final int ABOVE = 8;
 	/** How dense the land is where a ferrite cave changes it. */
 	private static final float EVEN = 0.1F;
 	/** How many of the 8 around one have to be open, or it is in a narrow cave. */
@@ -33,10 +34,10 @@ final class Rooms implements ColoryLand {
 	Rooms(LandAhead land) {
 		this.land = land;
 		BoundingBox middles = land.middles();
-		int minX = Math.floorDiv(middles.minX() - Clock.edge, STEP) * STEP;
+		int minX = Math.floorDiv(middles.minX() - EDGE, STEP) * STEP;
 		int minY = Math.floorDiv(middles.minY(), STEP) * STEP;
-		int minZ = Math.floorDiv(middles.minZ() - Clock.edge, STEP) * STEP;
-		volume = new DensityVolume(Math.ceilDiv(middles.maxX() + Clock.edge - minX, STEP) + 1, Math.ceilDiv(middles.maxY() + EDGE - minY, STEP) + 1, Math.ceilDiv(middles.maxZ() + Clock.edge - minZ, STEP) + 1, minX, minY, minZ, STEP, STEP, STEP);
+		int minZ = Math.floorDiv(middles.minZ() - EDGE, STEP) * STEP;
+		volume = new DensityVolume(Math.ceilDiv(middles.maxX() + EDGE - minX, STEP) + 1, Math.ceilDiv(middles.maxY() + ABOVE - minY, STEP) + 1, Math.ceilDiv(middles.maxZ() + EDGE - minZ, STEP) + 1, minX, minY, minZ, STEP, STEP, STEP);
 		density = new float[volume.size()];
 		DensityBuffer corners = Clock.time("new 4 density", () -> land.corners(volume));
 
@@ -102,20 +103,25 @@ final class Rooms implements ColoryLand {
 	/** Goes back from a place on the floor to the walls around it. */
 	private void findWalls(ColorySites sites, int fromX, int floor, int fromZ, Random random, List<ColorySites.Site> found) {
 		for (int turn = 0; turn < ColorySites.TURNS; turn++) {
-			for (int far = 2; far <= FURTHEST; far += 2) {
-				if (isRock((int) Math.round(fromX - far * ColorySites.wayX(turn)), floor + 2, (int) Math.round(fromZ - far * ColorySites.wayZ(turn)))) {
-					for (int deep = far - Clock.shifts; deep <= far + Clock.shifts && far >= NEAREST; deep += 2) {
-						int x = (int) Math.round(fromX - deep * ColorySites.wayX(turn));
-						int z = (int) Math.round(fromZ - deep * ColorySites.wayZ(turn));
-						int y = land.middles().isInside(x, floor, z) ? sites.floor(x, floor, z, turn, FRONT) : ColorySites.NO_FLOOR;
-						double score = y == ColorySites.NO_FLOOR ? 0.0 : sites.lookAt(x, y, z, turn);
+			int wall = 2;
 
-						if (score > 0.0) {
-							found.add(new ColorySites.Site(x, y, z, turn, score + 0.2 * random.nextDouble()));
-						}
-					}
+			while (wall <= FURTHEST && !isRock((int) Math.round(fromX - wall * ColorySites.wayX(turn)), floor + 2, (int) Math.round(fromZ - wall * ColorySites.wayZ(turn)))) {
+				wall += 2;
+			}
 
-					break;
+			if (wall < NEAREST || wall > FURTHEST) {
+				continue;
+			}
+
+			// The wall isn't even, so a little further back or in front it may fit better.
+			for (int far = wall - 2; far <= wall + 2; far += 2) {
+				int x = (int) Math.round(fromX - far * ColorySites.wayX(turn));
+				int z = (int) Math.round(fromZ - far * ColorySites.wayZ(turn));
+				int y = land.middles().isInside(x, floor, z) ? sites.floor(x, floor, z, turn, FRONT) : ColorySites.NO_FLOOR;
+				double score = y == ColorySites.NO_FLOOR ? 0.0 : sites.lookAt(x, y, z, turn);
+
+				if (score > 0.0) {
+					found.add(new ColorySites.Site(x, y, z, turn, score + 0.2 * random.nextDouble()));
 				}
 			}
 		}

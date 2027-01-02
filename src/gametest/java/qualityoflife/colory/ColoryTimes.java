@@ -28,6 +28,7 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
+import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadType;
 
 import qualityoflife.building.BiomeFilter;
 import qualityoflife.building.BuildingSearch;
@@ -67,63 +68,47 @@ public final class ColoryTimes {
 		ColoryCheck.load(random, state);
 		RandomSpreadStructurePlacement placement = (RandomSpreadStructurePlacement) state.getPlacementsForStructure(level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(Colory.KEY)).getFirst();
 
-		for (int i = -10; i < places; i++) {
+		RandomSpreadStructurePlacement oldPlacement = new RandomSpreadStructurePlacement(30, 24, RandomSpreadType.LINEAR, 1482065937);
+		int newPlaces = (int) Math.round(places * 900.0 / (placement.spacing() * placement.spacing()));
+		int oldFound = 0;
+		int newFound = 0;
+
+		// Old and new in turns, in the same number of chunks.
+		for (int i = -10; i < newPlaces; i++) {
 			isCounted = i >= 0;
 			Clock.isOn = isCounted;
-			int number = Math.floorMod(i, places);
-			ChunkPos chunk = placement.getPotentialStructureChunk(seed, (number % 10 - 5) * placement.spacing(), (number / 10 - 5) * placement.spacing());
-
-			OldColoryStructure.Place old = null;
-			ColoryStructure.Place[] found = new ColoryStructure.Place[VARIANTS.length];
-
-			for (int step = 0; step <= VARIANTS.length; step++) {
-				int turn = Math.floorMod(i + step, VARIANTS.length + 1);
-
-				if (turn == VARIANTS.length) {
-					old = time("all old", () -> OldColoryStructure.find(context(generator, random, seed, chunk), generator));
-				} else {
-					choose(turn);
-					Clock.isOn = isCounted && turn == CLOCKED;
-					found[turn] = time("all new " + turn, () -> ColoryStructure.find(context(generator, random, seed, chunk), generator));
-				}
-			}
-
+			ChunkPos chunk = place(placement, seed, Math.floorMod(i, newPlaces));
+			ColoryStructure.Place found = time("all new", () -> ColoryStructure.find(context(generator, random, seed, chunk), generator));
 			Clock.isOn = false;
 
-			if (isCounted) {
-				if (old != null) {
+			if (isCounted && found != null) {
+				newFound++;
+				heights.computeIfAbsent("new", any -> new ArrayList<>()).add(found.site().y());
+				times.computeIfAbsent("score new", any -> new ArrayList<>()).add(found.site().score());
+				counts.merge(judge(context(generator, random, seed, chunk), generator, found), 1, Integer::sum);
+			}
+
+			if (i < places) {
+				ChunkPos oldChunk = place(oldPlacement, seed, Math.floorMod(i, places));
+				OldColoryStructure.Place old = time("all old", () -> OldColoryStructure.find(context(generator, random, seed, oldChunk), generator));
+
+				if (isCounted && old != null) {
+					oldFound++;
 					heights.computeIfAbsent("old", any -> new ArrayList<>()).add(old.site().y());
 					times.computeIfAbsent("score old", any -> new ArrayList<>()).add(old.site().score());
-				}
-
-				for (int turn = 0; turn < VARIANTS.length; turn++) {
-					ColoryStructure.Place one = found[turn];
-					counts.merge(turn + " " + (old != null && one != null ? "both" : old != null ? "only old" : one != null ? "only new" : "none"), 1, Integer::sum);
-
-					if (one != null) {
-						heights.computeIfAbsent("new " + turn, any -> new ArrayList<>()).add(one.site().y());
-						times.computeIfAbsent("score new " + turn, any -> new ArrayList<>()).add(one.site().score());
-						counts.merge(turn + " " + judge(context(generator, random, seed, chunk), generator, one), 1, Integer::sum);
-					} else if (old != null) {
-						choose(turn);
-						counts.merge(turn + " missed: " + explain(context(generator, random, seed, chunk), generator, old.site()), 1, Integer::sum);
-					}
 				}
 			}
 		}
 
-		System.out.println("PLAYTHROUGH measured: " + seed + " " + heights.entrySet().stream().map(entry -> entry.getKey() + ": " + entry.getValue().size()).toList());
+		System.out.println("PLAYTHROUGH measured: seed " + seed + ", " + places * 900 + " chunks: old " + oldFound + " at " + places + " places, one in " + side(places, 30, oldFound) + " squared, new " + newFound + " at " + newPlaces + " places, one in " + side(newPlaces, placement.spacing(), newFound) + " squared");
 	}
 
-	/** Distance, edge, shifts, looks. */
-	private static final int[][] VARIANTS = {{16, 8, 0, 4}, {16, 8, 2, 4}, {12, 8, 2, 4}, {12, 16, 2, 4}, {8, 16, 2, 4}, {12, 16, 4, 8}};
-	private static final int CLOCKED = 3;
+	private static ChunkPos place(RandomSpreadStructurePlacement placement, long seed, int number) {
+		return placement.getPotentialStructureChunk(seed, (number % 20 - 10) * placement.spacing(), (number / 20 - 5) * placement.spacing());
+	}
 
-	private static void choose(int variant) {
-		Clock.distance = VARIANTS[variant][0];
-		Clock.edge = VARIANTS[variant][1];
-		Clock.shifts = VARIANTS[variant][2];
-		Clock.looks = VARIANTS[variant][3];
+	private static int side(int places, int spacing, int found) {
+		return (int) (16 * spacing * Math.sqrt((double) places / found));
 	}
 
 	/** Why a place that the old search found was not found. */
@@ -269,6 +254,7 @@ public final class ColoryTimes {
 		heights.values().forEach(list -> list.sort(null));
 		counts.forEach((name, count) -> System.out.println("PLAYTHROUGH measured: count " + name + " = " + count));
 		System.out.println("PLAYTHROUGH measured: counts " + Clock.COUNTS);
+		heights.forEach((name, list) -> System.out.println("PLAYTHROUGH measured: heights " + name + " " + java.util.stream.IntStream.range(0, 11).mapToObj(i -> list.get((list.size() - 1) * i / 10)).toList()));
 		Stream.of(times, Clock.TIMES).flatMap(all -> all.entrySet().stream()).forEach(entry -> {
 			double[] sorted = entry.getValue().stream().mapToDouble(Double::doubleValue).sorted().toArray();
 			double sum = Arrays.stream(sorted).sum();

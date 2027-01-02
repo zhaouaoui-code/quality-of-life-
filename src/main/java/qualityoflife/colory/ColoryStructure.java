@@ -111,17 +111,19 @@ public class ColoryStructure extends Structure implements Findable {
 
 		try (LandAhead land = new LandAhead(context, generator, new BoundingBox(chunk.getMiddleBlockX() - REACH, LOWEST, chunk.getMiddleBlockZ() - REACH, chunk.getMiddleBlockX() + REACH, HIGHEST, chunk.getMiddleBlockZ() + REACH))) {
 			Rooms rooms = new Rooms(land);
-			int number = 0;
 			List<ColorySites.Site> sites = Clock.time("new 5 sites far", () -> rooms.findSites(seed));
-			Clock.count("sites best", sites.size());
-			for (ColorySites.Site far : sites) {
-				number++;
-				Clock.count("looked at " + (number < 10 ? "0" : "") + number, 1);
-				Place place = look(land, rooms, far, seed);
 
-				if (place != null) {
-					Clock.count("found at " + (number < 10 ? "0" : "") + number, 1);
-					return place;
+			for (boolean isLast : new boolean[] {false, true}) {
+				for (ColorySites.Site far : sites) {
+					if (Clock.time("new 50 takes long", () -> land.others().takesLong(surroundings(far))) == isLast) {
+						Clock.count("looked at " + isLast, 1);
+						Place place = look(land, rooms, far, seed);
+
+						if (place != null) {
+							Clock.count("found at " + isLast, 1);
+							return place;
+						}
+					}
 				}
 			}
 		}
@@ -172,7 +174,7 @@ public class ColoryStructure extends Structure implements Findable {
 		ColoryModel model = Clock.time("new 96 model", () -> ColoryModel.make(seed, (x, y, z) -> box.at(site.x() + x, site.y() + y, site.z() + z), site.wayX(), site.wayZ()));
 		Clock.count("no 9: model", model == null ? 1 : 0);
 		// To ask for other structures takes longest.
-		boolean isFree = model != null && !Clock.time("new 97 structures", () -> hasStructure(land, site));
+		boolean isFree = model != null && !Clock.time("new 97 structures", () -> land.others().isNear(surroundings(site)));
 		Clock.count("no 99: structure", model != null && !isFree ? 1 : 0);
 		return isFree ? new Place(site, model, seed) : null;
 	}
@@ -189,11 +191,11 @@ public class ColoryStructure extends Structure implements Findable {
 		return site.y() > HIGHEST && !land.isInFerriteCave(new BlockPos(site.x(ColorySites.DEEP / 2.0, 0), site.y() + 2, site.z(ColorySites.DEEP / 2.0, 0)));
 	}
 
-	/** Whether there is something else in the same cave. */
-	private static boolean hasStructure(LandAhead land, ColorySites.Site site) {
+	/** Where nothing else may be: itself and the cave in front of it. */
+	private static BoundingBox surroundings(ColorySites.Site site) {
 		BlockPos front = new BlockPos(site.x(ColorySites.DEEP, 0), site.y(), site.z(ColorySites.DEEP, 0));
 		BoundingBox dome = new BoundingBox(site.x(), site.y(), site.z(), site.x(), site.y(), site.z()).inflatedBy(ColoryModel.RADIUS);
-		return land.hasStructure(dome.encapsulate(new BoundingBox(front).inflatedBy(3)));
+		return dome.encapsulate(new BoundingBox(front).inflatedBy(3));
 	}
 
 	/** Its neighbors have to know about it, see {@link #isNear}. And whatever grows there in the end, each of them puts right what it did to the wall. */
