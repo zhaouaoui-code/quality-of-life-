@@ -132,6 +132,15 @@ test("grazes look like their forest", async (t) => {
         t.log(biome, place, "at first", biomes.pop(), "then", over.getBiome(graze.location).id, graze.getProperty("quality_of_life:pale"));
         t.equal(graze.getProperty("quality_of_life:pale"), pale, `pale in ${over.getBiome(graze.location).id}`);
         graze.remove();
+        // Many at once, because now and then one of them lost its look right after it appeared
+        const many = Array.from({ length: 40 }, () => over.spawnEntity(GRAZE, { x: place.x + 0.5, y: top.y + 1, z: place.z + 0.5 }));
+        const others = () => many.filter((one) => one.isValid && over.getBiome(one.location).id === biome && one.getProperty("quality_of_life:pale") !== pale).length;
+        await t.wait(3);
+        const early = others();
+        await t.wait(7);
+        t.log(biome, "of 40 with the wrong look after 3 ticks", early, "after 10 ticks", others(), "still there", many.filter((one) => one.isValid).length);
+        t.equal(others(), 0, `grazes with the wrong look in ${biome}`);
+        for (const one of many) if (one.isValid) one.remove();
         over.runCommand("tickingarea remove forest");
         await t.wait(20);
     }
