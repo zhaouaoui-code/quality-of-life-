@@ -983,6 +983,7 @@ public class KatanaPatternTest {
 					: who.equals("horse") ? EntityTypes.HORSE : who.startsWith("sheep") ? EntityTypes.SHEEP : EntityTypes.COW;
 			Fighter[] players = {null, null};
 			Mob[] mob = {null};
+			float[] most = {0.0F};
 			sequence.thenExecute(() -> {
 				players[0] = inTheMiddle(helper);
 				players[1] = fighter(helper, 3.4, 0.5, ItemStack.EMPTY, ItemStack.EMPTY);
@@ -1004,10 +1005,11 @@ public class KatanaPatternTest {
 				}
 
 				click(players[0], mob[0]);
-			}).thenIdle(ALL_LANDED).thenExecute(() -> {
-				results.append(" %s %.0f,".formatted(who, lost(mob[0])));
+				// Horses heal by themselves now and then.
+			}).thenExecuteFor(ALL_LANDED, () -> most[0] = Math.max(most[0], lost(mob[0]))).thenExecute(() -> {
+				results.append(" %s %.0f,".formatted(who, most[0]));
 				helper.assertTrue(players[0].getCurrentSwing().animation().equals(Step.THREE_CUTS.animation()), "The arms do " + players[0].getCurrentSwing());
-				assertLost(helper, mob[0], (isFriend ? 1.0 : 3.0) * DAMAGE, who);
+				helper.assertTrue(Math.abs(most[0] - (isFriend ? 1.0 : 3.0) * DAMAGE) < 0.01, who + " lost " + most[0]);
 				assertWorn(helper, players[0], isFriend ? 3 : 4, isFriend ? 1 : 2);
 				mob[0].dropLeash();
 				mob[0].discard();

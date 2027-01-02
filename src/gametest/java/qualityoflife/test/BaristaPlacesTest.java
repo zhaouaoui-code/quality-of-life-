@@ -244,8 +244,14 @@ public class BaristaPlacesTest {
 		return player.hasEffect(MobEffects.RAID_OMEN);
 	}
 
-	/** By itself the game tries it only in one of ten nights, and not every place that it chooses is good. */
-	private static boolean startsSiege(ServerLevel level) {
+	/**
+	 * By itself the game tries it only in one of ten nights, and not every place that it chooses is good.
+	 * It tries it near every player, so those of the other tests, who may stand in a village, are away for that moment.
+	 */
+	private static boolean startsSiege(ServerLevel level, ServerPlayer player) {
+		List<ServerPlayer> all = List.copyOf(level.players());
+		level.players().removeIf(other -> other != player);
+
 		try {
 			Method method = VillageSiege.class.getDeclaredMethod("tryToSetupSiege", ServerLevel.class);
 			method.setAccessible(true);
@@ -258,6 +264,9 @@ public class BaristaPlacesTest {
 			return starts;
 		} catch (ReflectiveOperationException problem) {
 			throw new AssertionError(problem);
+		} finally {
+			level.players().clear();
+			level.players().addAll(all);
 		}
 	}
 
@@ -277,12 +286,13 @@ public class BaristaPlacesTest {
 		helper.startSequence().thenWaitUntil(() -> helper.assertTrue(worksAt(barista, press), describe(barista, corner))).thenExecuteAfter(20, () -> {
 			helper.assertTrue(level.isCloseToVillage(player.blockPosition(), 1), "Patrols should keep away from a press");
 			helper.assertFalse(startsRaid(level, player), "A raid starts in a café");
-			helper.assertFalse(startsSiege(level), "Zombies besiege a café");
+			helper.assertFalse(startsSiege(level, player), "Zombies besiege a café");
+		}).thenExecute(() -> {
 			level.setBlockAndUpdate(lectern, Blocks.LECTERN.defaultBlockState());
 			librarian.set(villager(level, Vec3.atBottomCenterOf(corner.offset(6, 0, 2))));
 		}).thenWaitUntil(() -> helper.assertTrue(worksAt(librarian.get(), lectern), describe(librarian.get(), corner))).thenExecuteAfter(20, () -> {
 			helper.assertTrue(startsRaid(level, player), "No raid starts where a librarian lives");
-			helper.assertTrue(startsSiege(level), "Zombies don't besiege a place where a librarian lives");
+			helper.assertTrue(startsSiege(level, player), "Zombies don't besiege a place where a librarian lives");
 			CoffeeTest.leave(player);
 			leave(helper, corner);
 		}).thenSucceed();
