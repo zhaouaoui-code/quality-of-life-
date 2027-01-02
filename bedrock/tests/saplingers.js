@@ -102,12 +102,15 @@ for (const [kind, { treat, trunk, log, leaves, blocks, tall, also = [] }] of Obj
         const first = await feed(t, player, saplinger, treat);
         const start = system.currentTick;
         t.equal(t.held(player)?.amount, 2, "treats left");
-        await t.wait(30);
-        const half = census(t);
+        const steps = [];
+        for (let i = 0; i < 3; i++) {
+            await t.wait(15);
+            steps.push(census(t).all);
+        }
         await grown(t);
         const { found, box, all } = census(t);
-        t.log(`after ${first} ticks; halfway ${half.all}, then ${all} blocks, ${box.high + 1} high, ${box.wide} out`, found, `${system.currentTick - start} ticks`);
-        t.ok(half.all > 0.1 * all && half.all < 0.9 * all, "it grows bit by bit");
+        t.log(`after ${first} ticks; on the way ${steps}, then ${all} blocks, ${box.high + 1} high, ${box.wide} out`, found, `${system.currentTick - start} ticks`);
+        t.ok(steps[0] < steps[1] && steps[1] < all && steps.some((n) => n > 0.1 * all && n < 0.9 * all), `it grows bit by bit: ${steps} of ${all}`);
         t.ok(all >= blocks[0] && all <= blocks[1], `${all} blocks`);
         t.ok(box.high + 1 >= tall[0] && box.high + 1 <= tall[1], `${box.high + 1} high`);
         t.ok(box.wide <= 14, "no wider than in Java");

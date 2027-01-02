@@ -909,8 +909,8 @@ test("from above the highest block", async (t) => {
     const player = t.player(0, top, 0);
     await t.wait(10);
     await give(t, player, { charge: 6 });
-    /** Far above everything else in this test. */
-    const upThere = () => t.entities(WHOLE, 500);
+    /** Only what is close by: hammers of other tests fly far below. */
+    const upThere = (type = WHOLE) => t.dimension.getEntities({ type, location: t.at(0, top, 0), maxDistance: 60 });
     const fly = async () => {
         const way = [];
         await press(t, player);
@@ -945,7 +945,7 @@ test("from above the highest block", async (t) => {
     for (let slot = 0; slot < 36; slot++) container(player).setItem(slot, new ItemStack("minecraft:iron_sword"));
     await t.until(() => !upThere().length, 160, "it is back again");
     await t.wait(2);
-    t.equal(t.entities("minecraft:item", 500).filter((item) => item.getComponent("minecraft:item").itemStack.typeId === CHARGED).length, 1, "without room it falls down");
+    t.equal(upThere("minecraft:item").filter((item) => item.getComponent("minecraft:item").itemStack.typeId === CHARGED).length, 1, "without room it falls down");
 });
 
 test("somebody comes back who left while it was in the air", async (t) => {

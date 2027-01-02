@@ -214,7 +214,8 @@ test("a katana breaks blocks like an iron sword", async (t) => {
     }
     player.setGameMode(GameMode.Creative);
     for (const type of [SWORD, KATANA]) {
-        t.set(0, 0, 2, "minecraft:dirt");
+        // Grass doesn't grow over it
+        t.set(0, 0, 2, "minecraft:coarse_dirt");
         arm(t, player, type);
         await t.wait(5);
         player.lookAtBlock(t.at(0, 0, 2));
@@ -222,7 +223,7 @@ test("a katana breaks blocks like an iron sword", async (t) => {
         await t.wait(10);
         player.stopBreakingBlock();
         await t.wait(2);
-        t.equal(t.block(0, 0, 2).typeId, "minecraft:dirt", `${type} in creative mode`);
+        t.equal(t.block(0, 0, 2).typeId, "minecraft:coarse_dirt", `${type} in creative mode`);
     }
     t.equal(wrong.join(), "", "what a katana breaks in another way");
 }, { ticks: 2400 });
