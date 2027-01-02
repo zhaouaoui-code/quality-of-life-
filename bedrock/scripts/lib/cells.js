@@ -86,48 +86,19 @@ class Reader {
     }
 }
 
-/** A layer of the land that is as high as a section of the game. The game doesn't look at sections that are empty. @typedef {{low: number, high: number}} Layer */
-/** @param {Land} land */
-function layersOf({ from, high }) {
-    /** @type {Layer[]} */
-    const layers = [];
-    for (let low = 0, next = 0; low < high; low = next) {
-        next = Math.min(high, (Math.floor((from.y + low) / SECTION) + 1) * SECTION - from.y);
-        layers.push({ low, high: next - low });
-    }
-    return layers;
-}
-
-/** Which layers of the land have a cave with so much air where four chunks and two layers meet, and what is right above and below those. To ask that takes much less time than to read them. @param {Dimension} dimension @param {Land} land @param {number} least @returns {Generator<void, Layer[], void>} */
-export function* layersWithRoom(dimension, land, least) {
-    const reader = new Reader(dimension, land), layers = layersOf(land), wide = land.wide / SECTION, deep = land.deep / SECTION;
-    /** How much air is in each section. @type {number[][]} */
-    const air = [];
-    for (const { low, high } of layers) {
-        const counts = [];
-        for (let i = 0; i < wide * deep; i++) {
-            const box = { x: Math.floor(i / deep) * SECTION, y: low, z: i % deep * SECTION, wide: SECTION, high, deep: SECTION }, count = dimension.getBlocks(reader.volume(box), NO_AIR, true).getCapacity();
-            counts.push(count === 1 && reader.isSame(box) ? 0 : SECTION * SECTION * high - count);
-            yield;
-        }
-        air.push(counts);
-    }
-    const hasRoom = layers.slice(1).map((_, n) => air[n].some((_, i) => i % deep < deep - 1 && i < (wide - 1) * deep && [n, n + 1].reduce((sum, k) => sum + air[k][i] + air[k][i + 1] + air[k][i + deep] + air[k][i + deep + 1], 0) >= least));
-    return layers.filter((_, n) => hasRoom.slice(Math.max(0, n - 2), n + 2).includes(true));
-}
-
 /**
  * Reads a piece of land that begins and ends with whole chunks. All of it has to be loaded.
  * @param {Dimension} dimension @param {Land} land its cells are written
  * @param {{air: number, rock: number, strange: number, rocks: string[], kinds: [kind: number, types: string[]][]}} names what is rock, everything else that is natural, in this order, and how the rest is called
- * @param {Layer[]} [layers] only those are read
  */
-export function* readCells(dimension, land, { air, rock, strange, rocks, kinds }, layers = layersOf(land)) {
+export function* readCells(dimension, land, { air, rock, strange, rocks, kinds }) {
     const reader = new Reader(dimension, land), plain = { excludeTypes: [...rocks, "minecraft:air"] }, known = [...rocks, ...kinds.flatMap(([, types]) => types)], natural = { excludeTypes: [...known, "minecraft:air"] }, unknown = { excludeTypes: known };
     for (let x = 0; x < land.wide; x += SECTION) {
         for (let z = 0; z < land.deep; z += SECTION) {
-            for (const { low, high } of layers) {
-                const box = { x, y: low, z, wide: SECTION, high, deep: SECTION }, volume = reader.volume(box);
+            for (let low = 0, next = 0; low < land.high; low = next) {
+                // The game has sections of its own, and doesn't look at those that are empty
+                next = Math.min(land.high, (Math.floor((land.from.y + low) / SECTION) + 1) * SECTION - land.from.y);
+                const box = { x, y: low, z, wide: SECTION, high: next - low, deep: SECTION }, volume = reader.volume(box);
                 yield* reader.markAir(box, air, rock, unknown);
                 if (!dimension.containsBlock(volume, plain, true)) continue;
                 for (const [kind, includeTypes] of kinds) if (dimension.containsBlock(volume, { includeTypes }, true)) yield* reader.mark(box, { includeTypes }, kind);

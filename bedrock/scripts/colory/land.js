@@ -1,7 +1,7 @@
 // A piece of land as plain numbers, so that a place for a Colory can be looked for without asking the game for every block.
 import { BlockVolume } from "@minecraft/server";
 import { known } from "../gremlins/grounds.js";
-import { layersWithRoom, readCells } from "../lib/cells.js";
+import { readCells } from "../lib/cells.js";
 import { AIR, KEEP, LAVA, Land, ROCK, SOFT, STRANGE, WATER } from "./search.js";
 
 /** @typedef {import("@minecraft/server").Dimension} Dimension */
@@ -44,15 +44,10 @@ export const wet = () => blockLists().kinds.filter(([kind]) => kind === WATER ||
 /** What a dome may take the place of. */
 export const replaceable = () => [...blockLists().rocks, ...blockLists().cobbled, ...blockLists().kinds.filter(([kind]) => kind === SOFT || kind === AIR).flatMap(([, types]) => types), "minecraft:air"];
 
-/** A dome needs a cave with about 1300 open blocks in front of it. Plants may be in some of them. */
-const ROOM = 800;
-
-/** Reads a box of whole chunks as far as there are big caves. Nothing if there are none. All of it has to be loaded. @param {Dimension} dimension @param {Vector3} from @param {Vector3} size */
+/** Reads a box of whole chunks. All of it has to be loaded. @param {Dimension} dimension @param {Vector3} from @param {Vector3} size */
 export function* readLand(dimension, from, size) {
-    const land = new Land(from, size), layers = yield* layersWithRoom(dimension, land, ROOM);
-    if (!layers.length) return undefined;
-    const { rocks, ferrite, cobbled, kinds } = blockLists(), to = { x: from.x + size.x - 1, y: from.y + size.y - 1, z: from.z + size.z - 1 };
+    const land = new Land(from, size), { rocks, ferrite, cobbled, kinds } = blockLists(), to = { x: from.x + size.x - 1, y: from.y + size.y - 1, z: from.z + size.z - 1 };
     const isFerrite = dimension.containsBlock(new BlockVolume(from, to), { includeTypes: ferrite }, true);
-    yield* readCells(dimension, land, { air: AIR, rock: ROCK, strange: STRANGE, rocks: isFerrite ? [...rocks, ...cobbled] : rocks, kinds }, layers);
+    yield* readCells(dimension, land, { air: AIR, rock: ROCK, strange: STRANGE, rocks: isFerrite ? [...rocks, ...cobbled] : rocks, kinds });
     return land;
 }

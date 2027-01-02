@@ -5,8 +5,8 @@ import { TESTING } from "./testing.js";
 /** A long job. Each yield ends a step, and only between two steps it can rest. @template [T=void] @typedef {Generator<void, T, void>} Steps */
 /** In which tick somebody needs something. That can change while it is being done. @typedef {{when: number}} Need */
 /**
- * used: how long it has worked, in milliseconds, counted from where the others were when it came. who: from where it was started, for the tests.
- * @typedef {{steps: Steps<any>, need: Need, used: number, who: string, done: (value: any) => void, failed: (error: unknown) => void}} Job
+ * when: what it says in this tick. used: how long it has worked, in milliseconds, counted from where the others were when it came. who: from where it was started, for the tests.
+ * @typedef {{steps: Steps<any>, need: Need, when: number, used: number, who: string, done: (value: any) => void, failed: (error: unknown) => void}} Job
  */
 
 /** A player waits for it. That comes before everything that grows by itself. @type {Need} */
@@ -43,7 +43,7 @@ let least = 0;
 function next() {
     /** @type {Job | undefined} */
     let first;
-    for (const job of jobs) if (!first || job.need.when < first.need.when || job.need.when === first.need.when && job.used < first.used) first = job;
+    for (const job of jobs) if (!first || job.when < first.when || job.when === first.when && job.used < first.used) first = job;
     return first;
 }
 
@@ -63,10 +63,10 @@ function step(job) {
 
 /** How long the jobs may work in this tick. */
 function budget() {
-    const now = system.currentTick, soon = [...jobs].filter(({ need }) => need !== SHORT && need.when - now < URGENT);
+    const now = system.currentTick, soon = [...jobs].filter(({ need, when }) => need !== SHORT && when - now < URGENT);
     spare = Math.min(SPARE, spare + (now - since) * BACK);
     since = now;
-    if (soon.some(({ need }) => need.when === AT_ONCE.when)) {
+    if (soon.some(({ when }) => when === AT_ONCE.when)) {
         const more = Math.min(MORE, spare);
         spare -= more;
         return HURRIED + more;
@@ -78,6 +78,7 @@ function work() {
     const start = Date.now();
     if (start - last > LATE) calm = system.currentTick + CALM;
     last = start;
+    for (const job of jobs) job.when = job.need.when;
     left = Math.max(Math.min(left, 0) + Math.max(least, budget()), -MOST_DEBT);
     for (let job = next(), before = start; job && left > 0; job = next()) {
         step(job);
@@ -97,7 +98,7 @@ function work() {
 export function slowly(steps, need = SHORT) {
     const others = [...jobs].filter((job) => job.need.when === need.when).map(({ used }) => used);
     return new Promise((done, failed) => {
-        jobs.add({ steps, need, used: others.length ? Math.min(...others) : 0, who: TESTING ? callerOf(new Error().stack) : "", done, failed });
+        jobs.add({ steps, need, when: need.when, used: others.length ? Math.min(...others) : 0, who: TESTING ? callerOf(new Error().stack) : "", done, failed });
         clock ??= system.runInterval(work);
     });
 }

@@ -4,7 +4,7 @@ import { BlockVolume, ListBlockVolume, BlockPermutation, system, world } from "@
 import { mix } from "../ferrite/dice.js";
 import { visited as visitedFerrite } from "../ferrite/growing.js";
 import { isCave, placesAround as ferriteAround, recall as recallFerrite } from "../ferrite/places.js";
-import { isOnTheWay, placesToCome } from "../lib/coming.js";
+import { askFor, isOnTheWay, placesToCome } from "../lib/coming.js";
 import { markOfNewLand, sees } from "../lib/places.js";
 import { slowly } from "../lib/slowly.js";
 import { stayAt } from "../lib/staying.js";
@@ -62,13 +62,13 @@ function isWatched(at, beside) {
     });
 }
 
-/** What became of a place. It is built now if it hasn't been yet. Undefined if that isn't possible at the moment. @param {Place} place @param {number} [soon] in how many ticks somebody gets there. If it is missing he waits for it @param {() => boolean} [isNeeded] whether anybody still comes there when it is its turn @returns {Promise<Dome | null | undefined>} */
-export async function visited(place, soon, isNeeded) {
+/** What became of a place. It is built now if it hasn't been yet. Undefined if that isn't possible at the moment. @param {Place} place @param {import("../lib/slowly.js").Need} [need] in which tick somebody gets there. If it is missing he waits for it @param {() => boolean} [isNeeded] whether anybody still comes there when it is its turn @returns {Promise<Dome | null | undefined>} */
+export async function visited(place, need, isNeeded) {
     const before = recall(place);
     if (before !== undefined) return before;
     for (const cave of await slowly(ferriteAround(place, FERRITE))) {
         const known = recallFerrite(cave);
-        if (known !== null && !isCave(known) && await visitedFerrite(cave, soon, isNeeded) === undefined) return undefined;
+        if (known !== null && !isCave(known) && await visitedFerrite(cave, need, isNeeded) === undefined) return undefined;
     }
     const number = mix(place.x, place.z, Number(BigInt.asIntN(32, BigInt(world.seed)))), shape = shapeOf(number), middle = { ...place, y: 0 }, what = `colory ${place.x} ${place.z}`;
     /** @type {Dome | null | undefined} */
@@ -80,12 +80,12 @@ export async function visited(place, soon, isNeeded) {
         if (result !== undefined) return;
         spot = await find(place, shape, turn);
         if (!spot) result = finish(place, null);
-    }, WIDE / 2, soon, isNeeded, what);
+    }, WIDE / 2, need, isNeeded, what);
     // Water and lava can come from farther away, and some of it is only there when the land around is there too
     if (spot) await stayAt(middle, async (turn) => {
         result = recall(place);
         if (result === undefined && spot) result = await turn.slowly(build(place, spot, number, shape));
-    }, WIDE / 2 + CHUNK, soon, undefined, what);
+    }, WIDE / 2 + CHUNK, need, undefined, what);
     return result;
 }
 
@@ -136,9 +136,7 @@ async function find(place, shape, turn) {
     const dimension = overworld(), seeds = findSeeds(place), from = cornerOf(place);
     // Land that is older than this add-on has none
     if (!seeds.length) return undefined;
-    const land = await turn.think(readLand(dimension, from, { x: WIDE, y: TOP - BOTTOM, z: WIDE }));
-    if (!land) return undefined;
-    const isNew = new Set(seeds.map(({ x, z }) => `${x >> 4} ${z >> 4}`));
+    const land = await turn.think(readLand(dimension, from, { x: WIDE, y: TOP - BOTTOM, z: WIDE })), isNew = new Set(seeds.map(({ x, z }) => `${x >> 4} ${z >> 4}`));
     return turn.think(findSpot(land, shape, ([x, y, z]) => {
         const at = add(from, { x, y, z });
         return [-REACH, REACH].every((a) => [-REACH, REACH].every((c) => isNew.has(`${at.x + a >> 4} ${at.z + c >> 4}`))) && !domesAround(at, APART).length && dimension.getBiome(at).id !== "minecraft:deep_dark";
@@ -185,18 +183,18 @@ function* build(place, spot, number, shape) {
 
 /** Places that could not be built, and when that was. @type {Map<string, number>} */
 const failed = new Map();
+/** What is asked for, and when somebody needs it. @type {Map<string, import("../lib/slowly.js").Need>} */
+const asked = new Map();
 let isBusy = false;
 
-/** Looks for places near players where nobody was yet, and goes to the first one that somebody reaches. */
+/** Looks for places near players where nobody was yet, and goes to those first that somebody reaches first. */
 async function look() {
     /** @param {Place} place */
-    const keyOf = ({ x, z }) => `${x} ${z}`;
-    for (;;) {
-        const place = (await slowly(placesToCome(placesAround, NEAR, DOWN, ON_FOOT))).find((place) => recall(place) === undefined && system.currentTick - (failed.get(keyOf(place)) ?? -Infinity) >= LATER);
-        if (!place) return;
+    const keyOf = ({ x, z }) => `${x} ${z}`, places = await slowly(placesToCome(placesAround, NEAR, DOWN, ON_FOOT));
+    askFor(asked, places.filter((place) => recall(place) === undefined && system.currentTick - (failed.get(keyOf(place)) ?? -Infinity) >= LATER), async (place, need) => {
         const isNeeded = () => isOnTheWay(place, NEAR, DOWN, ON_FOOT);
-        if (await visited(place, place.soon, isNeeded) === undefined && isNeeded()) failed.set(keyOf(place), system.currentTick);
-    }
+        if (await visited(place, need, isNeeded) === undefined && isNeeded()) failed.set(keyOf(place), system.currentTick);
+    });
 }
 
 /** Starts to look after them. */

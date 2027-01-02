@@ -5,6 +5,7 @@ import { AT_ONCE, slowly } from "./slowly.js";
 import { TESTING } from "./testing.js";
 
 /** The corner of a chunk. @typedef {{x: number, z: number}} Place */
+/** @typedef {import("./slowly.js").Need} Need */
 
 /** Nothing appears in front of somebody, so it waits for so many ticks until nobody looks, and not that long while others need land too. */
 const WAIT = 600, SHORT = 100;
@@ -37,15 +38,21 @@ world.afterEvents.worldLoad.subscribe(() => letGo(OURS));
 
 /** One thing that is done with land. */
 export class Turn {
-    /** @param {number} when the tick in which somebody needs it @param {() => boolean} isNeeded @param {string} [what] */
-    constructor(when, isNeeded, what) {
-        this.when = when;
+    /** @param {Need} need @param {() => boolean} isNeeded @param {string} [what] */
+    constructor(need, isNeeded, what) {
+        /** Everybody who waits for it. */
+        this.needs = [need];
         this.isNeeded = isNeeded;
         this.what = what;
         /** What it keeps loaded. @type {string[]} */
         this.areas = [];
         /** For the tests: which land came, and how long that took. @type {string[]} */
         this.notes = [];
+    }
+
+    /** The tick in which the first of them needs it. */
+    get when() {
+        return Math.min(...this.needs.map(({ when }) => when));
     }
 
     /** Keeps land loaded until this turn is over, or until it asks for another piece. Returns whether it came. @param {Place} place @param {number} half how far to each side, in blocks */
@@ -115,29 +122,29 @@ export class Turn {
     }
 }
 
-/** What still has to be done. when: the tick in which somebody will need it. what: nothing else is done at the same time that has the same name. @type {{when: number, isNeeded: () => boolean, what?: string, job: (turn: Turn) => Promise<void>}[]} */
+/** What still has to be done. what: nothing else is done at the same time that has the same name. @type {{need: Need, isNeeded: () => boolean, what?: string, job: (turn: Turn) => Promise<void>}[]} */
 const queue = [];
 
 /** What can be done now: what somebody needs first, if there is room for it. A player who waits never has to wait for what grows by itself. */
 function next() {
-    const free = queue.filter(({ when, what }) => {
+    const free = queue.filter(({ need, what }) => {
         const same = what && [...turns].find((turn) => turn.what === what);
         // Now he waits for that one
-        if (same) same.when = Math.min(same.when, when);
+        if (same && !same.needs.includes(need)) same.needs.push(need);
         return !same;
     });
     if (!free.length) return undefined;
-    const first = free.reduce((a, b) => (b.when < a.when ? b : a)), isFirst = [...turns].every(({ when }) => first.when < when);
-    return first.when === AT_ONCE.when || turns.size < MOST || turns.size === MOST && isFirst ? first : undefined;
+    const first = free.reduce((a, b) => (b.need.when < a.need.when ? b : a)), isFirst = [...turns].every(({ when }) => first.need.when < when);
+    return first.need === AT_ONCE || turns.size < MOST || turns.size === MOST && isFirst ? first : undefined;
 }
 
 /** @param {typeof queue[number]} first */
-async function start({ when, isNeeded, what, job }) {
-    const turn = new Turn(when, isNeeded, what), since = system.currentTick;
+async function start({ need, isNeeded, what, job }) {
+    const turn = new Turn(need, isNeeded, what), since = system.currentTick;
     turns.add(turn);
     await job(turn);
     turns.delete(turn);
-    if (TESTING) console.info(`[LAND] ${what ?? "land"}: ${turn.notes.join(", ") || "nothing"}, done after ${system.currentTick - since} ticks, ${when - system.currentTick} before somebody needs it. ${queue.length} are waiting${turns.size ? ", and something else goes on" : ""}`);
+    if (TESTING && turn.notes.length) console.info(`[LAND] ${what ?? "land"}: ${turn.notes.join(", ")}, done after ${system.currentTick - since} ticks, ${Math.round(turn.when - system.currentTick)} before somebody needs it. ${queue.length} are waiting${turns.size ? ", and something else goes on" : ""}`);
     goOn();
 }
 
@@ -149,16 +156,16 @@ function goOn() {
     if (!turns.size) letGo();
 }
 
-/** Does something with land as soon as it is its turn. @template T @param {(turn: Turn) => Promise<T>} job @param {number} [soon] in how many ticks somebody needs it. If it is missing he waits for it @param {() => boolean} [isNeeded] whether it still makes sense. If not, it isn't done, or not any more @param {string} [what] the same thing isn't done twice at the same time @returns {Promise<T | undefined>} */
-export const inTurn = (job, soon = AT_ONCE.when, isNeeded = () => true, what = undefined) => new Promise((done, failed) => {
+/** Does something with land as soon as it is its turn. @template T @param {(turn: Turn) => Promise<T>} job @param {Need} [need] in which tick somebody needs it, which can change until then. If it is missing he waits for it @param {() => boolean} [isNeeded] whether it still makes sense. If not, it isn't done, or not any more @param {string} [what] the same thing isn't done twice at the same time @returns {Promise<T | undefined>} */
+export const inTurn = (job, need = AT_ONCE, isNeeded = () => true, what = undefined) => new Promise((done, failed) => {
     queue.push({
-        when: system.currentTick + soon, isNeeded, what,
+        need, isNeeded, what,
         job: (turn) => (async () => (isNeeded() ? job(turn) : undefined))().then(done, (error) => (error === OVER ? done(undefined) : failed(error))),
     });
     goOn();
 });
 
-/** Keeps the land around a place loaded while something is done there. Nothing is done if it doesn't come. @param {Place & {y?: number}} at @param {(turn: Turn) => Promise<void>} job @param {number} [half] how far to each side, in blocks @param {number} [soon] @param {() => boolean} [isNeeded] @param {string} [what] see inTurn() */
-export const stayAt = (at, job, half = 32, soon = undefined, isNeeded = undefined, what = undefined) => inTurn(async (turn) => {
+/** Keeps the land around a place loaded while something is done there. Nothing is done if it doesn't come. @param {Place & {y?: number}} at @param {(turn: Turn) => Promise<void>} job @param {number} [half] how far to each side, in blocks @param {Need} [need] @param {() => boolean} [isNeeded] @param {string} [what] see inTurn() */
+export const stayAt = (at, job, half = 32, need = undefined, isNeeded = undefined, what = undefined) => inTurn(async (turn) => {
     if (await turn.load({ x: Math.floor(at.x / 16) * 16, z: Math.floor(at.z / 16) * 16 }, half)) await job(turn);
-}, soon, isNeeded, what);
+}, need, isNeeded, what);

@@ -1,7 +1,7 @@
 // Lets corn mazes grow beside villages. That happens as soon as somebody comes near enough, long before he sees the place, and a little in every tick.
 import { system, world } from "@minecraft/server";
 import { Dice, mix } from "../ferrite/dice.js";
-import { isOnTheWay, isSeen, placesToCome } from "../lib/coming.js";
+import { askFor, isOnTheWay, isSeen, placesToCome } from "../lib/coming.js";
 import { biomeAt } from "../lib/places.js";
 import { slowly } from "../lib/slowly.js";
 import { stayAt } from "../lib/staying.js";
@@ -89,8 +89,8 @@ async function grow(village, turn) {
     return turn.slowly(build(dimension, plan));
 }
 
-/** What became of a village. Its maze grows now if it hasn't yet. Undefined if the land can't be loaded, or if somebody would see it. @param {Place} village @param {number} [soon] in how many ticks somebody gets there. If it is missing he waits for it @param {() => boolean} [isNeeded] whether anybody still comes there when it is its turn @returns {Promise<Maze | null | undefined>} */
-export async function visited(village, soon, isNeeded) {
+/** What became of a village. Its maze grows now if it hasn't yet. Undefined if the land can't be loaded, or if somebody would see it. @param {Place} village @param {import("../lib/slowly.js").Need} [need] in which tick somebody gets there. If it is missing he waits for it @param {() => boolean} [isNeeded] whether anybody still comes there when it is its turn @returns {Promise<Maze | null | undefined>} */
+export async function visited(village, need, isNeeded) {
     /** @type {Maze | null | undefined} */
     let result;
     await stayAt({ ...village, y: 0 }, async (turn) => {
@@ -100,7 +100,7 @@ export async function visited(village, soon, isNeeded) {
         if (grown !== undefined) remember(village, grown);
         const now = recall(village);
         result = isHalf(now) ? undefined : now;
-    }, HALF, soon, isNeeded, `maze ${village.x} ${village.z}`);
+    }, HALF, need, isNeeded, `maze ${village.x} ${village.z}`);
     return result;
 }
 
@@ -108,21 +108,27 @@ export async function visited(village, soon, isNeeded) {
 const failed = new Map();
 /** Mazes that were half done when the world was closed. @type {Place[] | undefined} */
 let waiting;
+/** What is asked for, and when somebody needs it. @type {Map<string, import("../lib/slowly.js").Need>} */
+const asked = new Map();
 let isBusy = false;
+
+/** @param {Place} village */
+const keyOf = ({ x, z }) => `${x} ${z}`;
+/** Whether a maze should grow there, and not again right after that went wrong. @param {Place} village */
+function isLeft(village) {
+    const known = recall(village);
+    return known !== null && !isMaze(known) && system.currentTick - (failed.get(keyOf(village)) ?? -Infinity) >= LATER;
+}
 
 /** Lets the mazes grow that are still missing near players, those first that somebody reaches first. */
 async function look() {
-    waiting ??= unfinished();
-    for (const village of waiting) if (await visited(village, 0) !== undefined) waiting = waiting.filter((other) => other !== village);
-    for (;;) {
-        const village = (await slowly(placesToCome(villagesAround, NEAR, SIGHT + WIDE))).find((village) => {
-            const known = recall(village);
-            return known !== null && !isMaze(known) && system.currentTick - (failed.get(`${village.x} ${village.z}`) ?? -Infinity) >= LATER;
-        });
-        if (!village) return;
-        const isNeeded = () => isOnTheWay(village, NEAR, SIGHT + WIDE);
-        if (await visited(village, village.soon, isNeeded) === undefined && isNeeded()) failed.set(`${village.x} ${village.z}`, system.currentTick);
-    }
+    // Those that were half done don't wait for anybody
+    waiting = (waiting ?? unfinished()).filter((village) => isHalf(recall(village)));
+    const halfDone = new Set(waiting.map(keyOf)), villages = [...waiting.map((village) => ({ ...village, soon: 0 })), ...(await slowly(placesToCome(villagesAround, NEAR, SIGHT + WIDE))).filter((village) => !halfDone.has(keyOf(village)))];
+    askFor(asked, villages.filter(isLeft), async (village, need) => {
+        const isNeeded = () => halfDone.has(keyOf(village)) || isOnTheWay(village, NEAR, SIGHT + WIDE);
+        if (await visited(village, need, isNeeded) === undefined && isNeeded()) failed.set(keyOf(village), system.currentTick);
+    });
 }
 
 /** Starts to look after the villages. */

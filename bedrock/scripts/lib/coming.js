@@ -9,7 +9,7 @@ import { distance, dot, minus } from "./vectors.js";
 /** How far somebody gets in a tick who walks, and from how far on he comes so fast that it looks ahead of him. Who gets farther than the last was brought there. */
 const WALK = 0.2, FAST = 0.35, FASTEST = 4;
 /** How far ahead it looks then, and how often it looks where somebody is, both in ticks. */
-const AHEAD = 750, OFTEN = 20;
+const AHEAD = 1000, OFTEN = 20;
 /** How much longer what is right behind somebody can wait who walks. */
 const BEHIND = 3;
 /** What he passes without seeing it can wait until he comes back or stops, unless it is only so much farther away from his way, in blocks. */
@@ -68,6 +68,24 @@ export function* placesToCome(placesAround, far, sight, fastest) {
         }
     }
     return [...found.values()].sort((a, b) => a.soon - b.soon);
+}
+
+/**
+ * Does something at all these places, unless it is being done there already or still waits. Then it only hears how soon somebody needs it now.
+ * @template {Place & {soon: number}} P @param {Map<string, import("./slowly.js").Need>} asked what it does already, by place @param {P[]} places @param {(place: P, need: import("./slowly.js").Need) => Promise<void>} visit
+ */
+export function askFor(asked, places, visit) {
+    for (const place of places) {
+        const key = `${place.x} ${place.z}`, when = system.currentTick + place.soon, known = asked.get(key);
+        if (known) {
+            // What somebody waits for already goes first
+            known.when = place.soon ? when : Math.min(known.when, when);
+            continue;
+        }
+        const need = { when };
+        asked.set(key, need);
+        visit(place, need).catch((error) => console.error(`${key}: ${error} ${error instanceof Error ? error.stack : ""}`)).finally(() => asked.delete(key));
+    }
 }
 
 /** Whether somebody would see it if something changed at one of these places. @param {Vector3[]} places @param {number} far from farther away nobody notices it */

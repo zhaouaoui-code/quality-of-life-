@@ -1,6 +1,6 @@
 // Lets the ferrite caves grow. That happens as soon as somebody comes near enough, long before he sees the place, and a little in every tick, so that nobody feels it.
 import { BlockVolume, system, world } from "@minecraft/server";
-import { isOnTheWay, isSeen, placesToCome } from "../lib/coming.js";
+import { askFor, isOnTheWay, isSeen, placesToCome } from "../lib/coming.js";
 import { biomeAt, isNewChunk } from "../lib/places.js";
 import { slowly } from "../lib/slowly.js";
 import { inTurn } from "../lib/staying.js";
@@ -143,13 +143,15 @@ async function grow(place, seed, turn, half) {
     return { ...(sign && { sign: mouth ? "opening" : "spike" }), at, ...(mouth && { ahead: mouth.ahead }), room: spot(room.x, room.y, room.z), middle: { x: plan.middle.x + from.x, z: plan.middle.z + from.z }, size: plan.size };
 }
 
-/** What became of the place for a cave, after it grew. @param {Place} place @param {number} [soon] in how many ticks somebody gets there. If it is missing he waits for it @param {() => boolean} [isNeeded] whether anybody still comes there when it is its turn */
-export const visited = (place, soon, isNeeded) => inTurn((turn) => visit(place, turn), soon, isNeeded, `cave ${keyOf(place)}`);
+/** What became of the place for a cave, after it grew. @param {Place} place @param {import("../lib/slowly.js").Need} [need] in which tick somebody gets there. If it is missing he waits for it @param {() => boolean} [isNeeded] whether anybody still comes there when it is its turn */
+export const visited = (place, need, isNeeded) => inTurn((turn) => visit(place, turn), need, isNeeded, `cave ${keyOf(place)}`);
 
 /** Places that could not be loaded or where somebody was in the way, and when they can be tried again. @type {Map<string, number>} */
 const again = new Map();
 /** Caves that were half done when the world was closed. @type {Place[] | undefined} */
 let waiting;
+/** What is asked for, and when somebody needs it. @type {Map<string, import("../lib/slowly.js").Need>} */
+const asked = new Map();
 let isBusy = false;
 
 /** Whether a cave should grow there, and not again right after that went wrong. @param {Place} place */
@@ -162,15 +164,13 @@ function isLeft(place) {
 async function look() {
     waiting ??= unfinished();
     if (ready && system.currentTick - ready.tick > LATER) ready = undefined;
-    for (;;) {
-        waiting = waiting.filter((place) => !isCave(recall(place)));
-        /** @type {(Place & {soon?: number})[]} */
-        const places = [...waiting, ...await slowly(placesToCome(placesAround, NEAR, SIGHT + WIDE))], place = places.find(isLeft);
-        if (!place) return;
-        // Those that were half done don't wait for anybody
-        const isNeeded = () => place.soon === undefined || isOnTheWay(place, NEAR, SIGHT + WIDE);
-        if (await visited(place, place.soon ?? 0, isNeeded) === undefined && isNeeded()) again.set(keyOf(place), system.currentTick + (ready?.key === keyOf(place) ? SOON : LATER));
-    }
+    // Those that were half done don't wait for anybody
+    waiting = waiting.filter((place) => !isCave(recall(place)));
+    const halfDone = new Set(waiting.map(keyOf)), places = [...waiting.map((place) => ({ ...place, soon: 0 })), ...(await slowly(placesToCome(placesAround, NEAR, SIGHT + WIDE))).filter((place) => !halfDone.has(keyOf(place)))];
+    askFor(asked, places.filter(isLeft), async (place, need) => {
+        const isNeeded = () => halfDone.has(keyOf(place)) || isOnTheWay(place, NEAR, SIGHT + WIDE);
+        if (await visited(place, need, isNeeded) === undefined && isNeeded()) again.set(keyOf(place), system.currentTick + (ready?.key === keyOf(place) ? SOON : LATER));
+    });
 }
 
 /** Starts to look after the caves. */
