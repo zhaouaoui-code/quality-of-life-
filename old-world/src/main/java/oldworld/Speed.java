@@ -286,6 +286,8 @@ final class Speed {
 			stay(server, steps, site.name, List.of(site), () -> measure(steps, server, times, site.name));
 		}
 
+		// To see how much of a difference only comes from being the first.
+		stay(server, steps, sites.getFirst().name + " again", List.of(sites.getFirst()), () -> measure(steps, server, times, sites.getFirst().name + "_again"));
 		stay(server, steps, "ten players", sites.subList(0, TEN), () -> measure(steps, server, times, "ten_players"));
 	}
 

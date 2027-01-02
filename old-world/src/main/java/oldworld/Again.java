@@ -46,12 +46,15 @@ final class Again {
 		}
 	}
 
+	/** What goes on in a chunk without making the game save it. */
+	private static final List<String> TIME_PASSED = List.of("_ticks[]", ".PostProcessing[]", ".ticks_in_hive");
+
 	/** The game itself does that, whatever mods there are. Water and lava begin to flow when a chunk is loaded, and it isn't saved once more only because something in it waits for its next tick. */
 	private static boolean isUsual(Differences.Difference difference) {
 		boolean isGame = !(difference.before() + difference.after()).contains(Goods.MOD);
 
 		try {
-			return difference.kind().endsWith("_ticks[].t") || isGame && (difference.kind().endsWith("_ticks[]") || difference.kind().equals("chunk.PostProcessing[]"))
+			return difference.kind().endsWith("_ticks[].t") || isGame && TIME_PASSED.stream().anyMatch(difference.kind()::endsWith)
 					|| Files.readAllLines(OldWorld.FILES.resolve(Opening.USUAL)).contains(difference.kind());
 		} catch (IOException problem) {
 			throw new UncheckedIOException(problem);
