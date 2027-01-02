@@ -22,7 +22,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Columns of the land as the generator will build it, block by block the same as its own. Somebody who asks for many of them in one
- * area gets them in a third of the time here, because what knows the water of the land is made only once, and nobody looks further down than needed.
+ * area gets them about a third faster here, because what knows the water of the land is made only once, and nobody looks further down than needed.
  */
 public final class LandColumns implements AutoCloseable {
 	/** Below this all caves are full of lava. */

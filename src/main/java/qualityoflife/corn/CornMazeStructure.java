@@ -92,10 +92,10 @@ public class CornMazeStructure extends Structure implements Findable {
 	/** Villages that start so many chunks away from its own are too far to matter for a maze. */
 	private static final int NO_MATTER = 24;
 
-	/** To work out a village takes long, and the same chunk is asked again by everybody who looks for a maze and when it is made. */
+	/** So many chunks of a world are remembered, because to find a maze takes long, and the same ones are asked again when they are made. */
 	private static final int MAX_KNOWN = 512;
 
-	/** What is known about the chunks of each world that were asked. The keys are weak, so that closed worlds are forgotten. */
+	/** What was found in them. The keys are weak, so that closed worlds are forgotten. */
 	private final Map<RandomState, Cache<ChunkPos, Optional<CornMazePiece>>> mazes = new MapMaker().weakKeys().makeMap();
 
 	public CornMazeStructure(StructureSettings settings) {
@@ -276,7 +276,7 @@ public class CornMazeStructure extends Structure implements Findable {
 				return Mth.lerp2(i - cornerI, j - cornerJ, smooth(place, cornerI, cornerJ), smooth(place, cornerI + 1, cornerJ), smooth(place, cornerI, cornerJ + 1), smooth(place, cornerI + 1, cornerJ + 1));
 			}
 
-			/** How many blocks the land below a maze goes up and down at least, as far as somebody has looked at it. More than there are if it is wet or has a bump. */
+			/** How many blocks the land below a maze goes up and down at least, as far as somebody has looked at it. Far too many if it is wet or has a bump. */
 			private double slope(Place place) {
 				int lowest = Integer.MAX_VALUE;
 				int highest = Integer.MIN_VALUE;

@@ -681,11 +681,14 @@ public class CornMazeTest {
 		int lowCorners = 0;
 		int onlyLowCorners = 0;
 		Map<String, Integer> neighbors = new TreeMap<>();
+		StructurePieceSerializationContext saving = StructurePieceSerializationContext.fromLevel(level);
 		helper.assertTrue(mazes.spacing() == villages.spacing() && mazes.separation() == villages.separation(), "It asks every " + mazes.spacing() + " chunks");
 
 		for (long seed : new long[] {1L, 42L, 20261231L, -5L, 777L, 123456789L}) {
 			Structures.World world = Structures.World.overworld(level, seed);
 			ChunkGeneratorStructureState state = state(world);
+			List<StructureSet> sets = state.possibleStructureSets().stream().map(Holder::value).toList();
+			helper.assertTrue(sets.stream().map(StructureSet::placement).toList().indexOf(villages) < sets.stream().map(StructureSet::placement).toList().indexOf(mazes), "The game makes the maze before its village");
 
 			for (int cellX = -5; cellX <= 5; cellX++) {
 				for (int cellZ = -5; cellZ <= 5; cellZ++) {
@@ -697,7 +700,7 @@ public class CornMazeTest {
 					Map<Structure, StructureStart> starts = starts(world, state, chunk);
 					StructureStart maze = starts.get(structure);
 					StructureStart village = village(level, starts);
-					helper.assertTrue(alone.isValid() == (maze != null) && (maze == null || CornMazePiece.of(alone).middle().equals(CornMazePiece.of(maze).middle())), "The answer is not always the same at " + chunk);
+					helper.assertTrue(alone.isValid() == (maze != null) && (maze == null || CornMazePiece.of(alone).createTag(saving).equals(CornMazePiece.of(maze).createTag(saving))), "The answer is not always the same at " + chunk);
 					String where = " in the world " + seed + " at " + chunk;
 
 					if (village == null) {

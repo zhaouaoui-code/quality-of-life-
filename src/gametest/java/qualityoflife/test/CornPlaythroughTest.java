@@ -46,7 +46,7 @@ public class CornPlaythroughTest extends Playthrough {
 	public void runTest(ClientGameTestContext context) {
 		String part = System.getenv("PLAYTHROUGH_PART");
 
-		if (CornMazePlaythroughTest.isOnlyTimes() || part != null && !part.equals("corn")) {
+		if (part != null && !part.equals("corn")) {
 			return;
 		}
 

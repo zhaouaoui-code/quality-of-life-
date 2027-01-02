@@ -43,6 +43,7 @@
 			"qualityoflife.test.KatanaPatternTest",
 			"qualityoflife.test.KatanaTest",
 			"qualityoflife.test.LagTest",
+			"qualityoflife.test.LandColumnsTest",
 			"qualityoflife.test.LightningTest",
 			"qualityoflife.test.MetallurgyTest",
 			"qualityoflife.test.MiningTntTest",
