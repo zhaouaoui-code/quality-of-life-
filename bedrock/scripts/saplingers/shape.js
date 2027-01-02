@@ -72,6 +72,10 @@ export const round = Math.round;
 
 /** The one and only sheet of paper, because making a new one for each drawing takes long. */
 const paper = new Uint8Array(PLACES);
+/** And how many blocks each leaf on it is from the nearest log, or 0. */
+const distances = new Uint8Array(PLACES);
+/** Where there is a number in it. @type {number[]} */
+let measured = [];
 
 export class Plant {
     /**
@@ -298,8 +302,8 @@ export class Plant {
         if (this.branches > 0 && this.lost > MOST_LOST * this.branches) return false;
         const { parts } = this;
         if (leavesNeedLogs) {
-            const distances = this.leafDistances();
-            for (const c of this.cells) if (isLeaves(parts[c]) && !distances.has(c)) parts[c] = PART.NONE;
+            const { distances } = this.leafDistances();
+            for (const c of this.cells) if (isLeaves(parts[c]) && distances[c] === 0) parts[c] = PART.NONE;
         }
         // From the top down, because they hang from each other.
         for (const c of this.fromTheTop(isHanging)) if (!this.isHeld(c)) parts[c] = PART.NONE;
@@ -323,25 +327,25 @@ export class Plant {
         return this.cells.filter((c) => which(this.parts[c])).sort((one, other) => yOf(other) - yOf(one));
     }
 
-    /** How many blocks each leaf is from the nearest log, as leaves count it. Those out of reach are left out. */
+    /** How many blocks each leaf is from the nearest log, as leaves count it, and the leaves themselves, the nearest first. Those out of reach have 0 and are left out. The distances are only right until somebody asks again. */
     leafDistances() {
         const { parts } = this;
-        /** @type {Map<number, number>} */
-        const distances = new Map();
+        for (const c of measured) distances[c] = 0;
         const edge = this.cells.filter((c) => isWood(parts[c]));
         const logs = edge.length;
         for (let i = 0; i < edge.length; i++) {
-            const distance = i < logs ? 1 : (distances.get(edge[i]) ?? 0) + 1;
+            const distance = i < logs ? 1 : distances[edge[i]] + 1;
             if (distance > LEAF_REACH) break;
             for (const side of SIDES) {
                 const near = edge[i] + side;
-                if (isLeaves(parts[near]) && !distances.has(near)) {
-                    distances.set(near, distance);
+                if (isLeaves(parts[near]) && distances[near] === 0) {
+                    distances[near] = distance;
                     edge.push(near);
                 }
             }
         }
-        return distances;
+        measured = edge.slice(logs);
+        return { distances, leaves: measured };
     }
 }
 

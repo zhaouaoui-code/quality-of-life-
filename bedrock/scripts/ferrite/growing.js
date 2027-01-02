@@ -139,6 +139,8 @@ async function grow(place, seed, turn, half) {
         ready = { key: keyOf(place), tick: system.currentTick, thought };
         return undefined;
     }
+    const saved = recall(place);
+    if (isHalf(saved)) remember(place, { ...saved, isBegun: true });
     await turn.slowly(writeLand(dimension, land, changes, kindOf(place).greens));
     return { ...(sign && { sign: mouth ? "opening" : "spike" }), at, ...(mouth && { ahead: mouth.ahead }), room: spot(room.x, room.y, room.z), middle: { x: plan.middle.x + from.x, z: plan.middle.z + from.z }, size: plan.size };
 }
@@ -148,7 +150,7 @@ export const visited = (place, need, isNeeded) => inTurn((turn) => visit(place, 
 
 /** Places that could not be loaded or where somebody was in the way, and when they can be tried again. @type {Map<string, number>} */
 const again = new Map();
-/** Caves that were half done when the world was closed. @type {Place[] | undefined} */
+/** Caves that were half done when the world was closed. Those that were only thought out wait until somebody comes again. @type {Place[] | undefined} */
 let waiting;
 /** What is asked for, and when somebody needs it. @type {Map<string, import("../lib/slowly.js").Need>} */
 const asked = new Map();
@@ -167,10 +169,9 @@ async function look() {
     // Those that were half done don't wait for anybody
     waiting = waiting.filter((place) => !isCave(recall(place)));
     const halfDone = new Set(waiting.map(keyOf)), places = [...waiting.map((place) => ({ ...place, soon: 0 })), ...(await slowly(placesToCome(placesAround, NEAR, SIGHT + WIDE))).filter((place) => !halfDone.has(keyOf(place)))];
-    askFor(asked, places.filter(isLeft), async (place, need) => {
-        const isNeeded = () => halfDone.has(keyOf(place)) || isOnTheWay(place, NEAR, SIGHT + WIDE);
-        if (await visited(place, need, isNeeded) === undefined && isNeeded()) again.set(keyOf(place), system.currentTick + (ready?.key === keyOf(place) ? SOON : LATER));
-    });
+    /** @param {Place} place */
+    const isNeeded = (place) => halfDone.has(keyOf(place)) || isOnTheWay(place, NEAR, SIGHT + WIDE);
+    askFor(asked, places.filter(isLeft), (place, need) => visited(place, need, () => isNeeded(place)), (place) => void (isNeeded(place) && again.set(keyOf(place), system.currentTick + (ready?.key === keyOf(place) ? SOON : LATER))));
 }
 
 /** Starts to look after the caves. */

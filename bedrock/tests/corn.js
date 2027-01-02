@@ -808,6 +808,28 @@ restartTest("a corn maze that was half done when the world was closed", async (t
     t.equal(JSON.stringify((await ask(t, "recall", { place: village })).maze), JSON.stringify(maze), "what is remembered");
 }, { ticks: 4000 });
 
+test("a corn maze that is half done goes on when nobody is near, around what somebody has put there", async (t) => {
+    await wildLand(t);
+    const { x, y, z } = t.at(0, 0, 0), village = { x: Math.floor(x / 16) * 16, z: Math.floor(z / 16) * 16 }, player = t.player(30, 12, 0, { mode: GameMode.Creative });
+    await ask(t, "build", { middle: { x, z }, turn: 0, number: 78, village, steps: 28 });
+    // Chests where there is corn already, and where more would come above it, and one in the ground
+    const low = [...t.dimension.getBlocks(new BlockVolume(t.at(-12, 0, -12), t.at(12, 20, 12)), { includeTypes: [STALKS] }).getBlockLocationIterator()].filter((at) => t.dimension.getBlock(at).below()?.typeId !== STALKS);
+    const chests = [0, 1, 2, -2].map((up, i) => ({ ...low[Math.floor(low.length * (i + 0.5) / 4)], up })).map(({ up, ...at }) => ({ ...at, y: at.y + up }));
+    for (const at of chests) t.dimension.setBlockType(at, "minecraft:chest");
+    await t.wait(5);
+    const count = t.count(-13, 0, -13, 13, 20, 13, STALKS), { maze } = await ask(t, "visit", { place: village });
+    t.log("blocks of corn", count, "chests", chests.map((at) => at.y - y), "while somebody is there", maze);
+    t.equal(maze, undefined, "what it became while somebody is there");
+    t.equal(t.count(-13, 0, -13, 13, 20, 13, STALKS), count, "blocks of corn while somebody is there");
+    player.teleport(t.at(46, 12, 0), { facingLocation: t.at(100, 12, 0) });
+    await t.wait(5);
+    const { maze: done } = await ask(t, "visit", { place: village });
+    t.ok(done?.feet, `it isn't done: ${JSON.stringify(done)}`);
+    t.ok(t.count(-13, 0, -13, 13, 20, 13, STALKS) > 2.5 * low.length, "the corn stays low");
+    t.equal(chests.filter((at) => t.dimension.getBlock(at).typeId !== "minecraft:chest").length, 0, "chests that are gone");
+    t.equal(chests.slice(0, 3).filter((at) => [1, 2].some((up) => t.dimension.getBlock({ ...at, y: at.y + up }).typeId === STALKS)).length, 0, "chests with corn on top");
+}, { ticks: 4000, alone: true });
+
 test("villagers near a corn maze", async (t) => {
     await wildLand(t);
     const { x, z } = t.at(0, 0, 0), { maze } = await ask(t, "build", { middle: { x, z }, turn: 0, number: 5 });

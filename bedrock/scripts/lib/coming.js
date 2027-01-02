@@ -8,8 +8,8 @@ import { distance, dot, minus } from "./vectors.js";
 
 /** How far somebody gets in a tick who walks, and from how far on he comes so fast that it looks ahead of him. Who gets farther than the last was brought there. */
 const WALK = 0.2, FAST = 0.35, FASTEST = 4;
-/** How far ahead it looks then, and how often it looks where somebody is, both in ticks. */
-const AHEAD = 1500, OFTEN = 20;
+/** How far ahead it looks for somebody who flies with elytra and rockets, so many blocks in a tick, and how often it looks where somebody is, both in ticks. Who rides comes past less in the same time, so less is enough for him. */
+const AHEAD = 1500, FLYING = 1.5, OFTEN = 20;
 /** How much longer what is right behind somebody can wait who walks. */
 const BEHIND = 3;
 /** What he passes without seeing it can wait until he comes back or stops, unless it is only so much farther away from his way, in blocks. */
@@ -41,8 +41,10 @@ function travelers() {
 }
 
 /** Where somebody is who doesn't get farther than that in a tick, and where he will be soon and later if he is fast. @param {number} [fastest] */
-const spots = (fastest = Infinity) => travelers().filter(({ way }) => Math.hypot(way.x, way.z) <= fastest).flatMap(({ x, z, way }) =>
-    (Math.hypot(way.x, way.z) > FAST ? [0, AHEAD / 2, AHEAD] : [0]).map((ticks) => ({ from: { x: x + way.x * ticks, z: z + way.z * ticks }, x, z, way })));
+const spots = (fastest = Infinity) => travelers().filter(({ way }) => Math.hypot(way.x, way.z) <= fastest).flatMap(({ x, z, way }) => {
+    const speed = Math.hypot(way.x, way.z), ahead = AHEAD * Math.min(1, speed / FLYING);
+    return (speed > FAST ? [0, ahead / 2, ahead] : [0]).map((ticks) => ({ from: { x: x + way.x * ticks, z: z + way.z * ticks }, x, z, way }));
+});
 
 /** In how many ticks somebody sees what is at a place. Less than 0 if he could see it already, and the nearest of those is the first. Who walks may turn round and go there, but what is behind him can wait much longer. Who is fast goes straight on, and never sees what he only passes. @param {Place} place @param {ReturnType<typeof spots>[number]} spot @param {number} sight from how far away one sees it */
 function soonAt(place, { x, z, way }, sight) {
@@ -76,9 +78,10 @@ export function* placesToCome(placesAround, far, sight, fastest) {
 
 /**
  * Does something at all these places, unless it is being done there already or still waits. Then it only hears how soon somebody needs it now.
- * @template {Place & {soon: number}} P @param {Map<string, import("./slowly.js").Need>} asked what it does already, by place @param {P[]} places @param {(place: P, need: import("./slowly.js").Need) => Promise<void>} visit
+ * @template {Place & {soon: number}} P @param {Map<string, import("./slowly.js").Need>} asked what it does already, by place @param {P[]} places
+ * @param {(place: P, need: import("./slowly.js").Need) => Promise<any>} visit what comes out of it is undefined if that isn't possible now @param {(place: P) => void} failed what is done then, or if it goes wrong. Without a pause the next look would try it again
  */
-export function askFor(asked, places, visit) {
+export function askFor(asked, places, visit, failed) {
     for (const place of places) {
         const key = `${place.x} ${place.z}`, when = system.currentTick + place.soon, known = asked.get(key);
         if (known) {
@@ -88,7 +91,7 @@ export function askFor(asked, places, visit) {
         }
         const need = { when };
         asked.set(key, need);
-        visit(place, need).catch((error) => console.error(`${key}: ${error} ${error instanceof Error ? error.stack : ""}`)).finally(() => asked.delete(key));
+        visit(place, need).catch((error) => console.error(`${key}: ${error} ${error instanceof Error ? error.stack : ""}`)).then((what) => void (what === undefined && failed(place))).finally(() => asked.delete(key));
     }
 }
 

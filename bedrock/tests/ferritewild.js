@@ -237,7 +237,7 @@ test("no cave digs into older land from the land beside it", async (t) => {
     throw new Error("no cave grows in new land either");
 }, { ticks: 12000, alone: true });
 
-restartTest("a cave goes on growing after the world was closed", async (t) => {
+restartTest("a cave that was only thought out when the world was closed waits until somebody comes", async (t) => {
     const place = await findNew(t);
     // The land is there already, so that the cave starts at once
     const far = HALF[2];
@@ -249,11 +249,20 @@ restartTest("a cave goes on growing after the world was closed", async (t) => {
     t.log("before closing", JSON.stringify(await ask(t, "recall", { place })));
     return place;
 }, async (t, place) => {
-    const start = system.currentTick;
-    t.log("after opening", JSON.stringify(await ask(t, "recall", { place })));
-    const cave = await finished(t, place);
-    t.log("done after", system.currentTick - start, JSON.stringify(cave));
     if (world.tickingAreaManager.hasTickingArea("ferrite_restart")) world.tickingAreaManager.removeTickingArea("ferrite_restart");
+    const before = await ask(t, "recall", { place }), isThere = () => overworld().isChunkLoaded({ ...place, y: 64 });
+    t.log("after opening", JSON.stringify(before));
+    t.equal(`${before.cave} ${before.isBegun}`, "half false", "what is known about it");
+    // Those that were begun have all the time until here
+    await t.until(() => !isThere(), 600, "the land of the test goes away");
+    for (let n = 0; n < 60; n++) {
+        await t.wait(10);
+        t.ok(!isThere(), "its land is loaded, but nobody is there");
+    }
+    t.equal((await ask(t, "recall", { place })).cave, "half", "the cave while nobody is there");
+    const start = system.currentTick, somebody = watch(t, { x: place.x + 290, y: 180, z: place.z }, { x: place.x + 600, y: 180, z: place.z }), cave = await finished(t, place);
+    t.log("done", system.currentTick - start, "ticks after somebody came near", JSON.stringify(cave));
+    somebody.leave();
     if (!cave) return;
     const found = await look(t, cave);
     t.log(JSON.stringify(found));

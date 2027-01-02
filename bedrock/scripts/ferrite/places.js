@@ -6,7 +6,7 @@ import { MOSS, PETALS } from "./land.js";
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
 /** @typedef {{x: number, z: number}} Place */
 /** What one can see of a cave from above. Without a sign it is the ground right above its biggest room. @typedef {{sign?: "opening" | "spike", at: Vector3, ahead?: Place, room: Vector3, middle: Place, size: number}} Cave */
-/** A cave that is only half done, so that it goes on in the same way. @typedef {{number: number, plan: import("./plan.js").Plan}} Half */
+/** A cave that is only half done, so that it goes on in the same way. As long as it isn't begun it is only known how it will be, and nothing has changed there. @typedef {{number: number, plan: import("./plan.js").Plan, isBegun?: boolean}} Half */
 
 /** What a cave lies below, and what grows there where light falls in. @typedef {{biomes: string[], placement: {spacing: number, separation: number, salt: bigint}, hasEmeralds: boolean, greens: Record<number, string>}} Kind */
 /** As in gen/ferrite.py. Lengths in chunks. Pale gardens have fewer of them. @type {Kind[]} */
@@ -67,9 +67,9 @@ export const LONGEST = 32767;
 const BALL = ["x", "y", "z", "wide", "deep", "high", "low"];
 
 /** @param {Half} half */
-const packed = ({ number, plan }) => ({ number, plan: { ...plan, balls: plan.balls.map((ball) => [...BALL.map((name) => ball[name]), ball.isWayIn ? 1 : 0]) } });
+const packed = ({ plan, ...more }) => ({ ...more, plan: { ...plan, balls: plan.balls.map((ball) => [...BALL.map((name) => ball[name]), ball.isWayIn ? 1 : 0]) } });
 /** @param {ReturnType<typeof packed>} half @returns {Half} */
-const unpacked = ({ number, plan }) => ({ number, plan: { ...plan, balls: plan.balls.map(([x, y, z, wide, deep, high, low, isWayIn]) => ({ x, y, z, wide, deep, high, low, ...(isWayIn && { isWayIn: true }) })) } });
+const unpacked = ({ plan, ...more }) => ({ ...more, plan: { ...plan, balls: plan.balls.map(([x, y, z, wide, deep, high, low, isWayIn]) => ({ x, y, z, wide, deep, high, low, ...(isWayIn && { isWayIn: true }) })) } });
 
 /** What is known about a place: a cave, one that is half done, or null if there is none. Undefined if nobody was there yet. @param {Place} place @returns {Cave | Half | null | undefined} */
 export function recall(place) {
@@ -94,8 +94,8 @@ export const isHalf = (what) => Boolean(what && "plan" in what);
 /** As if nobody had been there yet. Only for tests. @param {Place} place */
 export const forget = (place) => world.setDynamicProperty(nameOf(place));
 
-/** All caves that were not finished when the world was closed. @returns {Place[]} */
-export const unfinished = () => world.getDynamicPropertyIds().filter((id) => id.startsWith("quality_of_life:ferrite_cave_") && String(world.getDynamicProperty(id)).includes('"plan"')).map((id) => {
+/** All caves that were begun, but not finished when the world was closed. @returns {Place[]} */
+export const unfinished = () => world.getDynamicPropertyIds().filter((id) => id.startsWith("quality_of_life:ferrite_cave_") && String(world.getDynamicProperty(id)).includes('"isBegun":true')).map((id) => {
     const [x, z] = id.slice("quality_of_life:ferrite_cave_".length).split("_").map(Number);
     return { x, z };
 });

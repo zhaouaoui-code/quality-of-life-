@@ -158,7 +158,7 @@ function vines(plant) {
     // They hang beside the outermost leaves, because right below a leaf a vine has nothing to cling to. Leaves that are too far from a log to stay don't count.
     /** @type {number[]} */
     const edges = [];
-    for (const leaf of plant.leafDistances().keys()) {
+    for (const leaf of plant.leafDistances().leaves) {
         for (const side of SIDES) {
             const c = leaf + side;
             if (plant.get(c) === PART.NONE && plant.get(c - UP) === PART.NONE && Math.max(Math.abs(xOf(c)), Math.abs(zOf(c))) <= REACH) edges.push(c);

@@ -164,8 +164,8 @@ function drawLeaves(plant, end, angle) {
 /** Curtains of moss below limbs and leaves, with gaps between them. @param {Plant} plant */
 function drawMoss(plant) {
     // Leaves that are too far from a log to stay hold no moss.
-    const leaves = plant.leafDistances();
-    const holders = plant.all().filter((c) => (isWood(plant.get(c)) || leaves.has(c)) && yOf(c) > HIGHEST_ROOT && plant.get(c - UP) === PART.NONE);
+    const { distances } = plant.leafDistances();
+    const holders = plant.all().filter((c) => (isWood(plant.get(c)) || distances[c] > 0) && yOf(c) > HIGHEST_ROOT && plant.get(c - UP) === PART.NONE);
     /** @type {number[]} */
     const curtains = [];
     for (let i = 0; i < CURTAINS_TO_TRY && holders.length > 0; i++) {

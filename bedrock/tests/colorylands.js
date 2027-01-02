@@ -75,15 +75,29 @@ test("colories in real land", async (t) => {
 
 /** From here on somebody on foot could look for a way down into the caves. Who rides or flies has to stop first, and it takes him longer than so many ticks to get down. */
 const NEAR = 128, DOWN = 400, ON_FOOT = 0.4;
+/** From so far away on domes are built, and how many places somebody goes to in each way at most until there is one. */
+const ASKED = 256, TRIES = 7;
 
 test("a place is done before somebody who comes there gets near", async (t) => {
-    const { places } = await ask(t, "places", { from: { x: 0, z: 0 }, far: 4000 });
+    const { places } = await ask(t, "places", { from: { x: 0, z: 0 }, far: 4000 }), dome = async (place) => (await ask(t, "recall", { place })).dome;
+    const next = async () => {
+        for (;;) {
+            const [x, z] = places.pop();
+            // Nobody has been near before
+            if (await dome({ x, z }) === undefined) return { x, z };
+        }
+    };
     for (const [name, speed] of Object.entries(WAYS)) {
-        const [x, z] = places.pop(), { what, away, ticks } = await comeTo(t, { x, z }, speed, async () => (await ask(t, "recall", { place: { x, z } })).dome, { stays: DOWN });
-        t.log(name, away < 0 ? `he has been there for ${Math.round(-away / speed)} ticks` : `he is still ${away} blocks away`, "after", ticks, "ticks:", what ? "a dome" : "none");
-        t.ok(speed > ON_FOOT || away >= NEAR, `${name} he is only ${away} blocks away`);
+        // Three of four places have no dome. That says little about how long one takes.
+        let isDome = false;
+        for (let n = 1; n <= TRIES && !isDome; n++) {
+            const place = await next(), { what, away, ticks } = await comeTo(t, place, speed, () => dome(place), { near: ASKED, ahead: 0, stays: DOWN });
+            isDome = Boolean(what);
+            t.log(name, `${n}:`, away < 0 ? `he has been there for ${Math.round(-away / speed)} ticks` : `he is still ${away} blocks away`, "after", ticks, "ticks:", what ? "a dome" : "none");
+            t.ok(speed > ON_FOOT || away >= NEAR, `${name} he is only ${away} blocks away`);
+        }
     }
-}, { ticks: 20 * 60 * 8, alone: true });
+}, { ticks: 20 * 60 * 12, alone: true });
 
 /** @type {any[]} */
 let saved = [];

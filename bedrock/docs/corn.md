@@ -47,7 +47,8 @@ The walls of a maze are made of **corn stalks**. Nobody walks through them, but 
 
 ## Different from Java
 
-- Mazes are not built together with the land, but usually 10 to 40 seconds after somebody has come within 576 blocks of a village for the first time. On foot or on a horse you usually get there later than that. If your world starts beside a village, if you fly there fast or if you teleport, the maze may still be missing when you arrive. It only starts to grow when nobody is looking at its place, and at least 40 blocks away from everybody.
+- Mazes are not built together with the land, but usually 10 to 40 seconds after somebody has come within 576 blocks of a village for the first time. On foot or on a horse you usually get there later than that. If your world starts beside a village, if you fly there fast or if you teleport, the maze may still be missing when you arrive. It only grows while nobody looks at its place and nobody is within 40 blocks of its middle, also if you closed the world while it was half done. Until then you can build there: a maze never replaces what you have put down, and if it is in the way, the maze looks for another place.
+- On a slow device, or when many players explore in different directions at once, mazes can also come later than that. Then you see the village first, and the maze grows as soon as nobody looks.
 - The command is `/quality_of_life:cornmaze` or `/cornmaze`, because on Bedrock nothing can be added to `/teleport` and `/locate`.
 - A recipe of Bedrock can't ask for an empty bundle. So if you put a full one between the kernels at a crafting table, you get the bag, and everything that was in the bundle comes back into your inventory, or to your feet if that is full. A crafter block takes a full bundle as well, see above.
 - An unpopped popcorn bag doesn't fit into a bundle. The other bags do.

@@ -115,6 +115,6 @@ for (const [from, x, z, command] of /** @type {[string, number, number, string][
         const column = [-1, 0, 1].map((y) => player.dimension.getBlock({ ...feet, y: feet.y + y }).typeId);
         t.log("stands on", column);
         t.ok(column[0] !== "minecraft:air" && column[2] === "minecraft:air", "where the player stands");
-        t.equal(world.tickingAreaManager.hasTickingArea("quality_of_life_mushroom_hut"), false, "land that stays loaded");
+        await t.until(() => !world.tickingAreaManager.getAllTickingAreas().some(({ identifier }) => identifier.startsWith("quality_of_life_")), 1500, "its land is let go");
     }, { ticks: 4000, alone: true });
 }

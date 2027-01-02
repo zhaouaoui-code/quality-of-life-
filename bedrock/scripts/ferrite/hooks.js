@@ -18,22 +18,22 @@ function keepHalf(place) {
 }
 
 /** @param {any} question */
-async function answerTo({ what, from, far, first = 0, place, cave, feet }) {
+async function answerTo({ what, from, far, first = 0, place, cave, feet, isBegun = true }) {
     if (what === "places") {
         const all = await slowly(placesAround(from, far));
         return { count: all.length, places: all.slice(first, first + 30).map((place) => [place.x, place.z, kindOf(place).biomes[0]]) };
     }
     if (what === "depth") return { depth: depthOf(cave, feet) };
     if (what === "forget") forget(place);
-    // As if the world was closed when a cave was written, but before that was remembered
+    // As if the world was closed when a cave was written, but before that was remembered, or when it was only thought out
     const half = halves.get(`${place.x} ${place.z}`);
-    if (what === "undo" && half) remember(place, half);
+    if (what === "undo" && half) remember(place, { ...half, isBegun });
     if (what === "visit") keepHalf(place);
     const known = what === "visit" ? await visited(place) : recall(place);
     if (!isHalf(known)) return { cave: known };
     // A plan is too long for an answer
     const { rooms: [room], low = 0, half: wide = 0 } = known.plan;
-    return { cave: "half", length: JSON.stringify(known).length, room: { x: Math.round(place.x - wide + room.x), y: Math.round(low + room.y), z: Math.round(place.z - wide + room.z) } };
+    return { cave: "half", isBegun: Boolean(known.isBegun), length: JSON.stringify(known).length, room: { x: Math.round(place.x - wide + room.x), y: Math.round(low + room.y), z: Math.round(place.z - wide + room.z) } };
 }
 
 if (TESTING) system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => {

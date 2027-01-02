@@ -113,7 +113,7 @@ const drawLeaves = (plant, end, wide) => plant.cloud(end, wide, 1.6, 0.6, 0.45);
 
 /** Strands that hang beside the outermost leaves, because right below a leaf a vine has nothing to cling to. @param {Plant} plant */
 function drawVines(plant) {
-    const edges = [...plant.leafDistances().keys()].flatMap((leaf) => AROUND.map((side) => leaf + side))
+    const edges = plant.leafDistances().leaves.flatMap((leaf) => AROUND.map((side) => leaf + side))
         .filter((c) => plant.get(c) === PART.NONE && plant.get(c - UP) === PART.NONE && Math.max(Math.abs(xOf(c)), Math.abs(zOf(c))) <= REACH);
     for (let i = plant.whole(9, 13); i > 0 && edges.length > 0; i--) {
         let vine = edges[plant.below(edges.length)];
@@ -126,6 +126,6 @@ function drawVines(plant) {
 
 /** @param {Plant} plant */
 function drawPropagules(plant) {
-    const below = [...plant.leafDistances().keys()].map((leaf) => leaf - UP).filter((c) => yOf(c) >= LOWEST_HANGING && plant.get(c) === PART.NONE);
+    const below = plant.leafDistances().leaves.map((leaf) => leaf - UP).filter((c) => yOf(c) >= LOWEST_HANGING && plant.get(c) === PART.NONE);
     for (let i = plant.whole(22, 30); i > 0 && below.length > 0; i--) plant.fill(below[plant.below(below.length)], PART.PROPAGULE);
 }

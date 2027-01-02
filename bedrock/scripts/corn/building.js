@@ -3,7 +3,7 @@ import { BlockPermutation, ListBlockVolume, world } from "@minecraft/server";
 import { Dice, mix } from "../ferrite/dice.js";
 import { TURNS } from "../lib/buildings.js";
 import { blockAt } from "../lib/places.js";
-import { isGround, isLeaves, isPlant } from "./ground.js";
+import { isGround, isLeaves, isPlant, ofLand } from "./ground.js";
 import { MIDDLE, SIZE, makeMaze } from "./maze.js";
 import { AREA, DEEP, WIDE, inWorld } from "./site.js";
 import { STALKS } from "./stalks.js";
@@ -19,6 +19,9 @@ const EARS = 6;
 const DIRT = 3;
 /** How high the ground is cleared, and how deep it is made solid. */
 const CLEAR = 6, SOLID = 3;
+/** How high the corn is. */
+const HIGH = 3;
+const AIR = "minecraft:air", LIQUIDS = ["water", "flowing_water", "lava", "flowing_lava"].map((name) => `minecraft:${name}`);
 /** The numbers of the sides of a barrel. @type {Record<string, number>} */
 const FACES = { north: 2, south: 3, west: 4, east: 5 };
 const LOOT = "quality_of_life/chests/corn_maze";
@@ -47,18 +50,19 @@ class Blocks {
         kind.places.push(place);
     }
 
-    /** @param {Dimension} dimension */
-    write(dimension) {
-        for (const { permutation, places } of this.kinds.values()) dimension.fillBlocks(new ListBlockVolume(places), permutation);
+    /** Nothing that somebody has put there is replaced. @param {Dimension} dimension @param {string[]} [others] what else can be */
+    write(dimension, others = []) {
+        const blockFilter = { includeTypes: [AIR, ...ofLand(), ...others] };
+        for (const { permutation, places } of this.kinds.values()) dimension.fillBlocks(new ListBlockVolume(places), permutation, { blockFilter });
     }
 }
 
-/** @param {Dimension} dimension @param {Vector3[]} places */
+/** Takes away what grows there. @param {Dimension} dimension @param {Vector3[]} places */
 export function clear(dimension, places) {
-    if (places.length) dimension.fillBlocks(new ListBlockVolume(places), "minecraft:air");
+    if (places.length) dimension.fillBlocks(new ListBlockVolume(places), AIR, { blockFilter: { includeTypes: ofLand() } });
 }
 
-/** Builds it, or goes on with it: what is there already stays the same. @param {Dimension} dimension @param {Plan} plan */
+/** Builds it, or goes on with it: what is there already stays the same, and so does what somebody has put there. @param {Dimension} dimension @param {Plan} plan */
 export function* build(dimension, plan) {
     const { heights, low, number } = plan, maze = makeMaze(number), dice = new Dice(mix(number, 1));
     /** How high the ground is, by a place counted from the corner of the maze. @param {number} x @param {number} z */
@@ -72,7 +76,7 @@ export function* build(dimension, plan) {
     /** @param {number} x @param {number} z */
     const isPath = (x, z) => (isInside(x, z) ? !maze.walls[x * SIZE + z] : z >= SIZE && (x === maze.entrance || x === maze.entrance + 1));
 
-    const ground = new Blocks(), air = [];
+    const ground = new Blocks(), air = [], taken = new Set();
     for (let i = 0; i < WIDE * DEEP; i++) {
         const x = Math.floor(i / DEEP) + AREA.west, z = i % DEEP + AREA.north, isMaze = isInside(x, z), isWay = isPath(x, z);
         // In front of the maze and beside it the grass stays, unless the ground there becomes higher or lower
@@ -81,6 +85,7 @@ export function* build(dimension, plan) {
             for (let up = CLEAR; up > 0; up--) {
                 const place = at(x, up, z), type = blockAt(dimension, place)?.typeId ?? "";
                 if (isGround(type) || isPlant(type) || isLeaves(type)) air.push(place);
+                else if (up <= HIGH && type !== AIR && type !== STALKS) taken.add(`${x} ${z}`);
             }
             const isInner = x > 0 && z > 0 && x < SIZE - 1 && z < SIZE - 1;
             ground.put(at(x, 0, z), isInner && dice.chance(1 / DIRT) ? "minecraft:dirt" : isMaze || isWay ? "minecraft:coarse_dirt" : "minecraft:grass_block");
@@ -92,16 +97,17 @@ export function* build(dimension, plan) {
         if (i % 32 === 31) yield;
     }
     clear(dimension, air);
-    ground.write(dimension);
+    ground.write(dimension, LIQUIDS);
     yield;
 
-    const corn = [new Blocks(), new Blocks(), new Blocks()];
+    const corn = Array.from({ length: HIGH }, () => new Blocks());
     for (let x = 0; x < SIZE; x++) for (let z = 0; z < SIZE; z++) {
-        if (isPath(x, z)) continue;
-        for (const [up, layer] of corn.entries()) layer.put(at(x, up + 1, z), STALKS, { "quality_of_life:height": up + 1, "quality_of_life:covered": up < 2, "quality_of_life:ears": up === 1 && dice.chance(1 / EARS) });
+        // Corn doesn't float above anything
+        if (isPath(x, z) || taken.has(`${x} ${z}`)) continue;
+        for (const [up, layer] of corn.entries()) layer.put(at(x, up + 1, z), STALKS, { "quality_of_life:height": up + 1, "quality_of_life:covered": up < HIGH - 1, "quality_of_life:ears": up === 1 && dice.chance(1 / EARS) });
     }
     for (const layer of corn) {
-        layer.write(dimension);
+        layer.write(dimension, [STALKS]);
         yield;
     }
 

@@ -1,5 +1,5 @@
 // What the land around a village is like: how high its ground is, and where houses, water and trees are.
-import { BlockVolume } from "@minecraft/server";
+import { BlockTypes, BlockVolume } from "@minecraft/server";
 import { known } from "../gremlins/grounds.js";
 import { isNewChunk } from "../lib/places.js";
 
@@ -27,6 +27,10 @@ export const isPlant = (type) => PLANTS.has(type);
 export const isLog = (type) => type.startsWith("minecraft:") && type.endsWith("_log") && !type.includes("stripped");
 /** @param {string} type */
 export const isLeaves = (type) => type.endsWith("_leaves") || type.endsWith("_leaves_flowered");
+/** @type {string[] | undefined} */
+let natural;
+/** What the land is made of, and what grows on it. Whatever else is there somebody has put there. */
+export const ofLand = () => (natural ??= BlockTypes.getAll().map(({ id }) => id).filter((type) => isGround(type) || isPlant(type) || isLeaves(type) || isLog(type)));
 /** What houses are made of, and how many columns of it are around one at least. There are fewer at lamps and wells. Mossy cobblestone doesn't count, because boulders in old growth taigas are made of it. */
 const HOUSE = /:(oak|spruce|birch|cobblestone)_(planks|stairs)$|:cobblestone$|stripped_|terracotta$|glass|_door$|:bed$/, MANY = 4;
 /** So far below the other houses is none. In ravines lava and water make cobblestone. */

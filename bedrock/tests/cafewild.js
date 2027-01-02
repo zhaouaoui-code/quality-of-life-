@@ -183,7 +183,7 @@ test("two friends ask for a cafe at the same moment", async (t) => {
         t.log("brought to", friend.location);
         t.equal(overworld().getEntities({ type: BARISTA, location: friend.location, maxDistance: 30 }).length, 1, `baristas where number ${i + 1} is`);
     }
-    t.equal(world.tickingAreaManager.hasTickingArea("quality_of_life_cafe"), false, "land that stays loaded");
+    await t.until(() => !world.tickingAreaManager.getAllTickingAreas().some(({ identifier }) => identifier.startsWith("quality_of_life_")), 1500, "its land is let go");
 }, { ticks: 7000, alone: true });
 
 for (const [from, x, z, command] of /** @type {[string, number, number, string][]} */ ([["overworld", 1000, 0, "quality_of_life:cafe"], ["nether", 200, -300, "cafe"]])) {
@@ -204,6 +204,6 @@ for (const [from, x, z, command] of /** @type {[string, number, number, string][
         const yaw = Math.atan2(-way.x, way.z) * 180 / Math.PI;
         t.near(((player.getRotation().y - yaw) % 360 + 540) % 360 - 180, 0, 25, "the way the player looks");
         t.equal(overworld().getEntities({ type: BARISTA, location: cafe.at(0, 1, 0), maxDistance: 30 }).length, 1, "baristas");
-        t.equal(world.tickingAreaManager.hasTickingArea("quality_of_life_cafe"), false, "land that stays loaded");
+        await t.until(() => !world.tickingAreaManager.getAllTickingAreas().some(({ identifier }) => identifier.startsWith("quality_of_life_")), 1500, "its land is let go");
     }, { ticks: 4000, alone: true });
 }

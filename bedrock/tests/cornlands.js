@@ -1,8 +1,10 @@
 // Corn mazes in real land. Each of the areas cornwild, cornwildb and cornwildc runs this in a world of its own, where everything was made by the game and grown by the scripts.
 import { BlockVolume, GameMode, system, world } from "@minecraft/server";
-import { comeTo, watch, WAYS } from "./coming.js";
+import { ask as askColory } from "./colorytools.js";
+import { comeTo, goOff, watch, WAYS } from "./coming.js";
 import { ask, barrelOf, dump, find, HOUSES, inspect, overworld, STALKS, VILLAGE, wrongLoot } from "./cornland.js";
-import { visit } from "./ferriteland.js";
+import { isCave, recall as recallCave } from "./ferritecaves.js";
+import { ask as askFerrite, visit } from "./ferriteland.js";
 import { test } from "./harness.js";
 
 /** How far from the middle of the world it looks, how long that may take in milliseconds, and how many mazes are written down. The server is stopped after 25 minutes, and the other tests need up to 12 of them. */
@@ -33,6 +35,14 @@ const realHouses = (houses, { middle }) => {
     const isWide = (x, z) => [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((c) => columns.has(`${x + a} ${z + c}`))).filter(Boolean).length >= 4;
     return new Map(all.filter(([x, , z]) => isWide(x, z)).map((at) => [at.join(" "), true]));
 };
+/** The next place where nobody was yet, not even the players of the other tests. */
+async function nextNew(t) {
+    for (;;) {
+        const place = places.shift();
+        if (!place) throw new Error("no place is left");
+        if ((await ask(t, "recall", { place })).maze === undefined) return place;
+    }
+}
 const middleOf = (numbers) => [...numbers].sort((a, b) => a - b)[numbers.length >> 1];
 
 test("corn mazes beside villages", async (t) => {
@@ -200,10 +210,7 @@ test("a corn maze grows by itself, and only one, when two players ride there fro
 test("no corn maze appears as long as somebody looks at its place", async (t) => {
     let maze;
     for (let n = 0; n < 6 && !maze; n++) {
-        let place = places.shift();
-        // Those who came by before have passed some
-        while ((await ask(t, "recall", { place })).maze !== undefined) place = places.shift();
-        const at = { x: place.x - 30, y: 190, z: place.z }, somebody = watch(t, at, { ...place, y: 64 }), start = system.currentTick;
+        const place = await nextNew(t), at = { x: place.x - 30, y: 190, z: place.z }, somebody = watch(t, at, { ...place, y: 64 }), start = system.currentTick;
         const later = async () => {
             await t.wait(10);
             ({ maze } = await ask(t, "recall", { place }));
@@ -211,7 +218,8 @@ test("no corn maze appears as long as somebody looks at its place", async (t) =>
         do await later(); while (maze === undefined && system.currentTick - start < 1000);
         const before = maze, turned = system.currentTick;
         somebody.lookAt({ ...at, y: 300 });
-        while (maze === undefined || maze?.plan) await later();
+        // There may only be room right below him
+        while ((maze === undefined || maze?.plan) && system.currentTick - turned < 3000) await later();
         t.log(place, "looked at for", turned - start, "ticks:", before, "and then done after", system.currentTick - turned, "ticks:", maze);
         // Without any place for a maze it is known at once
         if (maze) t.ok(before === undefined, `a maze grew while somebody looked there: ${JSON.stringify(before)}`);
@@ -226,14 +234,64 @@ const SIGHT = 256, NEAR = 576;
 
 test("a corn maze is there before somebody who comes there can see it", async (t) => {
     for (const [name, speed] of Object.entries(WAYS)) {
-        const place = places.shift(), { what, away, ticks } = await comeTo(t, place, speed, async () => {
-            const { maze } = await ask(t, "recall", { place });
-            return maze?.plan ? undefined : maze;
-        }, { near: NEAR });
-        t.log(name, "he is still", away, "blocks away after", ticks, "ticks:", what ? "a maze" : "none");
-        t.ok(away >= SIGHT, `${name} he is only ${away} blocks away`);
+        // Some villages have no room for one. That says little about how long a maze takes.
+        let isMaze = false;
+        for (let n = 1; n <= 4 && !isMaze; n++) {
+            const place = await nextNew(t), { what, away, ticks } = await comeTo(t, place, speed, async () => {
+                const { maze } = await ask(t, "recall", { place });
+                return maze?.plan ? undefined : maze;
+            }, { near: NEAR });
+            isMaze = Boolean(what);
+            t.log(name, `${n}:`, "he is still", away, "blocks away after", ticks, "ticks:", what ? "a maze" : "none");
+            t.ok(away >= SIGHT, `${name} he is only ${away} blocks away`);
+        }
+        t.ok(isMaze, `${name} he comes to none`);
     }
+}, { ticks: 20 * 60 * 10, alone: true });
+
+test("no maze grows over what somebody builds while it waits until nobody looks", async (t) => {
+    let isBetween = false;
+    for (let n = 0; n < 8 && !isBetween; n++) {
+        const place = await nextNew(t);
+        if (!(await ask(t, "why", { place })).why.free) continue;
+        await visit(t, place, HALF, async (dimension) => {
+            // Four tries one after the other, and each of them waits for a while
+            const at = { x: place.x - 30, y: 190, z: place.z }, somebody = watch(t, at, { ...place, y: 64 }), ends = [];
+            for (let i = 0; i < 4; i++) ask(t, "visit", { place }).then(({ maze }) => ends.push({ maze, tick: system.currentTick }), () => undefined);
+            await t.wait(300 + 30 * n);
+            const [a, b] = corner(place), planks = [], before = ends.length;
+            for (let x = a.x; x <= b.x; x += 12) for (let z = a.z; z <= b.z; z += 12) {
+                const top = dimension.getTopmostBlock({ x, z }).above();
+                top.setType("minecraft:oak_planks");
+                planks.push(top.location);
+            }
+            const start = system.currentTick;
+            somebody.lookAt({ ...at, y: 300 });
+            await t.until(() => ends.length === 4, 2400, "all four tries are over");
+            // Without the planks there would be a maze now if the next try ends right away
+            isBetween = ends[before]?.maze === undefined && ends[before]?.tick - start < 20;
+            const gone = planks.filter((place) => dimension.getBlock(place)?.typeId !== "minecraft:oak_planks");
+            t.log(place, ends.map(({ maze, tick }) => [tick - start, maze]), isBetween ? "one waited already" : "none waited", "planks that are gone", gone.length);
+            t.equal(gone.length, 0, "planks that are gone");
+            t.equal(grownAt(place), 0, "blocks of corn");
+            somebody.leave();
+        });
+    }
+    t.ok(isBetween, "nobody has built at the right moment");
 }, { ticks: 20 * 60 * 8, alone: true });
+
+test("ten players run in ten directions", async (t) => {
+    const from = places[places.length - 1], speed = WAYS["at a run"], ticks = 2400, far = ticks * speed + 400, list = (places) => places.map(([x, z]) => ({ x, z }));
+    const villages = list((await ask(t, "villages", { from, far })).places), caves = list((await askFerrite(t, "places", { from, far })).places), colories = list((await askColory(t, "places", { from, far })).places);
+    const seen = await goOff(t, { from, count: 10, speed, ticks }, {
+        mazes: { sight: SIGHT, places: villages, isDone: async (place) => { const { maze } = await ask(t, "recall", { place }); return maze !== undefined && !maze?.plan; } },
+        caves: { sight: SIGHT, places: caves, isDone: async (place) => { const cave = await recallCave(t, place); return cave === null || isCave(cave); } },
+        colories: { sight: 128, places: colories, isDone: async (place) => (await askColory(t, "recall", { place })).dome !== undefined },
+    });
+    t.log("from", from, "places that one of them came near to, and how many of those were done by then", seen);
+    // For Colories there isn't enough time then
+    t.ok(seen.mazes.done >= seen.mazes.seen / 2, "most mazes come too late");
+}, { ticks: 4000, alone: true });
 
 test("villagers don't stay in a corn maze for good", async (t) => {
     const [{ maze }] = grown, player = t.player(0, 0, 0, { mode: GameMode.Creative }), isInside = ({ location }) => Math.abs(location.x - maze.middle.x - 0.5) < 11.5 && Math.abs(location.z - maze.middle.z - 0.5) < 11.5;
@@ -277,9 +335,8 @@ test("villagers don't stay in a corn maze for good", async (t) => {
 
 test("no maze grows in land that is older than the add-on, or where somebody has built everywhere", async (t) => {
     for (const how of ["old", "built"]) {
-        // One where nobody has been near, not even the players of the other tests
-        let place = places.shift(), marks = 0;
-        while ((await ask(t, "recall", { place })).maze !== undefined) place = places.shift();
+        const place = await nextNew(t);
+        let marks = 0;
         t.log(how, place);
         const planks = [];
         await visit(t, place, HALF, async (dimension) => {

@@ -28,7 +28,7 @@ const LATER = 1200;
 const SIGHT = 256;
 /** A maze can be so much nearer than the start of its village. */
 const WIDE = 64;
-/** A maze should not appear in front of somebody, so it stays so far away from all players. */
+/** A maze should not appear in front of somebody, or around him, so nobody is so near to its middle then. */
 const TOO_NEAR = 40;
 /** How far the leaves of trees reach that stand in the maze. */
 const CROWN = 8, TALLEST = 34;
@@ -50,15 +50,38 @@ export function* planAt(ground, place, number) {
     return { plan, felled };
 }
 
-/** Looks for a place beside a village. Nothing if it has no room for a maze. @param {Ground} ground @param {Dice} dice */
+/** Whether somebody is too near to where the middle of a maze will be. @param {Place} middle */
+const isBeside = (middle) => overworld().getPlayers().some(({ location: { x, z } }) => Math.hypot(x - middle.x, z - middle.z) < TOO_NEAR);
+
+/** Looks for a place beside a village. Null if it has no room for a maze, and undefined if it has some, but somebody is there. @param {Ground} ground @param {Dice} dice */
 function* makePlan(ground, dice) {
     const number = Math.floor(dice.between(1, 2 ** 31));
+    /** @type {null | undefined} */
+    let none = null;
     for (const { middle, turn } of yield* candidates(ground, dice)) {
-        if (world.getAllPlayers().some(({ location: { x, z } }) => Math.hypot(x - middle.x, z - middle.z) < TOO_NEAR)) continue;
+        if (isBeside(middle)) {
+            none = undefined;
+            continue;
+        }
         const found = yield* planAt(ground, { middle, turn }, number);
         if (found) return found;
     }
-    return undefined;
+    return none;
+}
+
+/** Whether the land where a maze will be still is as it was when it was read. @param {Ground} ground @param {Plan} plan */
+function* isAsBefore(ground, plan) {
+    const { high, kind } = ground;
+    for (let x = AREA.west; x <= AREA.east; x++) {
+        for (let z = AREA.north; z <= AREA.south; z++) {
+            const place = inWorld(plan, x, z), column = ground.at(place.x, place.z), before = [high[column], kind[column]];
+            // There is no water, or else no maze would fit there
+            ground.readColumn(place.x, place.z, column, true);
+            if (high[column] !== before[0] || kind[column] !== before[1]) return false;
+        }
+        yield;
+    }
+    return true;
 }
 
 /** What one sees of a maze from far away: the tops of its corn, or of the trees that stood there. @param {Plan} plan @param {import("@minecraft/server").Vector3[]} felled */
@@ -67,25 +90,28 @@ function visible({ middle, heights, low }, felled) {
     return [-12, -6, 0, 6, 12].flatMap((x) => [-12, -6, 0, 6, 12].map((z) => ({ x: middle.x + x, y: high, z: middle.z + z }))).concat(tops);
 }
 
-/** What becomes of a village whose land is there. Undefined if somebody would see it. @param {Place} village @param {Turn} turn @returns {Promise<Maze | null | undefined>} */
+/** What becomes of a village whose land is there. Undefined if somebody would see it, or is in the way. @param {Place} village @param {Turn} turn @returns {Promise<Maze | null | undefined>} */
 async function grow(village, turn) {
     const dimension = overworld(), before = recall(village);
-    let plan = isHalf(before) ? before.plan : undefined;
-    if (!plan) {
-        const middle = { x: village.x + 8, z: village.z + 8 };
-        if (!STARTS.includes(biomeAt(dimension, { ...middle, y: dimension.getTopmostBlock(middle)?.y ?? 64 })?.id ?? "")) return null;
-        const ground = new Ground(dimension, { x: village.x - HALF, z: village.z - HALF }, 2 * HALF);
-        await turn.think(ground.read());
-        const dice = new Dice(mix(village.x, village.z, Number(BigInt.asIntN(32, BigInt(world.seed)))));
-        if (!isVillage(ground)) return null;
-        const found = await turn.think(makePlan(ground, dice));
-        if (!found) return null;
-        plan = found.plan;
-        const places = visible(plan, found.felled);
-        if (!await turn.untilUnseen(() => isSeen(places, SIGHT))) return undefined;
-        remember(village, { plan });
-        clear(dimension, found.felled);
-    }
+    /** @param {Plan} plan @param {import("@minecraft/server").Vector3[]} [felled] */
+    const watched = (plan, felled = []) => {
+        const places = visible(plan, felled);
+        return () => isBeside(plan.middle) || isSeen(places, SIGHT);
+    };
+    if (isHalf(before)) return await turn.untilUnseen(watched(before.plan)) ? turn.slowly(build(dimension, before.plan)) : undefined;
+    const middle = { x: village.x + 8, z: village.z + 8 };
+    if (!STARTS.includes(biomeAt(dimension, { ...middle, y: dimension.getTopmostBlock(middle)?.y ?? 64 })?.id ?? "")) return null;
+    const ground = new Ground(dimension, { x: village.x - HALF, z: village.z - HALF }, 2 * HALF);
+    await turn.think(ground.read());
+    const dice = new Dice(mix(village.x, village.z, Number(BigInt.asIntN(32, BigInt(world.seed)))));
+    if (!isVillage(ground)) return null;
+    const found = await turn.think(makePlan(ground, dice));
+    if (!found) return found;
+    const { plan, felled } = found, isWatched = watched(plan, felled);
+    // Somebody may have built something there until nobody looks any more. Then another place is looked for later.
+    if (!await turn.untilUnseen(isWatched) || !await turn.think(isAsBefore(ground, plan)) || isWatched()) return undefined;
+    remember(village, { plan });
+    clear(dimension, felled);
     return turn.slowly(build(dimension, plan));
 }
 
@@ -125,10 +151,9 @@ async function look() {
     // Those that were half done don't wait for anybody
     waiting = (waiting ?? unfinished()).filter((village) => isHalf(recall(village)));
     const halfDone = new Set(waiting.map(keyOf)), villages = [...waiting.map((village) => ({ ...village, soon: 0 })), ...(await slowly(placesToCome(villagesAround, NEAR, SIGHT + WIDE))).filter((village) => !halfDone.has(keyOf(village)))];
-    askFor(asked, villages.filter(isLeft), async (village, need) => {
-        const isNeeded = () => halfDone.has(keyOf(village)) || isOnTheWay(village, NEAR, SIGHT + WIDE);
-        if (await visited(village, need, isNeeded) === undefined && isNeeded()) failed.set(keyOf(village), system.currentTick);
-    });
+    /** @param {Place} village */
+    const isNeeded = (village) => halfDone.has(keyOf(village)) || isOnTheWay(village, NEAR, SIGHT + WIDE);
+    askFor(asked, villages.filter(isLeft), (village, need) => visited(village, need, () => isNeeded(village)), (village) => void (isNeeded(village) && failed.set(keyOf(village), system.currentTick)));
 }
 
 /** Starts to look after the villages. */

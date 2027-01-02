@@ -33,6 +33,7 @@ With cheats on, `/quality_of_life:colory` (or `/colory`) brings you to the floor
 
 - The command is `/quality_of_life:colory` or `/colory`, because on Bedrock nothing can be added to `/teleport`. `/locate` doesn't know them.
 - On Bedrock a Colory is built while you come near on foot, when you are still about 250 blocks away, and never where somebody could see it. If you ride or fly over the land, it waits until you stop, and is there 10 to 20 seconds later. If you close the world meanwhile, it is built when you are back.
+- Ferrite caves and corn mazes that somebody will see soon are made first. So on a slow device, or when four or more players explore in different directions at once, a Colory can be built a minute or two later than that, while you are already near. It still never appears where you could see it, or within 24 blocks of you.
 - It is made for the cave that it lies in, so the same world has other Colories on Bedrock than in Java.
 - None is higher up than 50, not even in a ferrite cave inside a mountain.
 - Nobody builds one where somebody was faster: if there are blocks in that cave that the land didn't come with, it stays without.

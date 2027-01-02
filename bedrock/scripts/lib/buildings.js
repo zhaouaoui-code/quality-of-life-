@@ -1,9 +1,10 @@
 // Buildings that the game puts on new land (gen/structures.py), and the commands that bring a player to the door of the nearest one.
 import { BlockVolume, CommandPermissionLevel, CustomCommandStatus, Player, system, world } from "@minecraft/server";
 import { showMessage } from "./bar.js";
-import { blockAt, sees } from "./places.js";
+import { sees } from "./places.js";
 import { isSafe, isWeak, standing, topOf } from "./room.js";
 import { AT_ONCE, slowly } from "./slowly.js";
+import { stayAt } from "./staying.js";
 import { add } from "./vectors.js";
 
 /** @typedef {import("@minecraft/server").Dimension} Dimension */
@@ -27,8 +28,6 @@ import { add } from "./vectors.js";
 
 /** How far it looks, and how big the squares are in which it looks for the right land one after the other. */
 const RADIUS = 16384, SQUARE = 2048;
-/** Ticks that it waits for the land of a building. */
-const PATIENCE = 400;
 /** How much higher or lower than the floor of the building somebody can arrive. */
 const MAX_STEP = 8;
 /** Players can take blocks away or put others there, so only this part of the marks has to be there. A house of a player has some of the same blocks, but not at the same places. */
@@ -120,7 +119,7 @@ function* placesIn(kind, dimension, from, ring) {
 async function find(kind, dimension, from) {
     for (let ring = 0; ring * SQUARE <= RADIUS; ring++) {
         for (const place of await slowly(placesIn(kind, dimension, from, ring), AT_ONCE)) {
-            const building = known.get(place.key) ?? await visit(kind, dimension, place);
+            const building = await visit(kind, dimension, place);
             if (building) return building;
         }
     }
@@ -129,12 +128,11 @@ async function find(kind, dimension, from) {
 
 /** Loads the land there and looks whether the building was built. Land that was there before there were any has none. @param {Kind} kind @param {Dimension} dimension @param {ReturnType<typeof planned>} place @returns {Promise<Building | undefined>} */
 async function visit(kind, dimension, place) {
-    if (known.has(place.key)) return undefined;
-    if (!await load(kind, dimension, place)) return undefined;
-    const y = findFloor(kind, dimension, place);
-    const building = y === undefined ? undefined : { middle: { x: place.x, y, z: place.z }, door: place.door };
-    known.set(place.key, building);
-    return building;
+    if (!known.has(place.key)) await stayAround(kind, place, async () => {
+        const y = findFloor(kind, dimension, place);
+        known.set(place.key, y === undefined ? undefined : { middle: { x: place.x, y, z: place.z }, door: place.door });
+    });
+    return known.get(place.key);
 }
 
 /** How high the floor of the building is, or undefined if it isn't there. @param {Kind} kind @param {Dimension} dimension @param {ReturnType<typeof planned>} place */
@@ -149,31 +147,12 @@ function findFloor({ marks }, dimension, { x, z, turn }) {
     return [...floors].find(([, count]) => count >= marks.length * ENOUGH)?.[0];
 }
 
-/** @param {Kind} kind */
-const areaOf = ({ name }) => `quality_of_life_${name}`;
-
-/** Keeps the land around a building loaded, until another one is asked for or it is let go. @param {Kind} kind @param {Dimension} dimension @param {Place} place */
-async function load(kind, dimension, place) {
-    const areas = world.tickingAreaManager;
-    letGo(kind);
-    const far = kind.reach + kind.arrival.max;
-    const area = { dimension, from: { x: place.x - far, y: 0, z: place.z - far }, to: { x: place.x + far, y: 0, z: place.z + far } };
-    // Caves and mazes that grow need land too
-    for (let i = 0; !areas.hasCapacity(area); i += 5) {
-        if (i >= PATIENCE) return false;
-        await system.waitTicks(5);
-    }
-    await areas.createTickingArea(areaOf(kind), area);
-    for (let i = 0; i < PATIENCE; i += 5) {
-        if ([-far, 0, far].every((x) => [-far, 0, far].every((z) => dimension.isChunkLoaded({ x: place.x + x, y: 64, z: place.z + z })))) return true;
-        await system.waitTicks(5);
-    }
-    return false;
-}
-
-/** @param {Kind} kind */
-function letGo(kind) {
-    if (world.tickingAreaManager.hasTickingArea(areaOf(kind))) world.tickingAreaManager.removeTickingArea(areaOf(kind));
+/** Keeps the land around a building loaded while something is done there. Somebody waits for it, so it comes before everything that grows by itself. @param {Kind} kind @param {Place} place @param {() => Promise<void>} job */
+function stayAround({ reach, arrival: { max } }, place, job) {
+    const far = reach + max, half = Math.ceil((2 * far + 16) / 32) * 16;
+    /** As few chunks as possible. @param {number} n */
+    const among = (n) => Math.floor((n - far) / 16) * 16 + half;
+    return stayAt({ x: among(place.x), z: among(place.z) }, job, half);
 }
 
 /** Where a player stands on the ground at this place. Not on top of huge mushrooms or trees, and not in a cave. @param {Dimension} dimension @param {Vector3} place */
@@ -226,21 +205,20 @@ async function bring(kind, player, others) {
         }
         const { middle, door } = building;
         const name = `${middle.x}, ${middle.y + 1}, ${middle.z}`;
-        // It is remembered, but its land is perhaps not there any more.
         const entrance = { x: middle.x + 0.5 + kind.door * door.x, y: middle.y + 1 + kind.sight, z: middle.z + 0.5 + kind.door * door.z };
-        const spot = blockAt(overworld, entrance) || await load(kind, overworld, middle) ? findSpot(kind, overworld, building, entrance) : undefined;
-        if (!spot) {
-            say("blocked", name);
-            return;
-        }
-        if (!player.isValid) return;
-        player.teleport(spot, { dimension: overworld, facingLocation: entrance });
-        player.clearVelocity();
-        say("success", name);
-        await system.waitTicks(20);
+        let isThere = false;
+        await stayAround(kind, middle, async () => {
+            const spot = findSpot(kind, overworld, building, entrance);
+            if (!spot || !player.isValid) return;
+            isThere = true;
+            player.teleport(spot, { dimension: overworld, facingLocation: entrance });
+            player.clearVelocity();
+            say("success", name);
+            await system.waitTicks(20);
+        });
+        if (!isThere) say("blocked", name);
     } finally {
         system.clearRun(looking);
-        letGo(kind);
     }
 }
 

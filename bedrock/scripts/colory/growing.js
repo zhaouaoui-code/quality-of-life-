@@ -30,6 +30,8 @@ const NEAR = 256;
 const ON_FOOT = 0.4;
 /** When a place can be tried again that could not be loaded, or that somebody looked at. */
 const LATER = 600;
+/** Caves and mazes that somebody needs so many ticks later still go first. One sees those from far away, but a dome only when he has found the way down to it. */
+const WAITS = 800;
 /** The heights that are looked at: the floor of a dome is never lower than 8 above the first, or higher than 14 below the last. */
 const BOTTOM = -58, TOP = 64;
 /** Ferrite caves that could reach into the land are made first. A dome can be in one of them, but none of them should go through a dome. */
@@ -191,10 +193,10 @@ let isBusy = false;
 async function look() {
     /** @param {Place} place */
     const keyOf = ({ x, z }) => `${x} ${z}`, places = await slowly(placesToCome(placesAround, NEAR, DOWN, ON_FOOT));
-    askFor(asked, places.filter((place) => recall(place) === undefined && system.currentTick - (failed.get(keyOf(place)) ?? -Infinity) >= LATER), async (place, need) => {
-        const isNeeded = () => isOnTheWay(place, NEAR, DOWN, ON_FOOT);
-        if (await visited(place, need, isNeeded) === undefined && isNeeded()) failed.set(keyOf(place), system.currentTick);
-    });
+    /** @param {Place} place */
+    const isNeeded = (place) => isOnTheWay(place, NEAR, DOWN, ON_FOOT);
+    askFor(asked, places.filter((place) => recall(place) === undefined && system.currentTick - (failed.get(keyOf(place)) ?? -Infinity) >= LATER).map((place) => ({ ...place, soon: place.soon + WAITS })),
+        (place, need) => visited(place, need, () => isNeeded(place)), (place) => void (isNeeded(place) && failed.set(keyOf(place), system.currentTick)));
 }
 
 /** Starts to look after them. */
