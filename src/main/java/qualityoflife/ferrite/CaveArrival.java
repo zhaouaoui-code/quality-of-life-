@@ -38,6 +38,7 @@ final class CaveArrival {
 	private static final double NEAR = 6.5;
 	/** What is so near to the eyes hides the rest. */
 	private static final double CLOSE = 3.0;
+	private static final double LOW = 0.6;
 	/** So many parts of an opening are enough to find out from where one sees it. */
 	private static final int SAMPLES = 32;
 	/** In the ground there is a wall at most this far away to at least six of eight sides. On a slope there is none below it. */
@@ -128,9 +129,9 @@ final class CaveArrival {
 				.filter(hit -> hit.getType() != HitResult.Type.MISS).toList();
 	}
 
-	/** How much of the picture is a trunk, a step or grass right in front of the eyes. */
+	/** How much of the picture is a trunk, a wall or high grass right in front of the eyes. One looks over what isn't higher than a block. */
 	private static double hidden(List<BlockHitResult> picture, Vec3 eyes) {
-		return (double) picture.stream().filter(hit -> hit.getLocation().closerThan(eyes, CLOSE)).count() / RAYS;
+		return (double) picture.stream().filter(hit -> hit.getLocation().closerThan(eyes, CLOSE) && hit.getLocation().y > eyes.y - LOW).count() / RAYS;
 	}
 
 	/** Most of these places that one sees at once. */
