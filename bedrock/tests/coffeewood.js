@@ -1141,7 +1141,7 @@ test("what can stand on what", async (t) => {
     const player = t.player(0, 0, 0, { mode: GameMode.Creative }), differ = {};
     await t.wait(10);
     const grounds = {
-        stone: {}, glass: {}, oak_slab: {}, "oak_slab top": { "minecraft:vertical_half": "top" }, oak_stairs: {}, "oak_stairs top": { upside_down_bit: true }, oak_fence: {}, cobblestone_wall: {}, glass_pane: {}, farmland: {}, grass_path: {}, soul_sand: {},
+        stone: {}, glass: {}, oak_slab: {}, "oak_slab top": { "minecraft:vertical_half": "top" }, oak_stairs: {}, "oak_stairs top": { upside_down_bit: true }, oak_fence: {}, cobblestone_wall: {}, glass_pane: {}, farmland: { moisturized_amount: 7 }, grass_path: {}, soul_sand: {},
         oak_leaves: {}, hopper: {}, chest: {}, cauldron: {}, enchanting_table: {}, ice: {}, snow_layer: { height: 3 }, scaffolding: {}, composter: {}, anvil: {}, lectern: {}, piston: { facing_direction: 1 }, trapdoor: {}, "trapdoor top": { upside_down_bit: true },
         mud: {}, honey_block: {}, slime: {}, observer: {}, tnt: {}, jukebox: {}, beacon: {}, cactus: {}, bamboo: {}, sea_lantern: {}, barrel: {}, white_shulker_box: {}, stonecutter_block: {}, grindstone: {}, campfire: {}, bell: {}, daylight_detector: {}, end_portal_frame: {},
         brewing_stand: {}, cake: {}, sculk_sensor: {}, iron_bars: {}, "snow_layer full": { height: 7 }, redstone_block: {}, moss_carpet: {}, dried_ghast: {}, conduit: {}, mob_spawner: {}, oak_double_slab: {}, waxed_copper_grate: {},

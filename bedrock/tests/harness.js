@@ -43,6 +43,8 @@ const ADULT = {
     zombie_pigman: { spawnEvent: "spawn_adult" }, piglin: { spawnEvent: "spawn_adult" }, hoglin: { spawnEvent: "spawn_adult" }, zoglin: { spawnEvent: "minecraft:as_adult" },
 };
 
+const ARMORED = new Set(["zombie", "husk", "drowned", "skeleton", "stray", "bogged", "piglin", "zombie_pigman"].map((type) => `minecraft:${type}`));
+
 export class Test {
     constructor(entry, index) {
         this.entry = entry;
@@ -87,6 +89,8 @@ export class Test {
     /** Spawns something in the middle of a block. */
     spawn(type, x, y, z, options) {
         const entity = this.dimension.spawnEntity(type, this.at(x + 0.5, y, z + 0.5), options ?? ADULT[type.replace("minecraft:", "")]);
+        // Now and then one comes in armor, and loses less.
+        if (!options && ARMORED.has(type)) for (const slot of ["head", "chest", "legs", "feet"]) entity.runCommand(`replaceitem entity @s slot.armor.${slot} 0 air`);
         if (!options && entity.hasComponent("minecraft:is_baby")) {
             try { entity.triggerEvent("minecraft:ageable_grow_up"); } catch { /* it has to grow by itself */ }
         }

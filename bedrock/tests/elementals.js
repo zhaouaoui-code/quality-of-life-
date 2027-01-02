@@ -614,6 +614,8 @@ test("balls whose land is unloaded don't stay", async (t) => {
     await load();
     const found = () => t.dimension.getEntities({ location: far, maxDistance: 60 }).filter((entity) => balls.some((ball) => ball.id === entity.id) || types.some((type) => entity.typeId.endsWith(type))).map((entity) => entity.typeId);
     t.log("unloaded after", time, "found", found());
+    // Land can be asked for again in the same tick, for example when something is built near there. Then the balls never were away for the scripts, and end like all others.
+    if (balls.every((ball) => ball.isValid)) await t.until(() => !balls.some((ball) => ball.isValid), 320, "they are gone");
     t.equal(found().join(" "), "", "what came back");
 }, { ticks: 2000 });
 
