@@ -79,18 +79,19 @@ function findSpot({ sign, at, ahead }) {
 /** How many blocks of earth and rock there are between somebody's feet and the cave: the first open place below ferrite. In plain rock above it there can be other caves. @param {Cave} cave @param {Vector3} feet */
 export function depthOf({ room }, feet) {
     const dimension = world.getDimension("overworld");
+    /** How deep the roof over an open place is. @param {Vector3} place */
+    const roofOver = (place) => feet.y - (dimension.getBlockFromRay(middle(place), { x: 0, y: 1, z: 0 }, { maxDistance: feet.y - place.y, includePassableBlocks: false })?.block ?? place).y;
     for (const { x, z } of [feet, room]) {
         let isBelowFerrite = false;
         for (let y = feet.y - 1; y > room.y; y--) {
             const block = blockAt(dimension, { x, y, z });
             if (block?.typeId === "quality_of_life:ferrite") isBelowFerrite = true;
-            if (!isBelowFerrite || !block?.isAir) continue;
-            // Vines may hang down there
-            const roof = dimension.getBlockFromRay(block.center(), { x: 0, y: 1, z: 0 }, { maxDistance: feet.y - y, includePassableBlocks: false });
-            return feet.y - (roof?.block.y ?? y + 1);
+            // Vines may hang down from the roof
+            if (isBelowFerrite && block?.isAir) return roofOver(block);
         }
     }
-    return feet.y - room.y;
+    // Some rooms have no roof of their own, because they are open to a big cave above them
+    return roofOver(room);
 }
 
 /** @param {Player} player @param {Promise<void>} others those who asked earlier */

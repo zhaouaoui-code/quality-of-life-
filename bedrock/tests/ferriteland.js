@@ -207,8 +207,8 @@ export function* examine(dimension, place, cave, half, before) {
             if (was === code("s") && [i, i + 1].every((k) => letters[k] === code("s") && steps.slice(0, 4).every((step) => FREE[letters[k + step]])) && isOwn(i - 1)) fallen++;
             if (!GAMES[was]) continue;
             const letter = String.fromCharCode(was);
-            // Far from the cave it's the game itself: water runs, and dripstone falls
-            if (letters[i] !== was && !isNear(i)) elsewhere++;
+            // Far from the cave it's the game itself: water runs, and dripstone falls. And no cave puts plain rock anywhere, but gravel falls
+            if (letters[i] !== was && (!isNear(i) || letters[i] === code("s"))) elsewhere++;
             else if (letters[i] !== was) gone.push(`${letter} ${land.place(i).map((n, axis) => n + [from.x, from.y, from.z][axis]).join(" ")} is ${String.fromCharCode(letters[i])}`);
             if (!land.isEdge(i) && steps.some((step) => isOwn(i + step))) near[letter] = (near[letter] ?? 0) + 1;
         }

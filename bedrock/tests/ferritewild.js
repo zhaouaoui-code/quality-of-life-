@@ -12,8 +12,8 @@ const grown = [];
 /** @type {{x: number, z: number}[]} */
 let places = [];
 /** The next place where nobody was yet. */
-async function findNew(t) {
-    for (const place of places.slice(PLACES)) if (await recall(t, place) === undefined) return place;
+async function findNew(t, all = places.slice(PLACES)) {
+    for (const place of all) if (await recall(t, place) === undefined) return place;
     throw new Error("no place is left");
 }
 
@@ -121,11 +121,14 @@ test("what somebody does while a cave grows stays", async (t) => {
 }, { ticks: 12000, alone: true });
 
 test("land that is older than the add-on stays as it is", async (t) => {
-    const place = await findNew(t);
+    // Far from the players of the other tests, or else a cave may grow there already
+    const place = await findNew(t, places.slice(PLACES).reverse());
     await visit(t, place, 16, async (dimension) => {
         for (const seed of inBox({ ...place, y: -60 }, { ...place, y: 300 }, [SEED])) dimension.setBlockType(seed, "minecraft:stone");
     });
-    t.equal(await visited(t, place), null, "what is there");
+    const cave = await visited(t, place);
+    t.log("place", place, "cave", cave);
+    t.equal(cave, null, "what is there");
 }, { ticks: 4000, alone: true });
 
 restartTest("a cave goes on growing after the world was closed", async (t) => {
