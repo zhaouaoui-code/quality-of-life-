@@ -60,7 +60,6 @@ const INSIDE = 0.1;
 export function placeOfHit(event) {
     const { location } = event, victim = event.getEntityHit()?.entity;
     if (!victim?.isValid) return location;
-    if (victim) return location;
     const { center, extent } = victim.getAABB();
     /** @param {"x" | "y" | "z"} axis */
     const inside = (axis) => {
