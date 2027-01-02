@@ -151,7 +151,7 @@ export class Test {
             if (condition()) return i;
             await system.waitTicks(1);
         }
-        throw new Error(`not within ${ticks} ticks: ${message}`);
+        throw new Error(`not within ${ticks} ticks: ${typeof message === "function" ? message() : message}`);
     }
 
     ok(condition, message) {
