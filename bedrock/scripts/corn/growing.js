@@ -118,7 +118,7 @@ async function look() {
             return known !== null && !isMaze(known) && system.currentTick - (failed.get(`${village.x} ${village.z}`) ?? -Infinity) >= LATER;
         });
         if (!village) return;
-        const isNeeded = () => isOnTheWay(village, NEAR);
+        const isNeeded = () => isOnTheWay(village, NEAR, SIGHT);
         if (await visited(village, village.soon, isNeeded) === undefined && isNeeded()) failed.set(`${village.x} ${village.z}`, system.currentTick);
     }
 }

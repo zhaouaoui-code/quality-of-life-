@@ -17,6 +17,8 @@ const SHORT = { when: 0 };
 const BUDGET = 4;
 /** And how long while a player waits, or will be there in fewer ticks than this. */
 const HURRIED = 6, URGENT = 600;
+/** When a tick began so late, in milliseconds after the one before, the game has more to do than it can. For so many ticks they only work that long then, unless a player waits. */
+const LATE = 75, CALM = 20, LITTLE = 3;
 /** What a step took too long is taken off the next ticks, but never more than this. A phone that was asleep would work on nothing for hours. */
 const MOST_DEBT = 1000;
 /** Every step counts a little, because the clock only knows whole milliseconds. */
@@ -28,7 +30,10 @@ const jobs = new Set();
 let clock;
 /** What is left of the budget. Less than 0 if a step took too long. */
 let left = 0;
-let budget = BUDGET;
+/** When the last tick began, and until which one the game has too much to do. */
+let last = Infinity, calm = 0;
+/** For the tests: how long they may always work. */
+let least = 0;
 
 /** Takes the job that somebody needs first. Those that are needed at the same time take turns. Time goes on, so that none waits for ever. */
 function next() {
@@ -52,10 +57,19 @@ function step(job) {
     }
 }
 
+/** How long the jobs may work in this tick. */
+function budget() {
+    const now = system.currentTick, soon = [...jobs].filter(({ need }) => need !== SHORT && need.when - now < URGENT);
+    if (soon.some(({ need }) => need.when === AT_ONCE.when)) return HURRIED;
+    return now < calm ? LITTLE : soon.length ? HURRIED : BUDGET;
+}
+
 function work() {
-    const isUrgent = [...jobs].some(({ need }) => need !== SHORT && need.when - system.currentTick < URGENT);
-    left = Math.max(Math.min(left, 0) + (isUrgent ? Math.max(HURRIED, budget) : budget), -MOST_DEBT);
-    for (let job = next(), before = Date.now(); job && left > 0; job = next()) {
+    const start = Date.now();
+    if (start - last > LATE) calm = system.currentTick + CALM;
+    last = start;
+    left = Math.max(Math.min(left, 0) + Math.max(least, budget()), -MOST_DEBT);
+    for (let job = next(), before = start; job && left > 0; job = next()) {
         step(job);
         const now = Date.now(), took = Math.max(0, now - before);
         before = now;
@@ -66,6 +80,7 @@ function work() {
     if (jobs.size || clock === undefined) return;
     system.clearRun(clock);
     clock = undefined;
+    last = Infinity;
 }
 
 /** Does a long job a little in every tick, and returns what comes out of it. @template T @param {Steps<T>} steps @param {Need} [need] @returns {Promise<T>} */
@@ -84,6 +99,7 @@ export const begin = (steps, need) => void slowly(steps, need).catch((error) => 
 const notes = new Map();
 /** @param {string} who @param {number} took */
 function note(who, took) {
+    if (took > 50) console.info(`[SLOWLY] one step of ${who} took ${took} ms`);
     const all = notes.get(who) ?? { took: 0, steps: 0, longest: 0 };
     notes.set(who, { took: all.took + took, steps: all.steps + 1, longest: Math.max(all.longest, took) });
 }
@@ -92,7 +108,7 @@ const callerOf = (stack = "") => stack.split("\n").map((line) => /([\w/]+\.js:\d
 
 if (TESTING) system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => {
     // Those who look at a hundred caves would wait for hours
-    if (id === "quality_of_life:slowly_budget") budget = Number(message) || BUDGET;
+    if (id === "quality_of_life:slowly_budget") least = Number(message) || 0;
     if (id !== "quality_of_life:slowly_ask") return;
     if (notes.size) console.info(`[SLOWLY] ${JSON.stringify([...notes].sort(([, a], [, b]) => b.took - a.took))}`);
     notes.clear();

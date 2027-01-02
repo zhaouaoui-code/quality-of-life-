@@ -86,19 +86,14 @@ test("mineshafts, monster rooms and geodes stay whole", async (t) => {
 /** The saplingers that somebody feeds, and the ground that they need. Their plants are big, so it takes long to think them out. In so many ticks they have to be gone. */
 const FED = { oak: "grass_block", spruce: "podzol", jungle: "grass_block" }, HALF_A_SECOND = 10;
 
-/** Somebody feeds one after the other, high up in the air where there is room for their plants. Returns how many ticks each of them took. @param {any} t @param {any} player @param {{x: number, z: number}} at */
-async function feedAll(t, player, { x, z }) {
-    const took = {};
+/** Somebody feeds one after the other, high up in the air where there is room for their plants. Returns how many ticks each of them took. @param {any} t @param {{x: number, z: number}} at */
+async function feedAll(t, { x, z }) {
+    const took = {}, player = t.player(0, 0, 0, { mode: GameMode.Creative });
     for (const [n, [kind, ground]] of Object.entries(FED).entries()) {
-        const spot = { x: x + 40 * n, y: 200, z }, feet = { x: spot.x + 0.5, y: spot.y + 1, z: spot.z + 0.5 };
-        const come = () => player.teleport({ ...feet, z: feet.z + 3 }, { dimension: overworld(), facingLocation: feet });
-        await t.until(() => {
-            come();
-            return overworld().getBlock(spot);
-        }, 600, "land to stand on");
+        const spot = { x: x + 40 * (n - 1), y: 200, z }, feet = { x: spot.x + 0.5, y: spot.y + 1, z: spot.z + 0.5 };
         overworld().fillBlocks(new BlockVolume({ x: spot.x - 4, y: spot.y, z: spot.z - 4 }, { x: spot.x + 4, y: spot.y, z: spot.z + 4 }), `minecraft:${ground}`);
         const saplinger = overworld().spawnEntity(/** @type {any} */ (`quality_of_life:${kind}_saplinger`), feet);
-        come();
+        player.teleport({ ...feet, z: feet.z + 3 }, { dimension: overworld(), facingLocation: feet });
         t.hold(player, "minecraft:carrot", 3);
         await t.wait(3);
         const start = system.currentTick;
@@ -106,6 +101,7 @@ async function feedAll(t, player, { x, z }) {
         await t.until(() => !saplinger.isValid, 400, `the ${kind} saplinger takes the treat`);
         took[kind] = system.currentTick - start;
     }
+    player.disconnect();
     return took;
 }
 
@@ -113,18 +109,22 @@ test("who feeds a saplinger doesn't wait for a cave, a maze and a Colory that ar
     const here = { from: { x: 0, z: 0 }, far: FAR }, fresh = [];
     for (const place of await findPlaces(t, "minecraft:cherry_grove", FAR)) if (await recall(t, place) === undefined) fresh.push(place);
     const [cave] = fresh, villages = (await askCorn(t, "villages", here)).places.map(([x, z]) => ({ x, z })), colories = (await askColory(t, "places", { ...here, far: 4000 })).places.map(([x, z]) => ({ x, z }));
-    // Three are near one of each that isn't there yet and look away, and one more feeds
-    for (const { x, z } of [cave, villages[villages.length - 1], colories[colories.length - 1]]) watch(t, { x: x + 200, y: 200, z }, { x: x + 400, y: 70, z });
     const isDone = async () => {
         const now = await recall(t, cave);
         return now === null || isCave(now);
     };
-    await t.wait(120);
-    t.ok(!await isDone(), "the cave was done too soon");
-    const beside = await feedAll(t, t.player(0, 0, 0, { mode: GameMode.Creative }), { x: cave.x + 200, z: cave.z + 64 }), isBusy = !await isDone();
-    while (!await isDone()) await t.wait(20);
-    await t.wait(400);
-    const alone = await feedAll(t, t.player(0, 0, 0, { mode: GameMode.Creative }), { x: cave.x + 200, z: cave.z - 64 });
-    t.log("ticks until a saplinger has taken its treat, while others grow", beside, isBusy ? "and the cave was still growing then" : "and the cave was done by then", "and alone", alone);
-    t.ok(Math.max(...Object.values(beside)) <= HALF_A_SECOND, `it takes ${JSON.stringify(beside)} ticks`);
+    // Nobody is there yet, and simulated players get no land
+    await visit(t, { x: cave.x + 1024, z: cave.z }, 48, async () => {
+        // Three come near one of each that isn't there yet and look away, and one more feeds
+        for (const { x, z } of [cave, villages[villages.length - 1], colories[colories.length - 1]]) watch(t, { x: x + 200, y: 200, z }, { x: x + 400, y: 70, z });
+        await t.wait(150);
+        t.ok(!await isDone(), "the cave was done too soon");
+        const beside = await feedAll(t, { x: cave.x + 1024, z: cave.z + 24 }), isBusy = !await isDone();
+        t.log("ticks until a saplinger has taken its treat, while others grow", beside, isBusy ? "and the cave was still growing then" : "and the cave was done by then");
+        while (!await isDone()) await t.wait(20);
+        await t.wait(400);
+        t.log("and later", await feedAll(t, { x: cave.x + 1024, z: cave.z - 24 }));
+        t.ok(isBusy, "the cave was done before all three were fed");
+        t.ok(Math.max(...Object.values(beside)) <= HALF_A_SECOND, `it takes ${JSON.stringify(beside)} ticks`);
+    });
 }, { ticks: 20 * 60 * 4, alone: true });

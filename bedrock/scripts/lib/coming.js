@@ -10,6 +10,8 @@ import { distance, dot, minus } from "./vectors.js";
 const WALK = 0.2, FAST = 0.35, FASTEST = 4;
 /** How far ahead it looks then, and how often it looks where somebody is, both in ticks. */
 const AHEAD = 750, OFTEN = 20;
+/** What he passes without seeing it can wait until he comes back or stops, unless it is only so much farther away from his way, in blocks. */
+const BESIDE = 96;
 /** Somebody who is so near hears or notices it, wherever he looks. */
 const TOO_NEAR = 12;
 /** What is farther away from the middle of what he sees than this isn't on his screen: about 75 degrees. */
@@ -36,8 +38,18 @@ function travelers() {
 const spots = (fastest = Infinity) => travelers().filter(({ way }) => Math.hypot(way.x, way.z) <= fastest).flatMap(({ x, z, way }) =>
     (Math.hypot(way.x, way.z) > FAST ? [0, AHEAD / 2, AHEAD] : [0]).map((ticks) => ({ from: { x: x + way.x * ticks, z: z + way.z * ticks }, x, z, way })));
 
-/** Whether anybody still comes to a place. Who flies has often turned away or passed it until its turn comes. @param {Place} place @param {number} far @param {number} [fastest] */
-export const isOnTheWay = ({ x, z }, far, fastest) => spots(fastest).some(({ from }) => Math.hypot(from.x - x, from.z - z) <= far);
+/** In how many ticks somebody sees what is at a place. Who walks may go there from now on, and who is fast goes straight on. Never if he only passes it then. @param {Place} place @param {ReturnType<typeof spots>[number]} spot @param {number} sight from how far away one sees it */
+function soonAt(place, { x, z, way }, sight) {
+    const far = { x: place.x - x, z: place.z - z }, away = Math.hypot(far.x, far.z), speed = Math.hypot(way.x, way.z);
+    if (away <= sight) return 0;
+    if (speed <= FAST) return (away - sight) / WALK;
+    const ahead = (far.x * way.x + far.z * way.z) / speed, beside = Math.sqrt(Math.max(0, away ** 2 - ahead ** 2));
+    if (ahead < 0 || beside > sight + BESIDE) return Infinity;
+    return beside < sight ? (ahead - Math.sqrt(sight ** 2 - beside ** 2)) / speed : ahead / speed + (beside - sight) / WALK;
+}
+
+/** Whether anybody still comes to a place. Who flies has often turned away or passed it until its turn comes. @param {Place} place @param {number} far @param {number} sight @param {number} [fastest] see placesToCome() */
+export const isOnTheWay = (place, far, sight, fastest) => spots(fastest).some((spot) => Math.hypot(spot.from.x - place.x, spot.from.z - place.z) <= far && soonAt(place, spot, sight) < Infinity);
 
 /**
  * All places near players, and near to where those will be soon who are fast. The first is the one that somebody sees first, `soon` is in how many ticks.
@@ -46,11 +58,10 @@ export const isOnTheWay = ({ x, z }, far, fastest) => spots(fastest).some(({ fro
 export function* placesToCome(placesAround, far, sight, fastest) {
     /** @type {Map<string, P & {soon: number}>} */
     const found = new Map();
-    for (const { from, x, z, way } of spots(fastest)) {
-        for (const place of yield* placesAround(from, far)) {
-            const key = `${place.x} ${place.z}`, away = Math.hypot(place.x - x, place.z - z);
-            const soon = Math.max(0, away - sight) / Math.max(WALK, ((place.x - x) * way.x + (place.z - z) * way.z) / (away || 1)), known = found.get(key);
-            if (!known || soon < known.soon) found.set(key, { ...place, soon });
+    for (const spot of spots(fastest)) {
+        for (const place of yield* placesAround(spot.from, far)) {
+            const key = `${place.x} ${place.z}`, soon = soonAt(place, spot, sight);
+            if (soon < (found.get(key)?.soon ?? Infinity)) found.set(key, { ...place, soon });
         }
     }
     return [...found.values()].sort((a, b) => a.soon - b.soon);

@@ -166,7 +166,7 @@ async function look() {
         const places = [...waiting, ...await slowly(placesToCome(placesAround, NEAR, SIGHT))], place = places.find(isLeft);
         if (!place) return;
         // Those that were half done don't wait for anybody
-        const isNeeded = () => place.soon === undefined || isOnTheWay(place, NEAR);
+        const isNeeded = () => place.soon === undefined || isOnTheWay(place, NEAR, SIGHT);
         if (await visited(place, place.soon ?? 0, isNeeded) === undefined && isNeeded()) again.set(keyOf(place), system.currentTick + (ready?.key === keyOf(place) ? SOON : LATER));
     }
 }

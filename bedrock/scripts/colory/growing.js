@@ -192,7 +192,7 @@ async function look() {
     for (;;) {
         const place = (await slowly(placesToCome(placesAround, NEAR, DOWN, ON_FOOT))).find((place) => recall(place) === undefined && system.currentTick - (failed.get(keyOf(place)) ?? -Infinity) >= LATER);
         if (!place) return;
-        const isNeeded = () => isOnTheWay(place, NEAR, ON_FOOT);
+        const isNeeded = () => isOnTheWay(place, NEAR, DOWN, ON_FOOT);
         if (await visited(place, place.soon, isNeeded) === undefined && isNeeded()) failed.set(keyOf(place), system.currentTick);
     }
 }

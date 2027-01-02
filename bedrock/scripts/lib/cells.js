@@ -12,6 +12,8 @@ import { BlockVolume } from "@minecraft/server";
 const SECTION = 16, SMALLEST = 4;
 /** To look at a few blocks takes as long as to count those in a box. With so many or fewer in each column of a box it is faster to go through them than to cut it. */
 const FEW = 3;
+/** So many blocks of a list are written in one step. */
+const SOME = 64;
 /** @type {BlockFilter} */
 const NO_AIR = { excludeTypes: ["minecraft:air"] };
 
@@ -49,13 +51,14 @@ class Reader {
         return box.wide === SECTION && this.dimension.getBlocks(this.volume(box), {}, true).getCapacity() === 1;
     }
 
-    /** @param {import("@minecraft/server").ListBlockVolume} blocks @param {number} kind */
-    set(blocks, kind) {
+    /** @param {import("@minecraft/server").ListBlockVolume} blocks @param {number} kind @returns {Generator<void, void, void>} */
+    * set(blocks, kind) {
         const { land } = this, { cells, from } = land, places = blocks.getBlockLocationIterator();
         // To ask the game after each of them whether it was the last one takes long
         for (let left = blocks.getCapacity(); left > 0; left--) {
             const { x, y, z } = places.next().value;
             cells[land.at(x - from.x, y - from.y, z - from.z)] = kind;
+            if (left % SOME === 0) yield;
         }
     }
 
@@ -64,7 +67,7 @@ class Reader {
         const blocks = this.dimension.getBlocks(this.volume(box), filter, true), count = blocks.getCapacity();
         if (count === box.wide * box.high * box.deep || count === 1 && this.isSame(box)) this.fill(box, kind);
         else if (count > FEW * box.wide * box.deep && box.wide > SMALLEST) for (const part of cut(box)) yield* this.mark(part, filter, kind);
-        else if (count) this.set(blocks, kind);
+        else if (count) yield* this.set(blocks, kind);
         yield;
     }
 
@@ -77,7 +80,7 @@ class Reader {
             // Nobody can ask for air: where there is water in some block of a section, the game calls all of its blocks air too
             const isMostlySolid = count > size / 2;
             this.fill(box, isMostlySolid ? solid : air);
-            this.set(isMostlySolid ? this.dimension.getBlocks(this.volume(box), unknown, true) : blocks, isMostlySolid ? air : solid);
+            yield* this.set(isMostlySolid ? this.dimension.getBlocks(this.volume(box), unknown, true) : blocks, isMostlySolid ? air : solid);
         }
         yield;
     }
