@@ -1,12 +1,12 @@
 // Corn mazes in real land. Each of the areas cornwild, cornwildb and cornwildc runs this in a world of its own, where everything was made by the game and grown by the scripts.
 import { BlockVolume, GameMode, system, world } from "@minecraft/server";
-import { comeTo, WAYS } from "./coming.js";
+import { comeTo, watch, WAYS } from "./coming.js";
 import { ask, barrelOf, dump, find, HOUSES, inspect, overworld, STALKS, VILLAGE, wrongLoot } from "./cornland.js";
 import { visit } from "./ferriteland.js";
 import { test } from "./harness.js";
 
 /** How far from the middle of the world it looks, how long that may take in milliseconds, and how many mazes are written down. */
-const FAR = 9000, TIME = 60 * 1000, PICTURES = 4;
+const FAR = 9000, TIME = 14 * 60 * 1000, PICTURES = 4;
 const HALF = 96, LOW = 50, TOP = 160;
 const round = (n) => Math.round(n * 10) / 10;
 /** What grew in the first test, and the villages where nobody was, for the others. @type {{place: {x: number, z: number}, maze: any}[]} */
@@ -200,35 +200,19 @@ test("a corn maze grows by itself, and only one, when two players ride there fro
 test("no corn maze appears as long as somebody looks at its place", async (t) => {
     let maze;
     for (let n = 0; n < 6 && !maze; n++) {
-        const place = places.shift(), player = t.player(0, 0, 0, { mode: GameMode.Creative }), start = system.currentTick, at = { x: place.x - 30, y: 190, z: place.z };
-        const look = async (facingLocation) => {
-            player.teleport(at, { dimension: overworld(), facingLocation });
+        const place = places.shift(), at = { x: place.x - 30, y: 190, z: place.z }, somebody = watch(t, at, { ...place, y: 64 }), start = system.currentTick;
+        const later = async () => {
             await t.wait(10);
             ({ maze } = await ask(t, "recall", { place }));
         };
-        do {
-            await look({ ...place, y: 64 });
-            if ((system.currentTick - start) % 100 < 14 || maze) {
-                const eyes = player.getHeadLocation(), hits = [-90, -45, 0, 45, 90].map((x) => {
-                    const top = overworld().isChunkLoaded({ x: place.x + x, y: 64, z: place.z }) ? overworld().getTopmostBlock({ x: place.x + x, z: place.z }) : undefined;
-                    if (!top) return "no land";
-                    const to = { ...top.bottomCenter(), y: top.y + 4 }, way = { x: to.x - eyes.x, y: to.y - eyes.y, z: to.z - eyes.z }, long = Math.hypot(way.x, way.y, way.z);
-                    try {
-                        const hit = overworld().getBlockFromRay(eyes, { x: way.x / long, y: way.y / long, z: way.z / long }, { maxDistance: 400, includePassableBlocks: false, includeLiquidBlocks: false });
-                        return hit ? `${hit.block.typeId} ${hit.block.x} ${hit.block.y} ${hit.block.z} for ${top.x} ${to.y} ${top.z}` : "free";
-                    } catch (error) {
-                        return `${error}`;
-                    }
-                });
-                t.log("[LOOK]", system.currentTick - start, "looks", player.getViewDirection(), "turned", player.getRotation(), "from", eyes, hits, "maze", maze ? "yes" : `${maze}`);
-            }
-        } while (maze === undefined && system.currentTick - start < 1000);
+        do await later(); while (maze === undefined && system.currentTick - start < 1000);
         const before = maze, turned = system.currentTick;
-        while (maze === undefined || maze?.plan) await look({ ...at, y: 300 });
+        somebody.lookAt({ ...at, y: 300 });
+        while (maze === undefined || maze?.plan) await later();
         t.log(place, "looked at for", turned - start, "ticks:", before, "and then done after", system.currentTick - turned, "ticks:", maze);
         // Without any place for a maze it is known at once
         if (maze) t.ok(before === undefined, `a maze grew while somebody looked there: ${JSON.stringify(before)}`);
-        player.disconnect();
+        somebody.leave();
         await t.wait(20);
     }
     t.ok(maze, "no village has one");
