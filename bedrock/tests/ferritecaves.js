@@ -65,6 +65,9 @@ const middleOf = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.lengt
 const sum = (list) => list.reduce((all, n) => all + n, 0);
 const add = (counts, more) => { for (const [key, n] of Object.entries(more)) counts[key] = (counts[key] ?? 0) + n; };
 
+/** The biome above a cave. At the edge of a grove it may be that of a block nearby, because a cave only looks at every fourth one. */
+const biomeThere = (dimension, { x, y, z }, wanted) => [0, -3, 3].some((a) => [0, -3, 3].some((c) => dimension.getBiome({ x: x + a, y: y + 1, z: z + c }).id === wanted)) ? wanted : dimension.getBiome({ x, y: y + 1, z }).id;
+
 /** Lets caves grow, and looks at every block of them. They are also in `grown` then. @param {any} t @param {{biome: string, places: {x: number, z: number}[], shown: number, connected: number, grown: {place: {x: number, z: number}, cave: any}[]}} what */
 export async function growCaves(t, { biome, places, shown, connected: enough, grown }) {
     t.hurry();
@@ -76,7 +79,7 @@ export async function growCaves(t, { biome, places, shown, connected: enough, gr
             t.log(name, before ? "no cave" : "no hidden block", time);
             continue;
         }
-        const { from, to, ...found } = all, [top, sunk, seed, depth] = await visit(t, around(cave), HALF[cave.size], async (dimension) => [dimension.getBiome({ ...cave.at, y: cave.at.y + 1 }).id, dimension.getBiome(cave.room).id, findSeed(place), await depthOf(t, cave, cave.at)]);
+        const { from, to, ...found } = all, [top, sunk, seed, depth] = await visit(t, around(cave), HALF[cave.size], async (dimension) => [biomeThere(dimension, cave.at, biome), dimension.getBiome(cave.room).id, findSeed(place), await depthOf(t, cave, cave.at)]);
         grown.push({ place, cave });
         founds.push({ cave, ...found });
         const { veins, ...others } = found;

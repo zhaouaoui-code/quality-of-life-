@@ -125,13 +125,18 @@ export class Ground {
 
     /** Works out for every column how far the nearest house is, in steps to all eight sides. @param {number[]} houses */
     * spread(houses) {
-        const { far, house } = this;
+        const { far, house, size } = this;
         for (const column of houses) [far[column], house[column]] = [0, column];
         for (const [i, column] of houses.entries()) {
-            for (const next of this.around(column)) {
-                if (far[next] !== FAR) continue;
-                [far[next], house[next]] = [far[column] + 1, house[column]];
-                houses.push(next);
+            // Without around(), because this is done for every column of the land
+            const z = column % size, x = (column - z) / size, left = Math.max(0, z - 1), right = Math.min(size - 1, z + 1);
+            for (let row = Math.max(0, x - 1) * size; row <= Math.min(size - 1, x + 1) * size; row += size) {
+                for (let next = row + left; next <= row + right; next++) {
+                    if (far[next] !== FAR) continue;
+                    far[next] = far[column] + 1;
+                    house[next] = house[column];
+                    houses.push(next);
+                }
             }
             if (i % 128 === 0) yield;
         }

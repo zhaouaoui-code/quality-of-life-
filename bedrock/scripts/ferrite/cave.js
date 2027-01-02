@@ -1,5 +1,4 @@
 // Makes a cave of ferrite out of its plan: which block comes where. Nothing in the world is touched here.
-import { T } from "../lib/stages.js";
 import { Dice, makeNoise, mix, noiseAt } from "./dice.js";
 import { AIR, BUILT, CAVE, COBBLE, DECOR, FERRITE, GRASS, IRON, IS_OPEN, IS_SOLID, LAVA, LEAVES, LOG, MOSS, MOSSY, ORE, PETALS, PLANT, POOL, ROCK, SOIL, STRANGE, THERMITE, VINE, WATER } from "./land.js";
 import { pickOre } from "./ores.js";
@@ -619,26 +618,26 @@ class Digger {
 
     * make() {
         const { land, plan, dice } = this;
-        this.broad = yield* T("- noise", makeNoise(dice, 8));
-        this.coarse = yield* T("- noise", makeNoise(dice, 4));
-        this.fine = yield* T("- noise", makeNoise(dice, 2));
+        this.broad = yield* makeNoise(dice, 8);
+        this.coarse = yield* makeNoise(dice, 4);
+        this.fine = yield* makeNoise(dice, 2);
         const pillars = plan.rooms.flatMap((room) => room.pillars.map((pillar) => ({ ...pillar })));
         for (const [k, ball] of plan.balls.entries()) {
             this.hollow(ball, pillars.filter((pillar) => Math.hypot(pillar.x - ball.x, pillar.z - ball.z) < ball.wide + 3));
             yield;
         }
-        yield* T("- surround", this.surround());
-        yield* T("- dropPieces", this.dropPieces());
-        yield* T("- openWays", this.openWays());
+        yield* this.surround();
+        yield* this.dropPieces();
+        yield* this.openWays();
         this.addPools();
-        yield* T("- dropPieces", this.dropPieces());
-        const dug = this.dug.length, walked = yield* T("- openWays", this.openWays());
+        yield* this.dropPieces();
+        const dug = this.dug.length, walked = yield* this.openWays();
         if (!walked) return undefined;
-        if (this.dug.length > dug) yield* T("- dropPieces", this.dropPieces());
-        yield* T("- dressOpening", this.dressOpening());
-        yield* T("- addOres", this.addOres());
+        if (this.dug.length > dug) yield* this.dropPieces();
+        yield* this.dressOpening();
+        yield* this.addOres();
         this.addSpike();
-        yield* T("- addPatches", this.addPatches());
+        yield* this.addPatches();
         return walked;
     }
 }

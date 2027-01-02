@@ -9,7 +9,7 @@ import { TESTING } from "./testing.js";
  */
 
 /** How long all jobs together may work in a tick, in milliseconds. The game warns as soon as all scripts need 10 on average. What else this add-on does takes 1 to 3, and there may be other add-ons. */
-const BUDGET = 5;
+const BUDGET = 4;
 /** And how long while a player waits for what they do, or will be there soon. */
 const HURRIED = 6;
 /** What a step took too long is taken off the next ticks, but never more than this. A phone that was asleep would work on nothing for hours. */

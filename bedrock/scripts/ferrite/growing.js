@@ -5,7 +5,6 @@ import { biomeAt, isNewChunk } from "../lib/places.js";
 import { slowly } from "../lib/slowly.js";
 import { inTurn, load, untilUnseen } from "../lib/staying.js";
 import { every } from "../lib/ticks.js";
-import { T, told } from "../lib/stages.js";
 import { digCave } from "./cave.js";
 import { Dice, mix } from "./dice.js";
 import { rememberFloors } from "./inside.js";
@@ -97,25 +96,25 @@ function* findGrove(land, high, biome) {
 
 /** Thinks out a cave, block by block. Nothing if there is no room for one. @param {Place} place @param {import("@minecraft/server").Vector3} seed @param {number} number @param {number} wide @param {Plan} [known] */
 function* thinkOut(place, seed, number, wide, known) {
-    if (!(yield* T("isAllNew", isAllNew(place, wide)))) return undefined;
-    const kind = kindOf(place), highest = Math.max(seed.y, yield* T("highestAround", highestAround(place, wide))), low = known?.low ?? Math.max(BOTTOM, seed.y - DOWN), from = { x: place.x - wide, y: low, z: place.z - wide };
-    const land = yield* T("readLand", readLand(overworld(), from, { x: 2 * wide, y: Math.min(TOP, highest + UP) - low, z: 2 * wide }));
-    yield* T("survey", land.survey());
+    if (!(yield* isAllNew(place, wide))) return undefined;
+    const kind = kindOf(place), highest = Math.max(seed.y, yield* highestAround(place, wide)), low = known?.low ?? Math.max(BOTTOM, seed.y - DOWN), from = { x: place.x - wide, y: low, z: place.z - wide };
+    const land = yield* readLand(overworld(), from, { x: 2 * wide, y: Math.min(TOP, highest + UP) - low, z: 2 * wide });
+    yield* land.survey();
     let plan = known;
     if (!plan) {
-        yield* T("findGrove", findGrove(land, seed.y, kind.biomes[0]));
+        yield* findGrove(land, seed.y, kind.biomes[0]);
         const dice = new Dice(number), others = cavesAround(place);
-        plan = yield* T("makePlan", makePlan(land, dice, sizeOf(dice), (x, z) => others.every(({ middle }) => Math.hypot(middle.x - from.x - x, middle.z - from.z - z) >= APART)));
+        plan = yield* makePlan(land, dice, sizeOf(dice), (x, z) => others.every(({ middle }) => Math.hypot(middle.x - from.x - x, middle.z - from.z - z) >= APART));
         if (!plan) return undefined;
         plan.low = low;
         plan.half = wide;
         remember(place, { number, plan });
     }
-    if (!(yield* T("digCave", digCave(land, plan, new Dice(mix(number, 1)), number, kind.hasEmeralds)))) return undefined;
+    if (!(yield* digCave(land, plan, new Dice(mix(number, 1)), number, kind.hasEmeralds))) return undefined;
     // Before anything is dug out, so that it is known what was a cave already
-    yield* T("rememberFloors", rememberFloors(place, land));
+    yield* rememberFloors(place, land);
     const sign = plan.mouth ?? plan.spike;
-    return { land, plan, sign, changes: yield* T("listChanges", listChanges(land, sign)) };
+    return { land, plan, sign, changes: yield* listChanges(land, sign) };
 }
 
 /** @param {Place} place @param {import("@minecraft/server").Vector3} seed @param {import("./places.js").Half} [half] @returns {Promise<Cave | null | undefined>} */
@@ -127,7 +126,6 @@ async function grow(place, seed, half) {
     // The next one needs as much memory
     ready = undefined;
     const thought = known ?? await slowly(thinkOut(place, seed, number, wide, half?.plan));
-    console.info(`[STAGE] ${wide} ${!!thought} ${told()}`);
     if (!thought) return null;
     const { land, plan, sign, changes } = thought, { from } = land, { mouth, spike, rooms: [room] } = plan;
     /** @param {number} x @param {number} y @param {number} z */

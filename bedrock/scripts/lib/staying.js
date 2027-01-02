@@ -66,6 +66,10 @@ const queue = [];
 let isBusy = false;
 /** For the tests: which land came, and how long that took. @type {string[]} */
 const notes = [];
+// And whether anything is still to be done
+if (TESTING) system.afterEvents.scriptEventReceive.subscribe(({ id }) => {
+    if (id === "quality_of_life:land_ask") system.sendScriptEvent("quality_of_life:land_answer", isBusy ? "busy" : "");
+}, { namespaces: ["quality_of_life"] });
 
 /** Does one thing after the other. What is needed first comes first, and whoever waits long enough comes before those who asked later. */
 async function goOn() {

@@ -471,7 +471,7 @@ test("all long jobs together take a few milliseconds in a tick", async (t) => {
     t.log("milliseconds in each tick", busy.join(" "), "done after so many ticks", done);
     t.equal(sum, 380, "milliseconds in all");
     t.ok(busy.every((millis) => millis <= 6 || millis >= 60), "several steps of a tick add up");
-    t.ok(sum / busy.length < 5.5, `${sum / busy.length} milliseconds in a tick on average`);
+    t.ok(sum / busy.length < 4.5, `${sum / busy.length} milliseconds in a tick on average`);
     t.ok(done["this one goes wrong"] < 30, "the one that goes wrong is still waiting");
     t.ok(Math.max(...jobs) - Math.min(...jobs) < 6, "they don't take turns");
     t.ok(done["the last one"] < Math.min(...jobs), "whoever comes later has to wait for all others");
