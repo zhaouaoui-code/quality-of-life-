@@ -1,8 +1,10 @@
 package qualityoflife.corn;
 
+import java.util.Map;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
+import com.google.common.collect.MapMaker;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -22,7 +24,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
-import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -37,6 +38,14 @@ final class MazeGuide {
 	private static final int SIGHT = 5;
 	/** So far away all players have to be from somebody who is brought on. */
 	private static final double UNSEEN = 12.0;
+
+	private static final int TICKS_UNTIL_STUCK = 320;
+	/** Who is led, by themselves and not by their number. */
+	private static final Map<Mob, Led> LED = new MapMaker().weakKeys().makeMap();
+
+	/** @param steps how far it was out of the maze when they were the closest @param since when that was @param last when they were led the last time */
+	private record Led(int steps, long since, long last) {
+	}
 
 	private MazeGuide() {
 	}
@@ -81,17 +90,27 @@ final class MazeGuide {
 		if (!(mob instanceof Villager villager)) {
 			Vec3 feet = Vec3.atBottomCenterOf(way);
 			mob.getNavigation().moveTo(feet.x, feet.y, feet.z, SPEED);
-			Path path = mob.getNavigation().getPath();
-
-			if (path == null || !path.canReach() && path.getNodeCount() <= 1) {
-				bringOn(mob, feet);
-			}
 		} else if (!livesIn(villager, maze) && !findsPlaceIn(villager, maze)) {
 			villager.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(way, VILLAGER_SPEED, 1));
+		} else {
+			return;
+		}
+
+		if (isStuck(mob, maze.stepsOut(mob.blockPosition()))) {
+			bringOn(mob, Vec3.atBottomCenterOf(way));
 		}
 	}
 
-	/** Golems are too wide to get past the arms of the scarecrow. If nobody sees it, they are behind it all of a sudden. */
+	/** Whether somebody has been led for a while without getting any closer to the way out. */
+	private static boolean isStuck(Mob mob, int steps) {
+		long now = mob.level().getGameTime();
+		Led before = LED.get(mob);
+		Led led = before == null || before.last < now - TICKS_BETWEEN || steps < before.steps ? new Led(steps, now, now) : new Led(before.steps, before.since, now);
+		LED.put(mob, led);
+		return now - led.since >= TICKS_UNTIL_STUCK;
+	}
+
+	/** Golems are too wide to get past the arms of the scarecrow, and those behind them don't get past the golems. If nobody sees it, they are further on all of a sudden. */
 	private static void bringOn(Mob mob, Vec3 feet) {
 		Level level = mob.level();
 

@@ -212,6 +212,9 @@ public class ColoryTest {
 
 			if (times[0] < 0 && !jock.isResting()) {
 				times[0] = tick;
+			} else if (times[0] < 0 && tick >= 250) {
+				// It walks around in there, and now and then it stays beside the hole for long, where it can't see out. From the middle it can.
+				jock.snapTo(Vec3.atBottomCenterOf(colory.middle()));
 			}
 
 			if (times[1] < 0 && jock.getTarget() == player) {

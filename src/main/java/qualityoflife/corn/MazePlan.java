@@ -213,12 +213,22 @@ public final class MazePlan {
 		return way;
 	}
 
+	/** In which cell somebody is who stands in a column. Of the room only the cell behind its door is counted. */
+	private static Cell cell(int x, int z, Map<Cell, Integer> steps) {
+		Cell cell = new Cell(Math.min(x / PITCH, CELLS - 1), Math.min(z / PITCH, CELLS - 1));
+		return cell.isInRoom() ? steps.keySet().stream().filter(Cell::isInRoom).findFirst().orElseThrow() : cell;
+	}
+
+	/** How many cells there are between a column and the way in, on the shortest way. */
+	public int stepsOut(int x, int z) {
+		Map<Cell, Integer> steps = countSteps();
+		return steps.get(cell(x, z, steps));
+	}
+
 	/** Where somebody goes on who stands in a column and wants to leave the maze: a few cells further on the shortest way, and in the end outside. */
 	public Column wayOut(int x, int z) {
 		Map<Cell, Integer> steps = countSteps();
-		Cell cell = new Cell(Math.min(x / PITCH, CELLS - 1), Math.min(z / PITCH, CELLS - 1));
-		// Of the room only the cell behind its door is counted.
-		cell = cell.isInRoom() ? steps.keySet().stream().filter(Cell::isInRoom).findFirst().orElseThrow() : cell;
+		Cell cell = cell(x, z, steps);
 
 		for (int i = 0; i < LEAD; i++) {
 			if (cell.equals(start)) {

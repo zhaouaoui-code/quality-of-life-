@@ -174,6 +174,12 @@ public class CornMazePiece extends StructurePiece {
 		return at(next.x(), next.z()).above();
 	}
 
+	/** How far it is out of the maze from there, in cells. */
+	int stepsOut(BlockPos from) {
+		MazePlan.Column column = column(from);
+		return plan.stepsOut(column.x(), column.z());
+	}
+
 	/** Whether most of the walls around somebody in the maze still stand, so high that nobody gets over them. */
 	boolean standsAround(Level level, BlockPos pos) {
 		MazePlan.Column column = column(pos);
