@@ -12,7 +12,7 @@ import { TESTING } from "./testing.js";
 /** A player waits for it. That comes before everything that grows by itself. @type {Need} */
 export const AT_ONCE = { when: -Infinity };
 /** And so does what only takes a moment, and is done again and again. @type {Need} */
-const SHORT = { when: -1e9 };
+export const SHORT = { when: -1e9 };
 /** How long all jobs together may work in a tick, in milliseconds. The game warns as soon as all scripts need 10 on average. What else this add-on does takes 1 to 3, and there may be other add-ons. */
 const BUDGET = 4;
 /** And how long while a player waits, or will be there in fewer ticks than this. */

@@ -1,7 +1,7 @@
 // Keeps land loaded while something is done there: a ferrite cave grows, a Colory or a corn maze is built, or a command looks for a place for a player.
 // Every piece of land costs memory and time, so the others wait for their turn. What somebody needs first comes first, and doesn't wait for what somebody needs later.
 import { system, world } from "@minecraft/server";
-import { AT_ONCE, slowly } from "./slowly.js";
+import { AT_ONCE, SHORT as FIRST, slowly } from "./slowly.js";
 import { TESTING } from "./testing.js";
 
 /** The corner of a chunk. @typedef {{x: number, z: number}} Place */
@@ -14,7 +14,7 @@ const WAIT = 600, SHORT = 100;
 const PATIENCE = 2400, STUCK = 200;
 /** How many pieces of land there are at the same time: one that is worked on, and the next one, so that its land is there already. One more is only for what somebody needs before those. */
 const MOST = 2;
-/** What nobody needs in so many ticks only gets land while nothing else has any. It doesn't count then, so that what comes later and is needed sooner needn't wait for it. */
+/** What nobody needs in so many ticks only gets land while nothing else has any. It doesn't count then, and if what is needed sooner finds no room because of it, it begins again later. */
 const LONG = 1500;
 /** The next one leaves room for so many chunks, for a player who waits. */
 const FREE = 36;
@@ -22,8 +22,8 @@ const FREE = 36;
 const REST = 40;
 /** After how many steps of a long job it looks whether anybody still needs it. */
 const OFTEN = 256;
-/** What a turn ends with that nobody needs any more. */
-const OVER = new Error("nobody comes there any more");
+/** What a turn ends with that nobody needs any more, or that makes room. Nothing was changed there. */
+const OVER = new Error("nobody comes there any more, or not soon");
 /** All of this add-on begin like that, also those of buildings.js. */
 const OURS = "quality_of_life_", AREA = `${OURS}stays`;
 
@@ -62,13 +62,15 @@ export class Turn {
         this.what = what;
         /** What it keeps loaded. @type {string[]} */
         this.areas = [];
+        /** Whether it has to make room. */
+        this.isInTheWay = false;
         /** For the tests: which land came, and how long that took. @type {string[]} */
         this.notes = [];
     }
 
-    /** The tick in which the first of them needs it. */
+    /** The tick in which the first of them needs it. What has to make room goes first, so that it ends. */
     get when() {
-        return Math.min(...this.needs.map(({ when }) => when));
+        return this.isInTheWay ? FIRST.when : Math.min(...this.needs.map(({ when }) => when));
     }
 
     /** Keeps land loaded until this turn is over, or until it asks for another piece. Returns whether it came. @param {Place} place @param {number} half how far to each side, in blocks */
@@ -78,6 +80,7 @@ export class Turn {
         for (let a = x - half; a < x + half; a += 16) for (let c = z - half; c < z + half; c += 16) chunks.push({ x: a, y: 64, z: c });
         let name = "", most = -1, since = 0;
         for (let n = 0; n < PATIENCE; n += 5) {
+            if (this.isInTheWay) throw OVER;
             const count = chunks.filter((chunk) => dimension.isChunkLoaded(chunk)).length;
             if (name && count === chunks.length) {
                 // What was asked for before is only let go now. Land that is let go and asked for again at the same moment may never come.
@@ -87,12 +90,14 @@ export class Turn {
                 return true;
             }
             if (count > most) [most, since] = [count, n];
+            const isFull = areas.chunkCount + chunks.length + FREE > areas.maxChunkCount, late = Math.max(this.when, system.currentTick + LONG);
+            if (!name && isFull) for (const turn of turns) if (turn.when > late) turn.isInTheWay = true;
             // And when it gets stuck all the same, it has to be asked for again
             if (name && n - since >= STUCK) {
                 areas.removeTickingArea(name);
                 this.areas = this.areas.filter((other) => other !== name);
                 [name, most, since] = ["", -1, n + 5];
-            } else if (!name && ([...turns].every(({ when }) => when >= this.when) || areas.chunkCount + chunks.length + FREE <= areas.maxChunkCount)) {
+            } else if (!name && (!isFull || [...turns].every(({ when }) => when >= this.when))) {
                 if (!areas.hasCapacity(area)) letGo();
                 if (!areas.hasCapacity(area)) {
                     this.areas = [];
@@ -115,14 +120,14 @@ export class Turn {
         return slowly(steps, this);
     }
 
-    /** The same for a job that changes nothing yet. It ends the turn if nobody comes there any more. @template T @param {import("./slowly.js").Steps<T>} steps */
+    /** The same for a job that changes nothing yet. It ends the turn if nobody comes there any more, or if it has to make room. @template T @param {import("./slowly.js").Steps<T>} steps */
     think(steps) {
-        const { isNeeded } = this;
+        const turn = this;
         return this.slowly((function* () {
             for (let n = 1; ; n++) {
                 const { done, value } = steps.next();
                 if (done) return value;
-                if (n % OFTEN === 0 && !isNeeded()) throw OVER;
+                if (turn.isInTheWay || n % OFTEN === 0 && !turn.isNeeded()) throw OVER;
                 yield;
             }
         })());
@@ -163,6 +168,7 @@ async function start({ need, isNeeded, what, job }) {
     await job(turn);
     turns.delete(turn);
     rest(turn.areas);
+    letGo();
     if (TESTING && turn.notes.length) console.info(`[LAND] ${what ?? "land"}: ${turn.notes.join(", ")}, done after ${system.currentTick - since} ticks, ${Math.round(turn.when - system.currentTick)} before somebody needs it. ${queue.length} are waiting${turns.size ? ", and something else goes on" : ""}`);
     goOn();
 }
@@ -176,10 +182,16 @@ function goOn() {
 
 /** Does something with land as soon as it is its turn. @template T @param {(turn: Turn) => Promise<T>} job @param {Need} [need] in which tick somebody needs it, which can change until then. If it is missing he waits for it @param {() => boolean} [isNeeded] whether it still makes sense. If not, it isn't done, or not any more @param {string} [what] the same thing isn't done twice at the same time @returns {Promise<T | undefined>} */
 export const inTurn = (job, need = AT_ONCE, isNeeded = () => true, what = undefined) => new Promise((done, failed) => {
-    queue.push({
+    const waiting = {
         need, isNeeded, what,
-        job: (turn) => (async () => (isNeeded() ? job(turn) : undefined))().then(done, (error) => (error === OVER ? done(undefined) : failed(error))),
-    });
+        job: (/** @type {Turn} */ turn) => (async () => (isNeeded() ? job(turn) : undefined))().then(done, (error) => {
+            if (error !== OVER) return failed(error);
+            turn.areas = [];
+            if (turn.isInTheWay) queue.push(waiting);
+            else done(undefined);
+        }),
+    };
+    queue.push(waiting);
     goOn();
 });
 

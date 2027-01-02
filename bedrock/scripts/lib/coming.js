@@ -49,7 +49,7 @@ function soonAt(place, { x, z, way }, sight) {
     const far = { x: place.x - x, z: place.z - z }, away = Math.hypot(far.x, far.z), speed = Math.hypot(way.x, way.z);
     if (away <= sight) return (away - sight) / WALK;
     const along = far.x * way.x + far.z * way.z;
-    if (speed <= FAST) return (away - sight) / WALK * (1 + BEHIND * (1 - along / away / Math.max(speed, WALK)) / 2);
+    if (speed <= FAST) return (away - sight) / Math.max(speed, WALK) * (1 + BEHIND * (1 - along / away / Math.max(speed, WALK)) / 2);
     const ahead = along / speed, beside = Math.sqrt(Math.max(0, away ** 2 - ahead ** 2));
     if (ahead < 0 || beside > sight + BESIDE) return Infinity;
     return beside < sight ? (ahead - Math.sqrt(sight ** 2 - beside ** 2)) / speed : ahead / speed + (beside - sight) / WALK;
