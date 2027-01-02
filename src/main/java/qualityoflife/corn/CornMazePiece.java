@@ -212,8 +212,9 @@ public class CornMazePiece extends StructurePiece {
 		MazePlan.Column barrel = corners.reversed().stream().filter(this::isHigh).findFirst().orElse(corners.getLast());
 		corners.forEach(corner -> put(corner.x(), 1, corner.z(), hay));
 		// Villagers who can stand beside a barrel or on it take it for a place to work at, and then they live in the maze.
-		put(barrel.x(), 2, barrel.z(), Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, barrel.x() < HALF ? Direction.EAST : Direction.WEST));
-		put(barrel.x(), 3, barrel.z(), lantern);
+		Direction front = barrel.x() < HALF ? Direction.EAST : Direction.WEST;
+		put(barrel.x(), 2, barrel.z(), Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, front));
+		put(barrel.x(), 3, barrel.z(), lantern.setValue(CarvedPumpkinBlock.FACING, front));
 		corners.remove(barrel);
 		put(corners.getFirst().x(), 2, corners.getFirst().z(), hay);
 

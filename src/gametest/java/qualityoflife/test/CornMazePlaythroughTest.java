@@ -512,7 +512,7 @@ public class CornMazePlaythroughTest extends Playthrough {
 		hideHud();
 		watch(at(HALF - 0.8, 2.0, HALF + 2.2), at(HALF + 0.2, 1.3, HALF - 0.5));
 		photograph("maze-scarecrow");
-		watch(at(HALF - 1.9, 4.3, HALF + 2.0), at(HALF + 0.8, 0.5, HALF - 0.8));
+		watch(at(HALF, 6.2, HALF + 3.8), at(HALF, 0.6, HALF - 0.2));
 		photograph("maze-room");
 	}
 
