@@ -20,6 +20,10 @@ const halves = (length) => (length > SMALLEST ? [[0, length >> 1], [length >> 1,
 /** @param {Box} box @returns {Box[]} */
 const cut = ({ x, y, z, wide, high, deep }) => halves(wide).flatMap(([a, wide]) => halves(deep).flatMap(([c, deep]) => halves(high).map(([b, high]) => ({ x: x + a, y: y + b, z: z + c, wide, high, deep }))));
 
+/** @type {Record<string, number>} */
+const P = {};
+/** @template T @param {string} what @param {() => T} action @returns {T} */
+const timed = (what, action) => { const start = Date.now(), result = action(); P[what] = (P[what] ?? 0) + Date.now() - start; P[`${what}#`] = (P[`${what}#`] ?? 0) + 1; return result; };
 class Reader {
     /** @param {Dimension} dimension @param {Land} land */
     constructor(dimension, land) {
@@ -35,6 +39,7 @@ class Reader {
 
     /** @param {Box} box @param {number} kind */
     fill({ x, y, z, wide, high, deep }, kind) {
+        P.fill = (P.fill ?? 0) + 1;
         const { land } = this;
         for (let a = x; a < x + wide; a++) {
             for (let c = z; c < z + deep; c++) {
@@ -46,18 +51,24 @@ class Reader {
 
     /** Whether a box is a section with the same block everywhere. Of all its blocks the game lists only one then. @param {Box} box */
     isSame(box) {
+        P.same = (P.same ?? 0) + 1;
         return box.wide === SECTION && this.dimension.getBlocks(this.volume(box), {}, true).getCapacity() === 1;
     }
 
     /** @param {import("@minecraft/server").ListBlockVolume} blocks @param {number} kind */
     set(blocks, kind) {
+        timed("set", () => this.set2(blocks, kind));
+        P.blocks = (P.blocks ?? 0) + blocks.getCapacity();
+    }
+    /** @param {import("@minecraft/server").ListBlockVolume} blocks @param {number} kind */
+    set2(blocks, kind) {
         const { land } = this, { cells, from } = land;
         for (const { x, y, z } of blocks.getBlockLocationIterator()) cells[land.at(x - from.x, y - from.y, z - from.z)] = kind;
     }
 
     /** Marks all blocks of some types. @param {Box} box @param {BlockFilter} filter @param {number} kind @returns {Generator<void, void, void>} */
     * mark(box, filter, kind) {
-        const blocks = this.dimension.getBlocks(this.volume(box), filter, true), count = blocks.getCapacity();
+        const blocks = timed(`kind${kind}`, () => this.dimension.getBlocks(this.volume(box), filter, true)), count = blocks.getCapacity();
         if (count === box.wide * box.high * box.deep || count === 1 && this.isSame(box)) this.fill(box, kind);
         else if (count > FEW * box.wide * box.deep && box.wide > SMALLEST) for (const part of cut(box)) yield* this.mark(part, filter, kind);
         else if (count) this.set(blocks, kind);
@@ -66,14 +77,14 @@ class Reader {
 
     /** Marks where there is air and where there isn't. What nobody knows may be called air too. @param {Box} box @param {number} air @param {number} solid @param {BlockFilter} unknown air, and what nobody knows @returns {Generator<void, void, void>} */
     * markAir(box, air, solid, unknown) {
-        const size = box.wide * box.high * box.deep, blocks = this.dimension.getBlocks(this.volume(box), NO_AIR, true), count = blocks.getCapacity();
+        const size = box.wide * box.high * box.deep, blocks = timed("air", () => this.dimension.getBlocks(this.volume(box), NO_AIR, true)), count = blocks.getCapacity();
         if (!count || count === size || count === 1 && this.isSame(box)) this.fill(box, count ? solid : air);
         else if (Math.min(count, size - count) > FEW * box.wide * box.deep && box.wide > SMALLEST) for (const part of cut(box)) yield* this.markAir(part, air, solid, unknown);
         else {
             // Nobody can ask for air: where there is water in some block of a section, the game calls all of its blocks air too
             const isMostlySolid = count > size / 2;
             this.fill(box, isMostlySolid ? solid : air);
-            this.set(isMostlySolid ? this.dimension.getBlocks(this.volume(box), unknown, true) : blocks, isMostlySolid ? air : solid);
+            this.set(isMostlySolid ? timed("unknown", () => this.dimension.getBlocks(this.volume(box), unknown, true)) : blocks, isMostlySolid ? air : solid);
         }
         yield;
     }
@@ -93,10 +104,14 @@ export function* readCells(dimension, land, { air, rock, strange, rocks, kinds }
                 next = Math.min(land.high, (Math.floor((land.from.y + low) / SECTION) + 1) * SECTION - land.from.y);
                 const box = { x, y: low, z, wide: SECTION, high: next - low, deep: SECTION }, volume = reader.volume(box);
                 yield* reader.markAir(box, air, rock, unknown);
-                if (!dimension.containsBlock(volume, plain, true)) continue;
-                for (const [kind, includeTypes] of kinds) if (dimension.containsBlock(volume, { includeTypes }, true)) yield* reader.mark(box, { includeTypes }, kind);
-                if (dimension.containsBlock(volume, natural, true)) yield* reader.mark(box, natural, strange);
+                if (!timed("plain", () => dimension.containsBlock(volume, plain, true))) continue;
+                for (const [kind, includeTypes] of kinds) if (timed("has", () => dimension.containsBlock(volume, { includeTypes }, true))) yield* reader.mark(box, { includeTypes }, kind);
+                if (timed("natural", () => dimension.containsBlock(volume, natural, true))) yield* reader.mark(box, natural, strange);
             }
         }
+    }
+    if (land.high < 130) {
+        console.info(`[PHASE] ${JSON.stringify(P)}`);
+        for (const key of Object.keys(P)) delete P[key];
     }
 }
