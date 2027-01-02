@@ -47,15 +47,15 @@ public class ColoryStructure extends Structure implements Findable {
 	/** So far around it there are no springs, lakes, geodes, fossils and monster rooms, and above it even further. */
 	private static final int SURROUNDINGS = 24;
 	private static final int ABOVE = 40;
-	/** To look for a wall takes about half a second, and the game asks several times for the same one. */
+	/** To look for a wall takes about 50 milliseconds, and sometimes several times as long, and the game asks again and again for the same one. */
 	private static final int MAX_KNOWN = 64;
 
 	/** What was found in each world. The keys are weak, so that closed worlds are forgotten. */
 	private final Map<RandomState, Cache<ChunkPos, Optional<Place>>> known = new MapMaker().weakKeys().makeMap();
 
 	/** One that fits into the land. */
-	record Place(ColorySites.Site site, ColoryModel model, long seed) {
-		BlockPos middle() {
+	private record Place(ColorySites.Site site, ColoryModel model, long seed) {
+		private BlockPos middle() {
 			return new BlockPos(site.x(), site.y(), site.z());
 		}
 	}
@@ -105,24 +105,20 @@ public class ColoryStructure extends Structure implements Findable {
 		}
 	}
 
-	static @Nullable Place find(GenerationContext context, NoiseBasedChunkGenerator generator) {
+	private static @Nullable Place find(GenerationContext context, NoiseBasedChunkGenerator generator) {
 		long seed = context.random().nextLong();
 		ChunkPos chunk = context.chunkPos();
 
 		try (LandAhead land = new LandAhead(context, generator, new BoundingBox(chunk.getMiddleBlockX() - REACH, LOWEST, chunk.getMiddleBlockZ() - REACH, chunk.getMiddleBlockX() + REACH, HIGHEST, chunk.getMiddleBlockZ() + REACH))) {
 			Rooms rooms = new Rooms(land);
-			List<ColorySites.Site> sites = Clock.time("new 5 sites far", () -> rooms.findSites(seed));
+			List<ColorySites.Site> sites = rooms.findSites(seed);
 
 			for (boolean isLast : new boolean[] {false, true}) {
 				for (ColorySites.Site far : sites) {
-					if (Clock.time("new 50 takes long", () -> land.others().takesLong(surroundings(far))) == isLast) {
-						Clock.count("looked at " + isLast, 1);
-						Place place = look(land, rooms, far, seed);
+					Place place = land.others().takesLong(surroundings(far)) == isLast ? look(land, rooms, far, seed) : null;
 
-						if (place != null) {
-							Clock.count("found at " + isLast, 1);
-							return place;
-						}
+					if (place != null) {
+						return place;
 					}
 				}
 			}
@@ -131,52 +127,35 @@ public class ColoryStructure extends Structure implements Findable {
 		return null;
 	}
 
-	/** Asks what is quickly known first. */
-	static @Nullable Place look(LandAhead land, Rooms rooms, ColorySites.Site far, long seed) {
-		if (isTooHigh(land, far) || !Clock.time("new 6 dry far", () -> rooms.isDry(far))) {
-			Clock.count("no 1: wet far", 1);
-			return null;
-		}
-		if (!Clock.time("new 7 ground far", () -> isBelowGround(land, far, 0))) {
-			Clock.count("no 2: ground far", 1);
+	/** Looks closely at a place that was only seen from afar. What takes longer is only asked if everything else is right. */
+	private static @Nullable Place look(LandAhead land, Rooms rooms, ColorySites.Site far, long seed) {
+		if (isTooHigh(land, far) || !rooms.isDry(far) || !isBelowGround(land, far, 0)) {
 			return null;
 		}
 
-		LandAhead.Box box = Clock.time("new 8 box", () -> land.new Box(ColorySites.around(far)));
+		LandAhead.Box box = land.new Box(ColorySites.around(far));
 		ColorySites sites = new ColorySites(box);
-		ColorySites.Site near = Clock.time("new 9 near", () -> sites.find(far).orElse(null));
+		ColorySites.Site near = sites.find(far).orElse(null);
 
 		if (near == null || !land.middles().isInside(near.x(), near.y(), near.z())) {
-			Clock.count("no 3: near", 1);
 			return null;
 		}
-		Clock.count("moved by " + (Math.abs(near.x() - far.x()) + Math.abs(near.z() - far.z())) / 2, 1);
-		Clock.count("moved up by " + Math.abs(near.y() - far.y()), 1);
 
 		box.flood();
-		if (!Clock.time("new 91 dry", () -> ColorySites.isDry(box, near))) {
-			Clock.count("no 4: wet", 1);
+
+		if (!ColorySites.isDry(box, near)) {
 			return null;
 		}
 
 		box.carve();
-		ColorySites.Site site = Clock.time("new 94 again", () -> sites.again(near).orElse(null));
+		ColorySites.Site site = sites.again(near).orElse(null);
 
-		if (site == null || !ColorySites.isDry(box, site) || isTooHigh(land, site)) {
-			Clock.count("no 6: tunnels", 1);
-			return null;
-		}
-		if (!Clock.time("new 95 ground", () -> isBelowGround(land, site, 0) && isBelowGround(land, site, ColorySites.DEEP / 2) && isBelowGround(land, site, ColorySites.DEEP))) {
-			Clock.count("no 7: ground", 1);
+		if (site == null || isTooHigh(land, site) || !ColorySites.isDry(box, site) || !isBelowGround(land, site, 0) || !isBelowGround(land, site, ColorySites.DEEP / 2) || !isBelowGround(land, site, ColorySites.DEEP)) {
 			return null;
 		}
 
-		ColoryModel model = Clock.time("new 96 model", () -> ColoryModel.make(seed, (x, y, z) -> box.at(site.x() + x, site.y() + y, site.z() + z), site.wayX(), site.wayZ()));
-		Clock.count("no 9: model", model == null ? 1 : 0);
-		// To ask for other structures takes longest.
-		boolean isFree = model != null && !Clock.time("new 97 structures", () -> land.others().isNear(surroundings(site)));
-		Clock.count("no 99: structure", model != null && !isFree ? 1 : 0);
-		return isFree ? new Place(site, model, seed) : null;
+		ColoryModel model = ColoryModel.make(seed, (x, y, z) -> box.at(site.x() + x, site.y() + y, site.z() + z), site.wayX(), site.wayZ());
+		return model == null || land.others().isNear(surroundings(site)) ? null : new Place(site, model, seed);
 	}
 
 	/** Whether it is deep enough so far in front of it, and not in the deep dark. */

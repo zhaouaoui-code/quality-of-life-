@@ -27,7 +27,7 @@ public interface Findable {
 		return isRightBiome.test(start);
 	}
 
-	/** Whether it takes long to work out a single place, about half a second. Then the search works out several at the same time, and doesn't give up after the first few. */
+	/** Whether it takes long to work out a single place, and many of them have to be asked. Then the search works out several at the same time, and doesn't give up after the first few. */
 	default boolean isSlow() {
 		return false;
 	}

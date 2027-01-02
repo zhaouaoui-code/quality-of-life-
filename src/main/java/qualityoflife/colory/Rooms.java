@@ -39,7 +39,7 @@ final class Rooms implements ColoryLand {
 		int minZ = Math.floorDiv(middles.minZ() - EDGE, STEP) * STEP;
 		volume = new DensityVolume(Math.ceilDiv(middles.maxX() + EDGE - minX, STEP) + 1, Math.ceilDiv(middles.maxY() + ABOVE - minY, STEP) + 1, Math.ceilDiv(middles.maxZ() + EDGE - minZ, STEP) + 1, minX, minY, minZ, STEP, STEP, STEP);
 		density = new float[volume.size()];
-		DensityBuffer corners = Clock.time("new 4 density", () -> land.corners(volume));
+		DensityBuffer corners = land.corners(volume);
 
 		for (int x = 0; x < volume.sizeX(); x++) {
 			for (int z = 0; z < volume.sizeZ(); z++) {
@@ -72,10 +72,8 @@ final class Rooms implements ColoryLand {
 						continue;
 					}
 
-					Clock.count("floors", 1);
 
 					if (land.ifOpen(volume.blockX(x), volume.blockY(y), volume.blockZ(z)) == FLUID) {
-						Clock.count("floors wet", 1);
 						continue;
 					}
 
@@ -86,7 +84,6 @@ final class Rooms implements ColoryLand {
 			}
 		}
 
-		Clock.count("sites far", found.size());
 		return ColorySites.best(found);
 	}
 

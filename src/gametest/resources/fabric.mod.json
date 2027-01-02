@@ -36,6 +36,7 @@
 			"qualityoflife.test.HammerBoltTest",
 			"qualityoflife.test.HammerLeapTest",
 			"qualityoflife.test.HoglinRepellentTest",
+			"qualityoflife.test.BiomeFilterTest",
 			"qualityoflife.test.HutCommandTest",
 			"qualityoflife.test.GuardShoveTest",
 			"qualityoflife.test.GuardTest",

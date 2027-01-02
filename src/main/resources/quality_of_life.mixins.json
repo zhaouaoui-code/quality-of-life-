@@ -56,6 +56,7 @@
 		"SmithingTransformRecipeMixin",
 		"StackedItemContentsMixin",
 		"StructureChestMixin",
+		"StructurePaletteMixin",
 		"StructurePalettesAccessor",
 		"SwingStateMixin",
 		"TntBlockMixin",

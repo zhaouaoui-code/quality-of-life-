@@ -41,9 +41,9 @@ import org.jspecify.annotations.Nullable;
  * search goes on for much longer. It only looks at the chunks in which the game asks for a building, for the mushroom huts one
  * in each square of 64 blocks. So it can't miss an island, and it neither loads nor builds anything for that.
  *
- * <p>To work out whether there is a place for a building can take long, for a café in a savanna about 50 milliseconds, for a
- * Colory half a second. So it does that only for chunks that may have a nearer one than those that it knows, and never where
- * somebody was before.
+ * <p>To work out whether there is a place for a building can take long, for a café in a savanna or for a Colory about 50
+ * milliseconds. So it does that only for chunks that may have a nearer one than those that it knows, and never where somebody
+ * was before.
  */
 public final class BuildingSearch {
 	/** How far it looks in each direction, in blocks. */

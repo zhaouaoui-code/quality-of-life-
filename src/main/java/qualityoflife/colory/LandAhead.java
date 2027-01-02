@@ -79,7 +79,7 @@ final class LandAhead implements AutoCloseable {
 		biomes = context.biomeSource().createResolver(climate);
 		carvers = new Carvers(generator, biomes, context.heightAccessor(), context.seed());
 		others = new OtherStructures(context, climate, biomes);
-		ferriteCaves = Clock.time("new 1 ferrite caves", this::findFerriteCaves);
+		ferriteCaves = findFerriteCaves();
 		int highest = ferriteCaves.stream().map(cave -> FerriteCavePiece.of(cave).cave()).filter(cave -> cave.intersects(middles.minX(), middles.minZ(), middles.maxX(), middles.maxZ()))
 				.mapToInt(BoundingBox::maxY).reduce(middles.maxY(), Math::max);
 		this.middles = middles.encapsulate(new BlockPos(middles.minX(), highest, middles.minZ()));
@@ -87,7 +87,7 @@ final class LandAhead implements AutoCloseable {
 		int sea = settings.seaLevel();
 		Aquifer.FluidStatus lava = new Aquifer.FluidStatus(Math.min(LAVA, sea), Blocks.LAVA.defaultBlockState());
 		Aquifer.FluidStatus water = new Aquifer.FluidStatus(sea, settings.defaultFluid());
-		noise = Clock.time("new 2 noise", () -> new NoiseChunk(context.randomState(), Beardifier.EMPTY, settings, (x, y, z) -> y < lava.fluidLevel() ? lava : water, Blender.empty(), volume(ColorySites.around(this.middles))));
+		noise = new NoiseChunk(context.randomState(), Beardifier.EMPTY, settings, (x, y, z) -> y < lava.fluidLevel() ? lava : water, Blender.empty(), volume(ColorySites.around(this.middles)));
 	}
 
 	@Override
