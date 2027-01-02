@@ -22,18 +22,11 @@ async function high(t, size = 20, floor = "minecraft:stone") {
 /** A dark room of 77 blocks with a floor of deepslate, deep below the sea. Other caves around are filled. Somebody is in the middle. */
 async function cave(t, { size = 38, height = 4 } = {}) {
     t.origin.y = -38;
-    const rock = (x1, z1, x2, z2) => t.fill(x1, -25, z1, x2, 32, z2, "minecraft:deepslate");
-    for (let x = -39; x <= 39; x += 20) for (let z = -39; z <= 39; z += 20) {
-        rock(x, z, Math.min(x + 19, 39), Math.min(z + 19, 39));
-        t.fill(Math.max(x, -size), 0, Math.max(z, -size), Math.min(x + 19, size), height - 1, Math.min(z + 19, size), "minecraft:air");
+    // All of the land that is loaded, or some come in another cave there.
+    for (let x = -40; x <= 41; x += 20) for (let z = -40; z <= 41; z += 20) {
+        t.fill(x, -25, z, Math.min(x + 19, 41), 32, Math.min(z + 19, 41), "minecraft:deepslate");
+        if (x <= size && z <= size) t.fill(Math.max(x, -size), 0, Math.max(z, -size), Math.min(x + 19, size), height - 1, Math.min(z + 19, size), "minecraft:air");
         await t.wait(2);
-    }
-    // They come up to 41 blocks away, so there are no other caves there either. The corners are further away than that.
-    for (const side of [-43, 40]) for (let along = -39; along <= 39; along += 20) {
-        const end = Math.min(along + 19, 39);
-        rock(side, along, side + 3, end);
-        rock(along, side, end, side + 3);
-        await t.wait(1);
     }
     t.player(0, 0, 0, { mode: GameMode.Creative });
     await t.wait(10);

@@ -147,6 +147,33 @@ test("what sticks do to others", async (t) => {
     t.ok(Math.abs(t.relative(item.location).y) < 4, `the diamonds are at ${JSON.stringify(t.relative(item.location))}`);
 }, { ticks: 900 });
 
+test("a stick goes off above the ground when it hits somebody small", async (t) => {
+    t.player(0, 0, 14, { mode: GameMode.Creative });
+    const heights = [], lost = [], broken = [];
+    const hits = world.afterEvents.projectileHitEntity.subscribe((event) => {
+        if (event.getEntityHit().entity?.typeId === "minecraft:cow" && Math.hypot(event.location.x - t.origin.x, event.location.z - t.origin.z) < 4) heights.push(Math.round((event.location.y - t.origin.y) * 100) / 100);
+    });
+    t.cleanup.push(() => world.afterEvents.projectileHitEntity.unsubscribe(hits));
+    for (let from = 1; from <= 1.6; from += 0.1) {
+        stone(t);
+        const calf = t.dimension.spawnEntity("minecraft:cow", t.at(0.5, 0, 0.5), { spawnEvent: "minecraft:entity_born" }), beside = t.spawn("minecraft:iron_golem", 3, 0, 0);
+        for (const mob of [calf, beside]) mob.addEffect("slowness", 20000, { amplifier: 250, showParticles: false });
+        await t.wait(5);
+        const before = t.health(beside), count = heights.length;
+        t.dimension.spawnEntity(`${Q}dynamite`, t.at(0.5, from, -2)).getComponent("minecraft:projectile").shoot({ x: 0, y: -0.75, z: 1.35 });
+        await t.wait(15);
+        // Otherwise it went off on the ground
+        if (heights.length > count) {
+            lost.push(Math.round((before - t.health(beside)) * 10) / 10);
+            broken.push(holes(t));
+        }
+        for (const mob of [calf, beside]) if (mob.isValid) mob.remove();
+    }
+    t.log("hit at", heights, "the golem beside lost", lost, "holes", broken);
+    t.ok(lost.length >= 2, `only ${lost.length} hit the calf`);
+    t.ok(lost.every((n) => n > 1), `a golem 3 blocks away loses ${lost}`);
+}, { ticks: 600 });
+
 test("sticks under water", async (t) => {
     t.fill(-6, -4, -6, 6, -1, 6, "minecraft:stone");
     t.fill(-5, 0, -5, 5, 3, 5, "minecraft:water");
