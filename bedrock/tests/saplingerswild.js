@@ -3,6 +3,7 @@
 import { BlockVolume, GameMode, system, world } from "@minecraft/server";
 import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
 import { test } from "./harness.js";
+import { isLitter, looseRoots } from "./saplingertools.js";
 
 const FORESTS = ["forest", "flower_forest", "birch_forest", "taiga", "mega_taiga", "jungle", "bamboo_jungle", "roofed_forest", "cherry_grove", "pale_garden", "dappled_forest", "extreme_hills_plus_trees", "mangrove_swamp", "savanna", "savanna_plateau"];
 /** The land that each of them may appear on. */
@@ -11,6 +12,9 @@ const LIVES = {
     poplar: /:dappled_forest/, mangrove: /:mangrove_swamp/, acacia: /:savanna/, coffee: /:savanna|jungle/, crimson: /:crimson_forest/, warped: /:warped_forest/, chorus: /:the_end/,
 };
 const GROUND = { mangrove: /grass_block|dirt|mud|clay|moss_block/, crimson: /crimson_nylium/, warped: /warped_nylium/, chorus: /end_stone/ };
+
+/** Who has to come there, if it is not enough that somebody comes. The first of them is fed. */
+const EXPECTED = { mangrove_swamp: ["mangrove"], savanna: ["acacia", "coffee"], savanna_plateau: ["coffee", "acacia"], bamboo_jungle: ["coffee", "jungle"] };
 
 /** Looks around the middle of a part of the world that is loaded meanwhile. */
 async function visit(dimension, middle, look) {
@@ -26,12 +30,13 @@ async function visit(dimension, middle, look) {
     }
 }
 
+const kindOf = ({ typeId }) => typeId.replace("quality_of_life:", "").replace("_saplinger", "");
 const saplingersIn = (dimension, middle) => dimension.getEntities({ families: ["saplinger"] }).filter(({ location }) => Math.max(Math.abs(location.x - middle.x), Math.abs(location.z - middle.z)) < 80);
 
-/** Lets some of them appear, and checks each at once: later it may be in the middle of a jump. */
-async function appear(t, dimension, middle, name) {
+/** Lets some of them appear, and more until all that are expected were there. Checks each at once: later it may be in the middle of a jump. */
+async function appear(t, dimension, middle, name, expected = []) {
     const found = {}, seen = new Set();
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 8 || i < 60 && expected.some((kind) => !found[kind]); i++) {
         system.sendScriptEvent("quality_of_life:saplingers_spawn", JSON.stringify({ dimension: dimension.id, at: middle }));
         await system.waitTicks(2);
         const near = saplingersIn(dimension, middle);
@@ -39,12 +44,12 @@ async function appear(t, dimension, middle, name) {
         for (const saplinger of near.filter(({ id }) => !seen.has(id))) {
             seen.add(saplinger.id);
             count(saplinger);
-            // Keeps the first one, for its plant
-            if (near.length > 1) saplinger.remove();
+            // Keeps one, for its plant
+            if (near.length > 1) (kindOf(saplinger) === expected[0] ? near.find((one) => one !== saplinger) : saplinger)?.remove();
         }
     }
     function count(saplinger) {
-        const kind = saplinger.typeId.replace("quality_of_life:", "").replace("_saplinger", "");
+        const kind = kindOf(saplinger);
         const { x, y, z } = saplinger.location;
         const ground = dimension.getBlock({ x, y: y - 0.5, z }).typeId;
         found[kind] = (found[kind] ?? 0) + 1;
@@ -58,7 +63,7 @@ async function appear(t, dimension, middle, name) {
 
 /** Feeds one in its forest, and counts what grew. */
 async function plantOf(t, dimension, saplinger, name) {
-    const kind = saplinger.typeId.replace("quality_of_life:", "").replace("_saplinger", "");
+    const kind = kindOf(saplinger);
     const { x, y, z } = saplinger.location;
     const player = spawnSimulatedPlayer({ dimension, x: x + 2, y: y + 1, z }, `${name}_guest`, GameMode.Survival);
     t.cleanup.push(() => player.disconnect());
@@ -82,6 +87,10 @@ async function plantOf(t, dimension, saplinger, name) {
     const grows = !saplinger.isValid;
     await system.waitTicks(100);
     t.log(name, kind, grows ? `grew ${count() - before} blocks` : "had no room", "health of the player", player.getComponent("minecraft:health").currentValue, pains);
+    if (kind === "mangrove") {
+        const loose = looseRoots(dimension, { x: at.x - 14, y: at.y - 5, z: at.z - 14 }, { x: at.x + 14, y: at.y + 14, z: at.z + 14 }).filter(({ on }) => isLitter(on));
+        t.equal(loose.length, 0, `${name}: roots on ${loose.map(({ on }) => on)}`);
+    }
     t.ok(!pains.some((one) => one.includes("suffocation")), `${name}: the player suffocates in a ${kind}`);
     if (!grows) saplinger.remove();
     player.disconnect();
@@ -91,15 +100,14 @@ test("forests", async (t) => {
     const overworld = world.getDimension("overworld");
     for (const biome of FORESTS) {
         const place = overworld.calculateClosestBiomeFromSeed({ x: 0, y: 80, z: 0 }, `minecraft:${biome}`);
-        if (!place) {
-            t.log("there is no", biome);
-            continue;
-        }
+        t.ok(place, `there is no ${biome}`);
         const middle = { x: Math.floor(place.x), y: 80, z: Math.floor(place.z) };
         await visit(overworld, middle, async () => {
-            const { found, last } = await appear(t, overworld, middle, biome);
+            const expected = EXPECTED[biome] ?? [];
+            const { found, last } = await appear(t, overworld, middle, biome, expected);
             t.log(biome, middle, found, last ? overworld.getBiome(last.location).id : "nothing came");
-            if (last) await plantOf(t, overworld, last, biome);
+            t.ok(last && expected.every((kind) => found[kind]), `${biome}: only ${JSON.stringify(found)} came`);
+            await plantOf(t, overworld, last, biome);
         });
     }
 }, { ticks: 20000, alone: true });

@@ -1,6 +1,7 @@
 // Saplingers and the giant plants they turn into.
 import { BlockPermutation, BlockVolume, Direction, EntityDamageCause, GameMode, ItemStack, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
+import { looseRoots } from "./saplingertools.js";
 
 /** foot: what its lowest block is, if it isn't a log. @type {Record<string, {ground: string, treat: string, drop: string, trunk: number, log: string, leaves: string[], blocks: number[], tall: number[], also?: string[], foot?: string}>} */
 const KINDS = {
@@ -308,16 +309,18 @@ test("what is in the way of somebody", async (t) => {
     // 0 is open, 1 is a block, 2 is nothing to stand on
     const types = {
         dirt: 1, smooth_stone_slab: 1, oak_log: 1, oak_leaves: 1, farmland: 1, chest: 1, glass: 1, spruce_stairs: 1, chorus_plant: 1, chorus_flower: 1, glass_pane: 1, bed: 1, cactus: 1, soul_sand: 1, grass_path: 1,
-        mangrove_roots: 1, "quality_of_life:coffee_log": 1, "quality_of_life:coffee_wood": 1, [COFFEE_LEAVES]: 1,
+        mangrove_roots: 1, mud: 1, "quality_of_life:coffee_log": 1, "quality_of_life:coffee_wood": 1, [COFFEE_LEAVES]: 1,
         oak_fence: 3, cobblestone_wall: 3, fence_gate: 2,
-        air: 0, water: 0, white_carpet: 0, snow_layer: 0, vine: 0, wooden_door: 0, trapdoor: 0, short_grass: 0, torch: 0, ladder: 0, pale_hanging_moss: 0, weeping_vines: 0, stone_pressure_plate: 0, sweet_berry_bush: 0, moss_carpet: 0, mangrove_propagule: 0,
+        air: 0, water: 0, white_carpet: 0, snow_layer: 0, vine: 0, wooden_door: 0, trapdoor: 0, short_grass: 0, torch: 0, ladder: 0, pale_hanging_moss: 0, weeping_vines: 0, stone_pressure_plate: 0, sweet_berry_bush: 0, moss_carpet: 0, mangrove_propagule: 0, waterlily: 0, red_mushroom: 0,
     };
+    // What a root of a mangrove can stand on
+    const firm = ["dirt", "oak_log", "oak_leaves", "farmland", "glass", "soul_sand", "grass_path", "mangrove_roots", "mud", "quality_of_life:coffee_log", "quality_of_life:coffee_wood", COFFEE_LEAVES];
     for (const [i, [type, expected]] of Object.entries(types).entries()) {
         // Both below the open sky and between two blocks of stone
         t.fill(i, 2, 3, i, 4, 3, "minecraft:stone");
         for (const [y, z] of [[4, 0], [3, 3]]) {
             t.set(i, y, z, full(type));
-            system.sendScriptEvent("quality_of_life:saplingers_way", JSON.stringify({ dimension: t.dimension.id, at: t.at(i, y, z), expected }));
+            system.sendScriptEvent("quality_of_life:saplingers_way", JSON.stringify({ dimension: t.dimension.id, at: t.at(i, y, z), expected, firm: firm.includes(type) }));
         }
     }
     await t.wait(3);
@@ -465,6 +468,36 @@ test("a mangrove also grows on clay and muddy roots, but on no stone", async (t)
         }
     }
 }, { ticks: 1500 });
+
+test("the roots of a mangrove reach the ground between lily pads, torches and fences", async (t) => {
+    const player = t.player(0, 0, 0);
+    /** @type {[string, number, number, number][]} */
+    const spots = [["waterlily", -17, -17, 1], ["waterlily", 17, -17, 2], ["torch", -17, 17, 0], ["oak_fence", 17, 17, 0]];
+    for (const [thing, x, z, deep] of spots) {
+        if (deep > 0) pool(t, x, z, 13, deep);
+        else t.fill(x - 13, -1, z - 13, x + 13, -1, z + 13, "minecraft:mud");
+        for (let dx = -12; dx <= 12; dx++) {
+            for (let dz = -12; dz <= 12; dz++) {
+                // One of five places has something, and the saplinger stands below a lily pad.
+                const isMiddle = Math.abs(dx) + Math.abs(dz) <= 2;
+                if ((dx + 2 * dz) % 5 === 0 && (deep > 0 || !isMiddle)) t.set(x + dx, deep, z + dz, `minecraft:${thing}`);
+            }
+        }
+        const things = () => t.count(x - 13, deep, z - 13, x + 13, deep, z + 13, `minecraft:${thing}`);
+        const before = things();
+        await feed(t, player, t.spawn("quality_of_life:mangrove_saplinger", x, 0, z));
+        await grown(t, x, z);
+        const loose = looseRoots(t.dimension, t.at(x - 13, -1, z - 13), t.at(x + 13, 14, z + 13)).map(({ place, on }) => `${Object.values(t.relative(place))} on ${short(on)}`);
+        let standing = 0;
+        for (let dx = -12; dx <= 12; dx++) for (let dz = -12; dz <= 12; dz++) if (t.block(x + dx, 0, z + dz).typeId === "minecraft:mangrove_roots") standing++;
+        t.log(thing, "on water", deep, "deep:", before, "before and", things(), "after,", standing, "roots on the ground, loose ones", loose);
+        t.equal(loose.join("; "), "", `roots that end above the ground at ${thing}`);
+        t.ok(standing >= 4, `only ${standing} roots on the ground between ${thing}`);
+        t.ok(before > 90 && (deep > 0 ? things() < before : things() === before), `${before} ${thing} before, ${things()} after`);
+        t.equal(t.block(x, 0, z).typeId, "minecraft:mangrove_roots", "it stands where the saplinger was");
+    }
+    t.equal(t.entities("minecraft:item").length, 0, "nothing lies around");
+}, { ticks: 2400 });
 
 test("somebody in a boat between the roots has room", async (t) => {
     pool(t, 0, 0, 13, 1);

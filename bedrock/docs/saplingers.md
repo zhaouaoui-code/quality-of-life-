@@ -12,7 +12,7 @@ Hold the food and **use it on the saplinger**. On a touch screen a **Feed** butt
 | Saplinger | Eats | Needs |
 | --- | --- | --- |
 | Oak, birch, cherry, poplar, acacia, coffee | A carrot | Ground on which saplings grow, such as grass, dirt or moss |
-| Mangrove | A carrot | The same ground or clay, also in calm water up to 2 blocks deep |
+| Mangrove | A carrot | The same ground or clay, also under calm water up to 2 blocks deep |
 | Spruce, jungle, dark oak, pale oak | A carrot | A flat 2×2 patch of such ground |
 | Crimson | Either nether fungus | Crimson nylium |
 | Warped | Either nether fungus | Warped nylium |
@@ -21,9 +21,11 @@ Hold the food and **use it on the saplinger**. On a touch screen a **Feed** butt
 It turns into a **giant plant** that grows up in front of you within a few seconds.
 
 - Each kind has its own shape, drawn anew each time. The tallest are about 40 blocks high, the widest about 27 wide.
-- The mangrove stands on high roots that you can walk or row between, and water flows through them. Propagules hang from its leaves.
+- The mangrove stands on high roots that you can walk or row between, and water flows through them. They come down beside torches, fences and other things that stand there, never on them.
+  Propagules hang from its leaves.
 - The coffee tree is made of coffee wood, and its leaves give coffee berries like those of small coffee trees.
-- Plants replace only air, leaves, water, one layer of snow and the weak plants that saplings push aside. If anything else is in the way, branches end there.
+- Plants replace only air, leaves, water, one layer of snow and the weak plants that saplings push aside, and the mangrove also moss carpets and lily pads.
+  If anything else is in the way, branches end there.
   So nothing that you have built gets lost, and pictures on walls stay free too.
 - If the ground is wrong, the trunk is blocked or too little of the plant would be left, a message above the hotbar tells you. The food isn't used up and the saplinger stays.
 - Growing blocks wait for anyone standing in their way, so nobody suffocates. Whoever is close to the trunk keeps a way out.

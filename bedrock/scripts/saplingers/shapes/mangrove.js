@@ -57,7 +57,8 @@ function drawRoots(plant, waist) {
 }
 
 /**
- * An arch that leaves the trunk level and comes down steeply, until it stands on something. It gets narrower where there is no ground in reach.
+ * An arch that leaves the trunk level and comes down steeply, until it stands on firm ground. It gets narrower where there is none in reach, or where
+ * something like a torch or a fence is in the way.
  * @param {Plant} plant @param {number} from @param {number} angle @param {number} reach
  */
 function drawRoot(plant, from, angle, reach) {
@@ -65,7 +66,7 @@ function drawRoot(plant, from, angle, reach) {
         const way = along(from, ROOT_STEPS, arch(from, angle, reach * (1 - 0.12 * i)));
         for (let c = way[way.length - 1] - UP; yOf(c) >= DEEPEST_ROOT; c -= UP) way.push(c);
         const length = way.findIndex((c) => !plant.isFree(c));
-        if (length < 0) continue;
+        if (length < 0 || !plant.isFirm(way[length])) continue;
         for (const c of way.slice(0, length)) drawRootBlock(plant, c);
         return;
     }

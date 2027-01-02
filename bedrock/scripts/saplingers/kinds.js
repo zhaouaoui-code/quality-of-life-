@@ -1,4 +1,4 @@
-import { BlockPermutation } from "@minecraft/server";
+import { BlockPermutation, Direction } from "@minecraft/server";
 import { floor } from "../lib/vectors.js";
 import { blockAt } from "../lib/places.js";
 import { acacia } from "./shapes/acacia.js";
@@ -101,15 +101,15 @@ const IS_REPLACEABLE = new Set(REPLACEABLE);
 const IS_LEAVES = new Set(LEAVES);
 const SNOW = "minecraft:snow_layer";
 const PROPAGULE = "minecraft:mangrove_propagule";
-/** Mangroves grow through the moss on other roots, as in the normal game. */
-const CARPET = "minecraft:moss_carpet";
+/** Mangroves grow through the moss on other roots, as in the normal game, and through the lily pads on the water that they stand in. */
+const IN_SWAMPS = ["minecraft:moss_carpet", "minecraft:waterlily"];
 
 /** Air, leaves and what hangs from them, water, thin snow and weak plants. @param {Kind} kind @param {Block} block */
 export const canReplace = (kind, block) => IS_REPLACEABLE.has(block.typeId) || block.typeId === SNOW && block.permutation.getState("height") === 0
-    || block.typeId === PROPAGULE && block.permutation.getState("hanging") === true || block.typeId === CARPET && kind.ground === "mangrove";
+    || block.typeId === PROPAGULE && block.permutation.getState("hanging") === true || kind.ground === "mangrove" && IN_SWAMPS.includes(block.typeId);
 /** The same as a question to the game: all that a plant may not replace. @param {Kind} kind @returns {import("@minecraft/server").BlockFilter} */
 export const inTheWay = (kind) => ({
-    excludeTypes: kind.ground === "mangrove" ? [...REPLACEABLE, CARPET] : REPLACEABLE,
+    excludeTypes: kind.ground === "mangrove" ? [...REPLACEABLE, ...IN_SWAMPS] : REPLACEABLE,
     excludePermutations: [
         ...[false, true].map((covered) => BlockPermutation.resolve(SNOW, { height: 0, covered_bit: covered })),
         ...[0, 1, 2, 3, 4].map((age) => BlockPermutation.resolve(PROPAGULE, { hanging: true, propagule_stage: age })),
@@ -123,6 +123,29 @@ export const isWet = (block) => block.isLiquid || block.isWaterlogged;
 export const isStill = (block) => block.isWaterlogged || /:(flowing_)?water$/.test(block.typeId) && block.permutation.getState("liquid_depth") === 0;
 /** Trunks, branches, roots and the blocks of huge fungi and chorus plants, inside which nobody can move. @param {Block} block */
 export const isDense = (block) => /(_log|_wood|_roots|_stem|_hyphae|wart_block|:shroomlight|:chorus_plant|:chorus_flower)$/.test(block.typeId);
+
+/**
+ * How high a block is at one place in it, from 0 to 1. What one simply walks through is not high at all.
+ * @param {Block} block @param {number} [dx] @param {number} [dz]
+ */
+export function heightOf(block, dx = 0.5, dz = 0.5) {
+    if (block.isAir) return 0;
+    const { dimension, x, y, z } = block;
+    // From right below its top to its bottom, so that the blocks above and below play no role.
+    const hit = dimension.getBlockFromRay({ x: x + dx, y: y + 0.999, z: z + dz }, { x: 0, y: -1, z: 0 }, { maxDistance: 1, includePassableBlocks: false });
+    if (!hit || hit.block.y !== y) return 0;
+    return hit.face === Direction.Up && hit.faceLocation.y > 0 ? hit.faceLocation.y : 1;
+}
+
+/** Just inside the corners of a block. */
+const CORNERS = [[0.03, 0.03], [0.97, 0.03], [0.03, 0.97], [0.97, 0.97]];
+/** Farmland, paths and mud are a little lower than a whole block. */
+const ALMOST_WHOLE = 0.85;
+/** Whether a root can stand on what is at a place, unlike on a torch, a fence or a slab. @param {Dimension} dimension @param {Vector3} at */
+export function isFirm(dimension, at) {
+    const block = blockAt(dimension, at);
+    return block !== undefined && CORNERS.every(([dx, dz]) => heightOf(block, dx, dz) >= ALMOST_WHOLE);
+}
 
 const SOIL = ["grass_block", "dirt", "coarse_dirt", "dirt_with_roots", "podzol", "mycelium", "farmland", "moss_block", "pale_moss_block", "mud", "muddy_mangrove_roots"].map((id) => `minecraft:${id}`);
 /** The same ground that the plant needs in the normal game. */

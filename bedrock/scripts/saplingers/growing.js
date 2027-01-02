@@ -1,8 +1,8 @@
-import { Direction, system, world } from "@minecraft/server";
+import { system, world } from "@minecraft/server";
 import { blockAt, playSound, showParticle } from "../lib/places.js";
 import { LOOK, blockFor, hangs, isHeld, isVine, needsHolder, placeOf, soundOf } from "./blocks.js";
 import { absentIn, bodiesIn, livingIn, overlaps } from "./bodies.js";
-import { canReplace, isDense, isLeafBlock, isStill, isWet, kindOf, standsIn } from "./kinds.js";
+import { canReplace, heightOf, isDense, isLeafBlock, isStill, isWet, kindOf, standsIn } from "./kinds.js";
 import { GROWTH_TICKS, REACH } from "./plan.js";
 import { DEEPEST, EAST, HIGHEST, SOUTH, UP, cell, isLeaves, xOf, yOf, zOf } from "./shape.js";
 import { FAR_ENOUGH, WAY, WayOut } from "./way_out.js";
@@ -253,13 +253,7 @@ export function wayAt(dimension, at) {
 }
 
 /** Whether a block is in the way of somebody, unlike a flower, a carpet or anything else that one simply walks over. Doors and trapdoors are not. @param {Block} block */
-function isSolid(block) {
-    if (block.isAir) return false;
-    const { dimension, x, y, z } = block;
-    // From right below its top to its bottom, so that the blocks above and below play no role.
-    const hit = dimension.getBlockFromRay({ x: x + 0.5, y: y + 0.999, z: z + 0.5 }, { x: 0, y: -1, z: 0 }, { maxDistance: 1, includePassableBlocks: false });
-    return hit !== undefined && hit.block.y === y && (hit.face !== Direction.Up || hit.faceLocation.y === 0 || hit.faceLocation.y >= 0.5);
-}
+const isSolid = (block) => heightOf(block) >= 0.5;
 
 /** Grows a plan over a few seconds. @param {Kind} kind @param {Dimension} dimension @param {Vector3} base @param {import("./plan.js").Plan} plan */
 export function grow(kind, dimension, base, plan) {

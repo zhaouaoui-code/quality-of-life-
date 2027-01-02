@@ -1,7 +1,7 @@
 import { BlockVolume } from "@minecraft/server";
 import { blockAt } from "../lib/places.js";
-import { LOOK, blocksOf, hangs } from "./blocks.js";
-import { canReplace, hasLeaves, inTheWay, isOurs } from "./kinds.js";
+import { LOOK, blocksOf, hangs, placeOf } from "./blocks.js";
+import { canReplace, hasLeaves, inTheWay, isFirm, isOurs } from "./kinds.js";
 import { EAST, PART, PLACES, Plant, SIDES, SOUTH, UP, cell, yOf } from "./shape.js";
 import { growTwigs } from "./twigs.js";
 
@@ -34,7 +34,7 @@ const taken = new Uint8Array(PLACES);
  */
 export function* planPlant(kind, dimension, base) {
     yield* findRoom(kind, dimension, base);
-    const plant = new Plant(taken);
+    const plant = new Plant(taken, (c) => isFirm(dimension, placeOf(base, c)));
     let most = 0;
     /** @type {[number, number][]} */
     let biggest = [];

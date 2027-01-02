@@ -77,10 +77,12 @@ export class Plant {
     /**
      * Only one plant can be drawn at a time.
      * @param {Uint8Array} taken for each place whether the plant may not grow there
+     * @param {(c: number) => boolean} isFirm whether a root can stand on what is at a place
      * @param {Random} [random]
      */
-    constructor(taken, random = { next: Math.random }) {
+    constructor(taken, isFirm, random = { next: Math.random }) {
         this.taken = taken;
+        this.isFirm = isFirm;
         this.random = random;
         this.parts = paper.fill(0);
         /** Every place that got a part, in this order. Some of them may be empty again. @type {number[]} */

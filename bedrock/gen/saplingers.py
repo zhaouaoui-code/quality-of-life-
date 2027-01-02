@@ -1,5 +1,6 @@
 """Walking saplings: fourteen kinds, each with the model and the textures of the Java mod. What they do with food is in scripts/saplingers."""
 import re
+from itertools import combinations
 
 from gen.lib import NS, ROOT, Model, full
 
@@ -9,15 +10,17 @@ KINDS = ["oak", "birch", "spruce", "jungle", "dark_oak", "cherry", "pale_oak", "
 TREATS = {"crimson": ["crimson_fungus", "warped_fungus"], "warped": ["crimson_fungus", "warped_fungus"], "chorus": ["chorus_fruit"]}
 DROPS = {"mangrove": "mangrove_propagule", "coffee": full("coffee_sapling"), "crimson": "crimson_fungus", "warped": "warped_fungus", "chorus": "chorus_fruit"}
 FEET_TOP = 22
+# Sides of boxes that are less than this apart would flicker
+APART = .005
 
 
 def build(pack):
-    shapes = read_shapes()
+    shapes, growth = read_shapes(), read_growth()
     animation(pack)
     for kind in KINDS:
         name = f"{kind}_saplinger"
         behavior(pack, kind, name)
-        looks(pack, kind, name, shapes[kind])
+        looks(pack, kind, name, shapes[kind], growth)
     for message in ("no_room", "needs_square", "ground.sapling", "ground.mangrove", "ground.crimson", "ground.warped", "ground.chorus"):
         pack.name(f"saplinger.{NS}.{message}", pack.java_names[f"saplinger.{NS}.{message}"])
 
@@ -73,8 +76,8 @@ def behavior(pack, kind, name):
     })
 
 
-def looks(pack, kind, name, shape):
-    model(pack, name, shape)
+def looks(pack, kind, name, shape, growth):
+    model(pack, name, shape, growth)
     pack.resource(f"entity/{name}.entity.json", {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
         "identifier": full(name),
         "materials": {"default": "entity_alphatest"},
@@ -103,17 +106,41 @@ def read_shapes():
     return shapes
 
 
-def model(pack, name, shape):
+def read_growth():
+    """How much larger each box of leaves is than the one before."""
+    found = re.search(r"larger \+= ([\d.]+)F;", MODEL.read_text())
+    if not found:
+        raise ValueError("the Java model of the saplingers looks different now")
+    return float(found[1])
+
+
+def model(pack, name, shape, growth):
     """A trunk with a face and two little feet, and leaves in the shape of the sapling it is."""
     (height, width, u, v), leaves = shape
     top = (0, FEET_TOP - height, 0)
     foot = [(0, 0, -1, 0, -1.5, 2, 2, 3)]
+    trunk = (u, v, -width / 2, 0, -width / 2, width, height, width)
+    leaves = [(*box, {"inflate": round(growth * number, 3)}) for number, box in enumerate(leaves, 1)]
+    for one, other in combinations([trunk, *leaves], 2):
+        if flicker(one, other):
+            raise ValueError(f"two sides of the {name} are in the same place: {one} and {other}")
     made = Model()
-    made.part("trunk", at=top, boxes=[(u, v, -width / 2, 0, -width / 2, width, height, width)])
+    made.part("trunk", at=top, boxes=[trunk])
     made.part("leaves", at=top, boxes=leaves)
     made.part("left_foot", at=(1.4, FEET_TOP, 0), boxes=foot)
     made.part("right_foot", at=(-1.4, FEET_TOP, 0), boxes=foot)
     pack.geometry(f"entity/{name}", f"{NS}.{name}", made.bones(), (64, 128), visible=(2, 2.5, (0, 1, 0)))
+
+
+def flicker(one, other):
+    """Whether two boxes have sides in the same place."""
+    def reach(box):
+        grow = box[8]["inflate"] if len(box) > 8 else 0
+        return [(box[2 + axis] - grow, box[2 + axis] + box[5 + axis] + grow) for axis in range(3)]
+
+    ones, others = reach(one), reach(other)
+    shared = [min(a[1], b[1]) - max(a[0], b[0]) for a, b in zip(ones, others)]
+    return any(any(abs(side - beside) < APART for side in ones[axis] for beside in others[axis]) and all(shared[i] > .5 for i in range(3) if i != axis) for axis in range(3))
 
 
 def animation(pack):
