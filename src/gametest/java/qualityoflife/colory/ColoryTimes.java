@@ -74,38 +74,56 @@ public final class ColoryTimes {
 			ChunkPos chunk = placement.getPotentialStructureChunk(seed, (number % 10 - 5) * placement.spacing(), (number / 10 - 5) * placement.spacing());
 
 			OldColoryStructure.Place old = null;
-			ColoryStructure.Place found = null;
+			ColoryStructure.Place[] found = new ColoryStructure.Place[VARIANTS.length];
 
-			for (int turn = 0; turn < 2; turn++) {
-				if (turn == (i & 1)) {
+			for (int step = 0; step <= VARIANTS.length; step++) {
+				int turn = Math.floorMod(i + step, VARIANTS.length + 1);
+
+				if (turn == VARIANTS.length) {
 					old = time("all old", () -> OldColoryStructure.find(context(generator, random, seed, chunk), generator));
-
-					if (isCounted && old != null) {
-						heights.computeIfAbsent("old", any -> new ArrayList<>()).add(old.site().y());
-						times.computeIfAbsent("score old", any -> new ArrayList<>()).add(old.site().score());
-					}
 				} else {
-					found = time("all new", () -> ColoryStructure.find(context(generator, random, seed, chunk), generator));
-
-					if (isCounted && found != null) {
-						heights.computeIfAbsent("new", any -> new ArrayList<>()).add(found.site().y());
-						times.computeIfAbsent("score new", any -> new ArrayList<>()).add(found.site().score());
-						counts.merge("new ones: " + judge(context(generator, random, seed, chunk), generator, found), 1, Integer::sum);
-					}
+					choose(turn);
+					Clock.isOn = isCounted && turn == CLOCKED;
+					found[turn] = time("all new " + turn, () -> ColoryStructure.find(context(generator, random, seed, chunk), generator));
 				}
 			}
 
-			if (isCounted) {
-				counts.merge(old != null && found != null ? "both" : old != null ? "only old" : found != null ? "only new" : "none", 1, Integer::sum);
+			Clock.isOn = false;
 
-				if (old != null && found == null) {
-					Clock.isOn = false;
-					counts.merge("missed: " + explain(context(generator, random, seed, chunk), generator, old.site()), 1, Integer::sum);
+			if (isCounted) {
+				if (old != null) {
+					heights.computeIfAbsent("old", any -> new ArrayList<>()).add(old.site().y());
+					times.computeIfAbsent("score old", any -> new ArrayList<>()).add(old.site().score());
+				}
+
+				for (int turn = 0; turn < VARIANTS.length; turn++) {
+					ColoryStructure.Place one = found[turn];
+					counts.merge(turn + " " + (old != null && one != null ? "both" : old != null ? "only old" : one != null ? "only new" : "none"), 1, Integer::sum);
+
+					if (one != null) {
+						heights.computeIfAbsent("new " + turn, any -> new ArrayList<>()).add(one.site().y());
+						times.computeIfAbsent("score new " + turn, any -> new ArrayList<>()).add(one.site().score());
+						counts.merge(turn + " " + judge(context(generator, random, seed, chunk), generator, one), 1, Integer::sum);
+					} else if (old != null) {
+						choose(turn);
+						counts.merge(turn + " missed: " + explain(context(generator, random, seed, chunk), generator, old.site()), 1, Integer::sum);
+					}
 				}
 			}
 		}
 
-		System.out.println("PLAYTHROUGH measured: " + seed + " old " + heights.getOrDefault("old", List.of()).size() + " new " + heights.getOrDefault("new", List.of()).size());
+		System.out.println("PLAYTHROUGH measured: " + seed + " " + heights.entrySet().stream().map(entry -> entry.getKey() + ": " + entry.getValue().size()).toList());
+	}
+
+	/** Distance, edge, shifts, looks. */
+	private static final int[][] VARIANTS = {{16, 8, 0, 4}, {16, 8, 2, 4}, {12, 8, 2, 4}, {12, 16, 2, 4}, {8, 16, 2, 4}, {12, 16, 4, 8}};
+	private static final int CLOCKED = 3;
+
+	private static void choose(int variant) {
+		Clock.distance = VARIANTS[variant][0];
+		Clock.edge = VARIANTS[variant][1];
+		Clock.shifts = VARIANTS[variant][2];
+		Clock.looks = VARIANTS[variant][3];
 	}
 
 	/** Why a place that the old search found was not found. */
@@ -249,11 +267,12 @@ public final class ColoryTimes {
 
 	public void print() {
 		heights.values().forEach(list -> list.sort(null));
-		System.out.println("PLAYTHROUGH measured: counts " + counts + " " + Clock.COUNTS);
+		counts.forEach((name, count) -> System.out.println("PLAYTHROUGH measured: count " + name + " = " + count));
+		System.out.println("PLAYTHROUGH measured: counts " + Clock.COUNTS);
 		Stream.of(times, Clock.TIMES).flatMap(all -> all.entrySet().stream()).forEach(entry -> {
 			double[] sorted = entry.getValue().stream().mapToDouble(Double::doubleValue).sorted().toArray();
 			double sum = Arrays.stream(sorted).sum();
-			System.out.println("PLAYTHROUGH measured: time of %s: %.2f ms for each place; %d times, %.3f on average, %.3f in the middle, %.3f of 20 more, %.3f at most".formatted(entry.getKey(), sum / times.get("all new").size(), sorted.length, sum / sorted.length,
+			System.out.println("PLAYTHROUGH measured: time of %s: %.2f ms for each place; %d times, %.3f on average, %.3f in the middle, %.3f of 20 more, %.3f at most".formatted(entry.getKey(), sum / times.get("all old").size(), sorted.length, sum / sorted.length,
 					sorted[sorted.length / 2], sorted[sorted.length * 19 / 20], sorted[sorted.length - 1]));
 		});
 	}

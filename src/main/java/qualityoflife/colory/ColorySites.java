@@ -76,7 +76,7 @@ final class ColorySites {
 		}
 
 		private boolean isNear(Site other) {
-			return Math.abs(x - other.x) < DISTANCE && Math.abs(y - other.y) < DISTANCE && Math.abs(z - other.z) < DISTANCE;
+			return Math.abs(x - other.x) < Clock.distance && Math.abs(y - other.y) < Clock.distance && Math.abs(z - other.z) < Clock.distance;
 		}
 	}
 
@@ -104,9 +104,9 @@ final class ColorySites {
 		return WAYS_Z[turn];
 	}
 
-	/** What one has to know about the land to judge all places in this box. */
+	/** What one has to know about the land to judge all places in this box, also if they were only seen from afar. */
 	static BoundingBox around(BoundingBox middles) {
-		return new BoundingBox(middles.minX() - SURROUNDINGS, middles.minY() - BELOW, middles.minZ() - SURROUNDINGS, middles.maxX() + SURROUNDINGS, middles.maxY() + ABOVE, middles.maxZ() + SURROUNDINGS).inflatedBy(MOVED, MOVED_Y, MOVED);
+		return new BoundingBox(middles.minX() - SURROUNDINGS, middles.minY() - BELOW, middles.minZ() - SURROUNDINGS, middles.maxX() + SURROUNDINGS, middles.maxY() + ABOVE, middles.maxZ() + SURROUNDINGS).inflatedBy(MOVED, MOVED_Y + BLUR_Y, MOVED);
 	}
 
 	/** What one has to know to find the real place of one that was only seen from afar. */
@@ -149,7 +149,7 @@ final class ColorySites {
 			}
 		}
 
-		return around.stream().sorted(Comparator.comparingDouble(site -> -site.score)).limit(MAX_LOOKS).map(this::lookAround).flatMap(Optional::stream).findFirst();
+		return around.stream().sorted(Comparator.comparingDouble(site -> -site.score)).limit(Clock.looks).map(this::lookAround).flatMap(Optional::stream).findFirst();
 	}
 
 	/** The best place right around this one. */

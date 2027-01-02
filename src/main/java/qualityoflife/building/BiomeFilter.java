@@ -62,7 +62,7 @@ public final class BiomeFilter {
 		// Without the depth, because caves have biomes of their own.
 		return all.isEmpty() ? List.of() : Stream.of(question(all, right, Climate.Sampler::temperature, Climate.ParameterPoint::temperature), question(all, right, Climate.Sampler::humidity, Climate.ParameterPoint::humidity),
 				question(all, right, Climate.Sampler::continentalness, Climate.ParameterPoint::continentalness), question(all, right, Climate.Sampler::erosion, Climate.ParameterPoint::erosion),
-				question(all, right, Climate.Sampler::weirdness, Climate.ParameterPoint::weirdness)).peek(question -> System.out.println("PLAYTHROUGH measured: " + question.lowest.length + " " + question.yes)).filter(question -> question.yes <= MAX_YES).sorted(Comparator.comparingDouble(Question::yes)).toList();
+				question(all, right, Climate.Sampler::weirdness, Climate.ParameterPoint::weirdness)).filter(question -> question.yes <= MAX_YES).sorted(Comparator.comparingDouble(Question::yes)).toList();
 	}
 
 	private static Question question(List<Pair<Climate.ParameterPoint, Holder<Biome>>> all, HolderSet<Biome> right, Function<Climate.Sampler, DensitySampler.Bound> number, Function<Climate.ParameterPoint, Climate.Parameter> range) {
@@ -75,11 +75,6 @@ public final class BiomeFilter {
 		List<Climate.Parameter> different = ranges.stream().distinct().toList();
 		double yes = all.stream().map(climate -> range.apply(climate.getFirst())).filter(other -> different.stream().anyMatch(one -> one.min() < other.max() && other.min() < one.max())).count();
 		return new Question(number, lowest, highest, yes / all.size());
-	}
-
-	@Override
-	public String toString() {
-		return questions.stream().map(question -> question.lowest.length + ": " + question.yes).toList().toString();
 	}
 
 	/** Whether one of them is at this block. */

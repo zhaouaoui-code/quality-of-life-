@@ -157,11 +157,6 @@ public class ColoryStructure extends Structure implements Findable {
 			return null;
 		}
 
-		if (Clock.time("new 92 structures", () -> hasStructure(land, near))) {
-			Clock.count("no 5: structure", 1);
-			return null;
-		}
-
 		box.carve();
 		ColorySites.Site site = Clock.time("new 94 again", () -> sites.again(near).orElse(null));
 
@@ -173,14 +168,13 @@ public class ColoryStructure extends Structure implements Findable {
 			Clock.count("no 7: ground", 1);
 			return null;
 		}
-		if (hasStructure(land, site)) {
-			Clock.count("no 8: structure", 1);
-			return null;
-		}
 
 		ColoryModel model = Clock.time("new 96 model", () -> ColoryModel.make(seed, (x, y, z) -> box.at(site.x() + x, site.y() + y, site.z() + z), site.wayX(), site.wayZ()));
 		Clock.count("no 9: model", model == null ? 1 : 0);
-		return model == null ? null : new Place(site, model, seed);
+		// To ask for other structures takes longest.
+		boolean isFree = model != null && !Clock.time("new 97 structures", () -> hasStructure(land, site));
+		Clock.count("no 99: structure", model != null && !isFree ? 1 : 0);
+		return isFree ? new Place(site, model, seed) : null;
 	}
 
 	/** Whether it is deep enough so far in front of it, and not in the deep dark. */
