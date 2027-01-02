@@ -38,7 +38,7 @@ public class SporeBallPlaythroughTest extends Playthrough {
 	private static final int FLOOR = -60;
 	private static final Item BALL = Mushrooms.SPORE_BALLS.get(MushroomType.RED);
 	private static final Item SPORES = Mushrooms.SPORES.get(MushroomType.RED);
-	private static final List<BlockPos> MUSHROOMS = List.of(new BlockPos(2, FLOOR, 3), new BlockPos(1, FLOOR, 2), new BlockPos(-1, FLOOR, 2), new BlockPos(-2, FLOOR, 4));
+	private static final List<BlockPos> MUSHROOMS = List.of(new BlockPos(2, FLOOR, 3), new BlockPos(1, FLOOR, 2), new BlockPos(-1, FLOOR, 2), new BlockPos(-2, FLOOR, 3));
 	private static final String FILM = "mushroom-to-spore-ball";
 	/** Only 1 of 5 mushrooms jumps up, and it should be neither the first one nor none of them. */
 	private static final int TAKES = 60;

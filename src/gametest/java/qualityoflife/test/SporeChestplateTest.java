@@ -369,8 +369,8 @@ public class SporeChestplateTest {
 			helper.assertTrue(drops.size() == 7 && drops.getOrDefault("quality_of_life:spore_chestplate", 0) == 1, "He drops " + drops);
 
 			for (String kind : List.of("brown", "red", "warped", "crimson")) {
-				int spores = drops.getOrDefault("quality_of_life:" + kind + "_spores", 0);
-				helper.assertTrue(spores >= 2 && spores <= 5, "He drops " + drops);
+				int balls = drops.getOrDefault("quality_of_life:" + kind + "_spore_ball", 0);
+				helper.assertTrue(balls >= 2 && balls <= 4, "He drops " + drops);
 			}
 
 			for (String kind : List.of("brown", "red")) {

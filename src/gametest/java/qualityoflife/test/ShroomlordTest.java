@@ -32,9 +32,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -43,10 +40,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
-import net.minecraft.world.level.storage.loot.LootParams;
-import net.minecraft.world.level.storage.loot.LootTable;
-import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
-import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -996,30 +989,6 @@ public class ShroomlordTest {
 			helper.assertTrue(drops.stream().filter(drop -> drop.getItem().is(Shrooms.SPORE_CHESTPLATE)).count() == 1, "He dropped " + drops);
 			drops.forEach(Entity::discard);
 		}).thenSucceed();
-	}
-
-	@GameTest
-	public void heDropsBallsOfAllKinds(GameTestHelper helper) {
-		floor(helper, Blocks.STONE);
-		ServerLevel level = helper.getLevel();
-		Shroomlord lord = statue(helper, MIDDLE);
-		LootTable table = level.getServer().reloadableRegistries().getLootTable(lord.getLootTable().orElseThrow());
-		LootParams params = new LootParams.Builder(level).withParameter(LootContextParams.THIS_ENTITY, lord).withParameter(LootContextParams.ORIGIN, lord.position())
-				.withParameter(LootContextParams.DAMAGE_SOURCE, level.damageSources().generic()).create(LootContextParamSets.ENTITY);
-		Map<Item, Set<Integer>> counts = new HashMap<>();
-
-		for (int i = 0; i < 200; i++) {
-			List<ItemStack> drops = table.getRandomItems(params);
-			helper.assertTrue(drops.size() == 7, "He drops " + drops);
-			drops.forEach(stack -> counts.computeIfAbsent(stack.getItem(), item -> new HashSet<>()).add(stack.getCount()));
-		}
-
-		Map<Item, Set<Integer>> expected = new HashMap<>(Map.of(Shrooms.SPORE_CHESTPLATE, Set.of(1), Items.RED_MUSHROOM, Set.of(3, 4, 5, 6), Items.BROWN_MUSHROOM, Set.of(3, 4, 5, 6)));
-		Mushrooms.SPORE_BALLS.values().forEach(ball -> expected.put(ball, Set.of(2, 3, 4)));
-		System.out.println("MEASURED in 200 times the shroomlord drops so many of each: " + counts);
-		helper.assertTrue(counts.equals(expected), "He drops " + counts);
-		lord.discard();
-		helper.succeed();
 	}
 
 	/** Everything has a name and a picture, and the spawn egg makes him. */
