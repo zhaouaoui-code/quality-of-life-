@@ -142,8 +142,8 @@ jobs:
           git fetch --depth 1 origin $OLD_RELEASE
           git worktree add ../old-release FETCH_HEAD
           chmod +x ./gradlew ../old-release/gradlew villager-buckets/gradlew old-world/run.sh
-          # The servers with the libraries fail now and then.
-          try() { for attempt in 1 2 3 4; do "$@" && return; sleep 20; done; return 1; }
+          # The servers with the libraries fail now and then, or want fewer requests for some minutes.
+          try() { for pause in 20 60 180 300 0; do "$@" && return; sleep $pause; done; return 1; }
           jar() { ls $1/build/libs/*.jar | grep -v sources; }
           (cd ../old-release && try ./gradlew assemble)
           try ./gradlew assemble
