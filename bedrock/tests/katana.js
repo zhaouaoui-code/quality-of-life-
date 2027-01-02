@@ -175,13 +175,14 @@ test("one katana takes the same enchantments, lasts as long and only works in th
 test("a katana breaks blocks like an iron sword", async (t) => {
     const player = t.player(0, 0, 0);
     await t.wait(10);
+    const idOf = (block) => block.includes(":") ? block : `${M}${block}`;
     const mine = async (block, type) => {
         t.entities("minecraft:item").forEach((item) => item.remove());
         t.fill(0, -1, 2, 0, -1, 2, "minecraft:grass_block");
         if (block === "bamboo") t.set(0, -1, 2, "minecraft:dirt");
         if (["cocoa", "vine"].includes(block)) t.set(0, 1, 3, block === "cocoa" ? "minecraft:jungle_log" : "minecraft:stone");
         const y = ["cocoa", "vine"].includes(block) ? 1 : 0;
-        t.set(0, y, 2, `${M}${block}`, block === "cocoa" ? { age: 2, direction: 0 } : block === "vine" ? { vine_direction_bits: 1 } : undefined);
+        t.set(0, y, 2, idOf(block), block === "cocoa" ? { age: 2, direction: 0 } : block === "vine" ? { vine_direction_bits: 1 } : undefined);
         arm(t, player, type);
         await t.wait(4);
         player.lookAtBlock(t.at(0, y, 2));
@@ -189,7 +190,7 @@ test("a katana breaks blocks like an iron sword", async (t) => {
         const start = system.currentTick;
         player.breakBlock(t.at(0, y, 2), Direction.North);
         let ticks = 0;
-        while (t.block(0, y, 2).typeId === `${M}${block}` && ticks < 120) {
+        while (t.block(0, y, 2).typeId === idOf(block) && ticks < 120) {
             await t.wait(1);
             ticks = system.currentTick - start;
         }
@@ -201,7 +202,7 @@ test("a katana breaks blocks like an iron sword", async (t) => {
         return { ticks, drops: block.includes("leaves") ? "" : drops, wear: wearOf(t.held(player)) };
     };
     const wrong = [];
-    for (const block of ["web", "bamboo", "pumpkin", "carved_pumpkin", "melon_block", "cocoa", "vine", "oak_leaves", "cherry_leaves", "azalea_leaves_flowered", "moss_block", "hay_block", "big_dripleaf", "red_mushroom_block", "sponge", "wool", "coarse_dirt", "oak_planks", "short_grass", "torch", "dandelion"]) {
+    for (const block of ["web", "bamboo", "pumpkin", "carved_pumpkin", "melon_block", "cocoa", "vine", "oak_leaves", "cherry_leaves", "azalea_leaves_flowered", "yellow_poplar_leaves", "moss_block", "hay_block", "big_dripleaf", "red_mushroom_block", "sponge", "wool", "coarse_dirt", "oak_planks", "short_grass", "torch", "dandelion"]) {
         if (["wool", "big_dripleaf"].includes(block)) continue;
         const [sword, katana] = [await mine(block, SWORD), await mine(block, KATANA)];
         t.log(block, { sword, katana });
@@ -212,6 +213,9 @@ test("a katana breaks blocks like an iron sword", async (t) => {
         if (quicker) katana.ticks = sword.ticks;
         if (JSON.stringify(sword) !== JSON.stringify(katana)) wrong.push(block);
     }
+    const [oak, coffee] = [await mine("oak_leaves", KATANA), await mine(`${Q}coffee_leaves`, KATANA)];
+    t.log("coffee leaves", coffee, "oak leaves", oak);
+    t.ok(Math.abs(coffee.ticks - oak.ticks) <= 1, `coffee leaves take ${coffee.ticks} ticks, and oak leaves ${oak.ticks}`);
     player.setGameMode(GameMode.Creative);
     for (const type of [SWORD, KATANA]) {
         // Grass doesn't grow over it

@@ -5,7 +5,8 @@ from .lib import full
 DUST, NUGGET, INGOT = full("ferrite_dust"), full("purest_iron_nugget"), full("purest_iron_ingot")
 
 # How much faster than the hand it breaks these blocks. Every sword of the game is half as fast again at the last ones, but here only whole numbers work
-LEAVES = ["oak_leaves", "spruce_leaves", "birch_leaves", "jungle_leaves", "acacia_leaves", "dark_oak_leaves", "mangrove_leaves", "cherry_leaves", "pale_oak_leaves", "azalea_leaves", "azalea_leaves_flowered"]
+LEAVES = ["oak_leaves", "spruce_leaves", "birch_leaves", "jungle_leaves", "acacia_leaves", "dark_oak_leaves", "mangrove_leaves", "cherry_leaves", "pale_oak_leaves", "azalea_leaves", "azalea_leaves_flowered",
+          "red_poplar_leaves", "orange_poplar_leaves", "yellow_poplar_leaves", full("coffee_leaves")]
 CUTS = {"web": 15, "bamboo": 30, "bamboo_sapling": 30, **{block: 2 for block in ("pumpkin", "carved_pumpkin", "lit_pumpkin", "melon_block", "cocoa", "vine", *LEAVES)}}
 
 
@@ -44,7 +45,7 @@ def katana(pack, item, rod):
             {"items": [full(item)], "repair_amount": "context.other->q.remaining_durability + 0.12 * context.other->q.max_durability"},
             {"items": [INGOT], "repair_amount": "q.max_durability * 0.25"}]},
         "can_destroy_in_creative": False,
-        "digger": {"use_efficiency": False, "destroy_speeds": [{"block": f"minecraft:{name}", "speed": speed} for name, speed in CUTS.items()]},
+        "digger": {"use_efficiency": False, "destroy_speeds": [{"block": name if ":" in name else f"minecraft:{name}", "speed": speed} for name, speed in CUTS.items()]},
         "quality_of_life:katana": {},
         # For crossing two of them: how long they rest, and a button on touch screens
         "cooldown": {"category": f"quality_of_life_{item}", "duration": 0.05}, "interact_button": f"action.quality_of_life.{item}",
