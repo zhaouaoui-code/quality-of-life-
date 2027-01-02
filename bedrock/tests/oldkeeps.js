@@ -294,11 +294,11 @@ restartTest("mobs", async (t) => {
     return types;
 }, { ...AGAIN, dimension: "nether" });
 
-const find = (name) => world.getAllPlayers().find((player) => player.name === name);
+export const find = (name) => world.getAllPlayers().find((player) => player.name === name);
 const tell = (player, what) => player.sendMessage(`DO ${what}`);
-const items = (player) => player.getComponent("minecraft:inventory").container;
+export const items = (player) => player.getComponent("minecraft:inventory").container;
 /** Real players come, who are the same ones every time. */
-async function come(t, names) {
+export async function come(t, names) {
     for (const name of names) console.info(`[PLAYER] ${name}`);
     await t.until(() => names.every(find), 1200, "all players come");
     await t.wait(20);
@@ -383,55 +383,6 @@ restartTest("what players have", async (t) => {
     t.log("the hammer of who died", stackText(kept));
     t.ok(kept?.typeId === `${Q}thors_hammer_charged` && kept.nameTag === "The hammer of Dead" && kept.getComponent("minecraft:durability").damage === 7, "it is another hammer");
     return { ...before, flying: 0 };
-}, { times: 2, ticks: 4800 });
-
-const KINDS = ["brown", "red", "warped", "crimson"];
-const knows = (player, recipe) => { try { return player.runCommand(`recipe take @s ${Q}${recipe}`).successCount === 1; } catch { return false; } };
-restartTest("spores, which nobody finds any more, and a hut whose chests nobody has opened", async (t) => {
-    world.structureManager.place(`${Q}mushroom_hut`, t.dimension, t.at(-13, -1, -13));
-    t.set(20, 0, 0, `${M}barrel`);
-    KINDS.forEach((kind, i) => t.block(20, 0, 0).getComponent("minecraft:inventory").container.setItem(i, new ItemStack(`${Q}${kind}_spores`, 64)));
-    // Both have the old recipes in their books, because an apple was enough for that
-    await come(t, ["Gatherer", "Farmer"]);
-    for (const name of ["Gatherer", "Farmer"]) {
-        find(name).teleport(t.at(20, 0, 10));
-        for (const kind of KINDS) find(name).runCommand(`recipe give @s ${Q}${kind}_spore_ball`);
-    }
-    items(find("Gatherer")).setItem(0, new ItemStack(`${Q}red_spores`, 7));
-    items(find("Farmer")).setItem(0, new ItemStack(`${M}apple`));
-    await t.together();
-    await t.wait(CLOSING);
-}, async (t) => {
-    await come(t, ["Gatherer", "Farmer"]);
-    const old = t.block(20, 0, 0).getComponent("minecraft:inventory").container;
-    t.equal(KINDS.map((kind, i) => `${old.getItem(i)?.amount} ${old.getItem(i)?.typeId}`).join(), KINDS.map((kind) => `64 ${Q}${kind}_spores`).join(), "spores in the barrel");
-    t.equal(t.carried(find("Gatherer"), `${Q}red_spores`), 7, "spores that somebody has");
-    if (t.round < LAST) return;
-    for (const [name, recipes] of [["Gatherer", "red"], ["Farmer", ""]]) {
-        t.equal(KINDS.filter((kind) => knows(find(name), `${kind}_spore_ball_from_spores`)).join(), recipes, `recipes of ${name}`);
-        t.equal(KINDS.filter((kind) => knows(find(name), `${kind}_spore_ball`)).join(), "", `old recipes of ${name}`);
-    }
-    // A hopper puts one of the old ones into a crafter
-    for (const [i, kind] of KINDS.entries()) {
-        const x = 20 + i * 4, one = old.getItem(i);
-        one.amount = 1;
-        t.set(x, 0, -6, `${M}crafter`, { orientation: "north_up" });
-        t.set(x, 1, -6, `${M}hopper`, { facing_direction: 0 });
-        t.block(x, 1, -6).getComponent("minecraft:inventory").container.setItem(0, one);
-        await t.wait(20);
-        t.set(x, 1, -6, `${M}redstone_block`);
-        await t.until(() => t.dropped(`${Q}${kind}_spore_ball`) === 1, 60, `no ball out of an old ${kind} spore`);
-    }
-    for (const item of t.entities(`${M}item`)) item.remove();
-    const found = [];
-    for (const { x, y, z } of t.dimension.getBlocks(new BlockVolume(t.at(-13, -1, -13), t.at(13, 20, 13)), { includeTypes: [`${M}chest`] }).getBlockLocationIterator()) {
-        t.dimension.runCommand(`setblock ${x} ${y} ${z} air destroy`);
-        await t.wait(3);
-        found.push(KINDS.flatMap((kind) => ["spore_ball", "spores"].map((thing) => t.dropped(`${Q}${kind}_${thing}`))));
-        for (const item of t.entities(`${M}item`)) item.remove();
-    }
-    t.log("balls and spores of each kind in the chests", found);
-    t.ok(found.length === 3 && found.every(([brown, , red, , ...others]) => brown >= 3 && brown <= 6 && red >= 3 && red <= 6 && !others.some(Boolean)) && found.every((all) => !all[1] && !all[3]), "what is in the chests");
 }, { times: 2, ticks: 4800 });
 
 const speeds = (names) => names.map((name) => `${name} ${speedOf(name).toFixed(5)}`).join(", ");
