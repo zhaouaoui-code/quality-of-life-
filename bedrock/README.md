@@ -59,7 +59,6 @@ Mushroom huts, coffee trees, cafés, ferrite caves, Colories and corn mazes only
 - [Ferrite blocks for building](docs/ferriteset.md)
 - [Colories](docs/colory.md)
 - [Corn, popcorn and the corn maze](docs/corn.md)
-
 - [Your world from an older version](docs/oldworlds.md)
 
 Each page ends with a list of what is different from Java.

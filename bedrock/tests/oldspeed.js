@@ -69,7 +69,8 @@ test("speed", async (t) => {
     t.log("SPEED travel", { ...travel, chunks: land.size, rest });
     const players = [traveler, ...await come(t, PLACES.slice(1).map((_, i) => `Stander${i}`))];
     for (const [i, [x, z]] of PLACES.entries()) players[i].teleport(stand(overworld, x, z), { dimension: overworld });
-    await t.wait(400);
+    // Caves, mazes and Colories around them are made first
+    await t.wait(900);
     mark("standing begins");
     const standing = await measure(1000);
     mark("standing ends");

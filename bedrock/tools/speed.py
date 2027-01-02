@@ -56,6 +56,9 @@ def show_parts(server, part):
         nodes = {node["id"]: node["callFrame"] for node in profile["nodes"]}
         for node, micros in zip(profile["samples"], profile["timeDeltas"]):
             place, name = nodes[node]["url"].split("scripts/")[-1], nodes[node]["functionName"]
+            # Asking for the number of the tick takes no time. That is the last thing that happens in a tick, so the time until the next one is counted there.
+            if name.endswith("currentTick") and micros > 5000:
+                place, name = "(nothing to do)", ""
             sums[f"{place} {name}"] += micros / 1000
             files[place] += micros / 1000
         print(f"PROFILE {part}: {sum(sums.values()):.0f} ms in {file.name}")
@@ -86,8 +89,13 @@ def run(server, commit):
         results.append((which if not profiled else "new with the profiler", took))
         wrong += [f"{which}: {line}" for line in said if "FAIL" in line]
         # The game warns in every tick while the scripts of the last ticks took 10 ms or more on average, and about a single tick of 100 ms
-        slow = [int(found.group(1)) for line in said if (found := re.search(r"Slowdown from .* \((\d+)ms average", line))]
-        print("SPEED", which, f"{len(slow)} warnings that scripts are slow, {max(slow, default=0)} ms at most")
+        slow, part = {}, "start"
+        for line in said:
+            if found := re.search(r"\[MARK\] (.*)", line):
+                part = found.group(1).strip()
+            if found := re.search(r"Slowdown from .* \((\d+)ms average", line):
+                slow.setdefault(part, []).append(int(found.group(1)))
+        print("SPEED", which, "warnings that scripts are slow:", ", ".join(f"{len(times)} after '{part}' ({max(times)} ms at most)" for part, times in slow.items()) or "none")
         for line in said:
             if "Watchdog" in line and "Slowdown" not in line:
                 print("SPEED", which, line)
