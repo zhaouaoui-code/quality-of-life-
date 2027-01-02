@@ -126,8 +126,9 @@ public class SaplingerLandPlaythroughTest extends Playthrough {
 		List<GrowingPlant.Growth> plan = null;
 		int refused = 0;
 		Vec3 near = null;
+		Vec3 far = null;
 
-		for (int i = 0; i < 200 && near == null; i++) {
+		for (int i = 0; i < 200 && (near == null || far == null); i++) {
 			saplinger = next(middle);
 
 			if (saplinger == null || saplinger.sapling != type) {
@@ -140,11 +141,14 @@ public class SaplingerLandPlaythroughTest extends Playthrough {
 			if (plan == null) {
 				refused++;
 			} else {
+				// The longer it takes, the less of it has to be seen.
+				int enough = 10 - i / 20;
 				near = onServer(level -> standBeside(level, found));
+				far = onServer(level -> standAbove(level, found.position(), enough));
 			}
 		}
 
-		check(near != null, "No " + type + " to see in this " + name);
+		check(near != null && far != null, "No " + type + " to see in this " + name);
 		System.out.println("PLAYTHROUGH measured: " + refused + " of the " + type.id() + " saplingers in a " + name + " had no room to grow, then one grew " + plan.size() + " blocks");
 		Saplinger chosen = saplinger;
 		List<GrowingPlant.Growth> blocks = plan;
@@ -161,28 +165,7 @@ public class SaplingerLandPlaythroughTest extends Playthrough {
 		watch(camera, foot.add(0.0, 0.9, 0.0));
 		photograph(type.id() + "-saplinger-in-its-" + name);
 
-		// Above the trees around it, on the side from where most of the ground can be seen.
-		Vec3 far = onServer(level -> {
-			Vec3 best = null;
-			int most = -1;
-
-			for (int angle = 0; angle < 360; angle += 30) {
-				Vec3 place = foot.add(new Vec3(0.0, 15.0, 24.0).yRot((float) Math.toRadians(angle)));
-				int free = 0;
-
-				for (int y = 0; y <= 20; y += 2) {
-					free += isSeen(level, place, foot.add(0.0, y + 0.5, 0.0)) ? 1 : 0;
-				}
-
-				if (free > most) {
-					best = place;
-					most = free;
-				}
-			}
-
-			return best;
-		});
-		watch(far, foot.add(0.0, 8.0, 0.0));
+		watch(far, foot.add(0.0, 10.0, 0.0));
 		world.getConnection().waitForChunksRender();
 		server(level -> {
 			BlockPos base = chosen.blockPosition();
@@ -207,6 +190,28 @@ public class SaplingerLandPlaythroughTest extends Playthrough {
 		}
 
 		return null;
+	}
+
+	/** Above the trees around it, on the side from where most of its place can be seen, if that is enough. */
+	private static Vec3 standAbove(ServerLevel level, Vec3 foot, int enough) {
+		Vec3 best = null;
+		int most = enough - 1;
+
+		for (int angle = 0; angle < 360; angle += 30) {
+			Vec3 place = foot.add(new Vec3(0.0, 15.0, 27.0).yRot((float) Math.toRadians(angle)));
+			int seen = 0;
+
+			for (int y = 0; y <= 20; y += 2) {
+				seen += isSeen(level, place, foot.add(0.0, y + 0.5, 0.0)) ? 1 : 0;
+			}
+
+			if (seen > most) {
+				best = place;
+				most = seen;
+			}
+		}
+
+		return best;
 	}
 
 	private static boolean isSeen(ServerLevel level, Vec3 camera, Vec3 target) {
