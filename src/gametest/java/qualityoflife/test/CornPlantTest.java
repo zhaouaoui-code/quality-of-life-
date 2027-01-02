@@ -509,7 +509,7 @@ public class CornPlantTest {
 				}
 			}
 		});
-		helper.startSequence().thenWaitUntil(() -> helper.assertTrue(!gone.isEmpty() || harvested.size() >= wheat.size() / 2 && reached.size() >= corn.size() / 2 && ticks[0] >= 1000,
+		helper.startSequence().thenWaitUntil(() -> helper.assertTrue(!gone.isEmpty() || harvested.size() >= wheat.size() / 2 && reached.size() >= corn.size() / 2 && ticks[0] >= 4000,
 				"They harvested " + harvested.size() + " of " + wheat.size() + " plants of wheat, and were beside " + reached.size() + " of " + corn.size() + " of corn for " + ticks[0] + " ticks")).thenExecute(() -> {
 			System.out.println("CORN farmers harvested " + harvested.size() + " of " + wheat.size() + " plants of wheat after " + helper.getTick() + " ticks, and were beside " + reached.size() + " of " + corn.size() + " of corn for " + ticks[0] + " ticks");
 			Map<Item, Integer> items = CoffeeTest.items(helper);

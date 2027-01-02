@@ -495,6 +495,60 @@ public class CornMazeTest {
 		}).thenSucceed();
 	}
 
+	/** For one run: what those do who find no work in a maze with enough of it. */
+	@GameTest(maxTicks = 1300, environment = QualityOfLifeTests.DAY)
+	public void whoFindsNoWork(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		Map<Villager, List<String>> stories = new LinkedHashMap<>();
+		Map<Villager, CornMazePiece> places = new LinkedHashMap<>();
+		List<ChunkPos> chunks = new ArrayList<>();
+
+		for (int i = 0; i < 12; i++) {
+			BlockPos ground = Structures.surface(level, 55000 + 200 * i, 52005);
+			CornMazePiece maze = build(level, ground, Direction.NORTH, 11L + i % 3, new byte[SIZE * SIZE], List.of());
+			ChunkPos.rangeClosed(ChunkPos.containing(ground), 3).forEach(chunks::add);
+
+			for (int x : new int[] {Mazes.HALF - 1, Mazes.HALF + 1}) {
+				for (int side : new int[] {-1, 1}) {
+					level.setBlockAndUpdate(maze.at(x, Mazes.HALF + 2 * side).above(), Blocks.LECTERN.defaultBlockState());
+					Villager villager = put(level, EntityTypes.VILLAGER, maze.at(x, Mazes.HALF + side).above());
+					stories.put(villager, new ArrayList<>());
+					places.put(villager, maze);
+				}
+			}
+		}
+
+		chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), true));
+		Map<Villager, String> last = new HashMap<>();
+		helper.onEachTick(() -> stories.forEach((villager, story) -> {
+			BlockPos middle = places.get(villager).middle();
+			var brain = villager.getBrain();
+			String state = List.of(MemoryModuleType.JOB_SITE, MemoryModuleType.POTENTIAL_JOB_SITE).stream().map(memory -> brain.getMemory(memory).map(place -> place.pos().subtract(middle).toShortString()).orElse("-")).toList() + " "
+					+ brain.getMemory(MemoryModuleType.WALK_TARGET).map(target -> target.getTarget().currentBlockPosition().subtract(middle).toShortString()).orElse("-")
+					+ " free " + level.getPoiManager().getInRange(type -> type.is(net.minecraft.world.entity.ai.village.poi.PoiTypes.LIBRARIAN), middle, 8, net.minecraft.world.entity.ai.village.poi.PoiManager.Occupancy.HAS_SPACE).count();
+
+			if (!state.equals(last.put(villager, state))) {
+				story.add(helper.getTick() + " at " + villager.blockPosition().subtract(middle).toShortString() + " " + state);
+			}
+		}));
+		helper.startSequence().thenExecuteAfter(1200, () -> {
+			List<Villager> jobless = stories.keySet().stream().filter(villager -> !villager.getVillagerData().profession().is(VillagerProfession.LIBRARIAN)).toList();
+			System.out.println("CORN without work: " + jobless.size() + " of " + stories.size());
+
+			for (Villager villager : jobless) {
+				System.out.println("CORN the one without work: " + stories.get(villager).stream().limit(60).toList());
+				stories.forEach((other, story) -> {
+					if (other != villager && places.get(other) == places.get(villager)) {
+						System.out.println("CORN another one there: " + story.stream().limit(14).toList());
+					}
+				});
+			}
+
+			stories.keySet().forEach(Mob::discard);
+			chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
+		}).thenSucceed();
+	}
+
 	/** Nitwits never work, so only a bed keeps them there. */
 	@GameTest(maxTicks = 1300, environment = QualityOfLifeTests.DAY)
 	public void whoSleepsThereStays(GameTestHelper helper) {
