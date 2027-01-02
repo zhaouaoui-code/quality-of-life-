@@ -466,8 +466,9 @@ test("dispensers can't put bone meal on corn", async (t) => {
     }
     const left = [-2, 2].map((x) => container(t.block(x, 0, 1)).getItem(0)?.amount);
     t.log("corn", plant(t, -2, 0), "wheat", t.block(2, 0, 0).permutation.getState("growth"), "bone meal that is left", left, "on the ground", lying(t));
-    t.equal(plant(t, -2, 0), "0 air", "the corn");
-    t.ok(t.block(2, 0, 0).permutation.getState("growth") > 0, "wheat grows");
+    // The corn can have grown by itself meanwhile
+    t.equal(left[0], 5, "bone meal beside the corn");
+    t.ok(left[1] < 5 && t.block(2, 0, 0).permutation.getState("growth") > 0, "wheat grows");
 });
 
 test("bees with nectar help corn to grow", async (t) => {
