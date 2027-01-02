@@ -2,6 +2,7 @@
 # Lets the real server open a world of the last release with the newest version. Only for GitHub Actions, where the server is downloaded.
 #
 #   old-world/run.sh worlds <jar of the old version> <jar of the new one> [<jar of another mod>]
+#   old-world/run.sh client <jar of the old version> <jar of the new one>
 #   old-world/run.sh speed <jar of the old version> <jar of the new one>
 #
 # Of what the server says, only the lines of the small mod "old-world" and problems are printed.
@@ -103,6 +104,26 @@ worlds() {
 	compare_logs again control wrong:
 	serve back back "$OLD" world
 	compare_logs back control note
+}
+
+# A server makes the world, and the real game opens it. What it does there is in OldWorldPlaythroughTest.
+client() {
+	serve fill fill "$OLD" world
+	echo "== client: $(basename "$NEW") and the world \"world\""
+	(cd "$HERE/.." && PLAYTHROUGH_PART="old world" OLD_WORLD="$WORK/world" ./gradlew runProductionClientGameTest > "$LOGS/client.txt" 2>&1)
+	local status=$?
+	grep -o 'PLAYTHROUGH .*' "$LOGS/client.txt"
+	compare_logs client fill wrong:
+
+	if [ $status -ne 0 ] || ! grep -q 'PLAYTHROUGH ok: everything is still there the second time' "$LOGS/client.txt"; then
+		wrong "the game did not come to its end"
+		grep -E "^(FAILURE|\* What went wrong|> )|Exception in|Caused by" "$LOGS/client.txt" | head -12
+	fi
+
+	for picture in "$HERE"/../build/run/clientGameTest/screenshots/*.png; do
+		convert "$picture" -quality 85 "$WORK/picture.jpg"
+		base64 -w 3000 "$WORK/picture.jpg" | sed "s|^|IMG $(basename "$picture" .png) |"
+	done
 }
 
 speed() {

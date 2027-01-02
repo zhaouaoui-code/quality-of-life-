@@ -125,7 +125,7 @@ jobs:
       fail-fast: false
       matrix:
         # How fast it is and worlds that are older still only with the tag of its own
-        part: ${{ fromJSON(contains(github.event.head_commit.message, '[test old world]') && '["alone", "with villager buckets", "from 1.10.0", "speed"]' || '["alone", "with villager buckets"]') }}
+        part: ${{ fromJSON(contains(github.event.head_commit.message, '[test old world]') && '["alone", "with villager buckets", "in the real game", "from 1.10.0", "speed"]' || '["alone", "with villager buckets", "in the real game"]') }}
     env:
       # The last commits of the releases 1.10.0 and 1.11.1
       OLD_RELEASE: ${{ matrix.part == 'from 1.10.0' && 'd1204831e91eac4eaf99cc1c49f616ad4da67056' || '1d1f991ebd6dceefe5e5cd3cae311875aaf730c5' }}
@@ -154,7 +154,18 @@ jobs:
             (cd villager-buckets && try ./gradlew assemble)
             echo "MORE=$(realpath $(jar villager-buckets))" >> $GITHUB_ENV
           fi
+      - name: install display tools
+        if: ${{ matrix.part == 'in the real game' }}
+        timeout-minutes: 16
+        run: |
+          # The servers with the packages hang now and then.
+          printf 'Acquire::Retries "5";\nAcquire::http::Timeout "15";\n' | sudo tee /etc/apt/apt.conf.d/99hangs
+          for attempt in 1 2 3; do
+            sudo timeout -k 10 60 apt-get update && sudo timeout -k 10 240 apt-get install -y mesa-vulkan-drivers xvfb imagemagick && exit 0
+            sleep 5; sudo dpkg --configure -a
+          done
+          exit 1
       - name: print the checksums of the old version
         run: unzip -v "$OLD_JAR" | awk '{print "OLDSUM", $7, $8}'
       - name: open the old world
-        run: old-world/run.sh ${{ matrix.part == 'speed' && 'speed' || 'worlds' }} "$OLD_JAR" "$NEW_JAR" $MORE
+        run: old-world/run.sh ${{ matrix.part == 'speed' && 'speed' || matrix.part == 'in the real game' && 'client' || 'worlds' }} "$OLD_JAR" "$NEW_JAR" $MORE

@@ -104,7 +104,7 @@ record Snapshot(CompoundTag all) {
 		TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, entity.registryAccess());
 		entity.saveWithoutId(output);
 		CompoundTag tag = output.buildResult();
-		tag.putString("id", entity.getType().toShortString());
+		tag.putString("id", net.minecraft.world.entity.EntityType.getKey(entity.getType()).toString());
 		return tag;
 	}
 

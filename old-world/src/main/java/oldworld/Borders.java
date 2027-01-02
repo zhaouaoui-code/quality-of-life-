@@ -2,8 +2,10 @@ package oldworld;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -94,6 +96,12 @@ final class Borders {
 		});
 	}
 
+	/** From the edge of the old land to where the new thing is. */
+	static Land.Place between(Land.Place place) {
+		int middle = (place.minZ() + place.maxZ()) / 2;
+		return new Land.Place(place.name(), place.dimension(), place.maxX() - 3, middle - RADIUS, place.maxX() + DECIDED + RADIUS, middle + RADIUS);
+	}
+
 	static StructureStart start(ServerLevel level, ChunkPos pos, Structure structure) {
 		StructureStart start = level.getChunk(pos.x(), pos.z(), ChunkStatus.STRUCTURE_STARTS).getStartForStructure(structure);
 		return start == null || !start.isValid() ? null : start;
@@ -135,7 +143,9 @@ final class Borders {
 				List<String> near = places.stream().filter(other -> other.bigger(DECIDED).contains(begin)).map(Land.Place::name).toList();
 				Report.check(start != null, "\"" + place.name() + "\" is there, " + (DECIDED + 1) + " chunks away from old land", "it is missing, and this old land is too near: " + near);
 				Report.check(ours == 0, "\"" + place.name() + "\" has all its blocks", ours + " of them are different");
-				Report.note("\"" + place.name() + "\": " + blocks.size() + " other blocks differ from a world that is only new");
+				Map<String, Long> kinds = blocks.stream().collect(Collectors.groupingBy(Differences.Difference::kind, Collectors.counting()));
+				Report.note("\"" + place.name() + "\": " + blocks.size() + " blocks differ from a world that is only new, most of them "
+						+ kinds.entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed()).limit(6).toList());
 			} else {
 				int left = chunks.stream().mapToInt(pos -> count(level.getChunk(pos.x(), pos.z()))).sum();
 				Report.check(start == null, "\"" + place.name() + "\" is not there", "it begins in old land");
@@ -171,7 +181,7 @@ final class Borders {
 	}
 
 	/** Everything that begins around this place has to be whole: each chunk that it reaches into knows about it, and none of them is old. */
-	static void checkPieces(ServerLevel level, Land.Place place, int newLand, Set<ChunkPos> old, java.util.Map<String, Integer> counts) {
+	static void checkPieces(ServerLevel level, Land.Place place, int newLand, Set<ChunkPos> old, Map<String, Integer> counts) {
 		for (ChunkPos pos : place.bigger(newLand + DECIDED)) {
 			for (StructureStart start : level.getChunk(pos.x(), pos.z(), ChunkStatus.STRUCTURE_STARTS).getAllStarts().values()) {
 				Identifier id = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getKey(start.getStructure());

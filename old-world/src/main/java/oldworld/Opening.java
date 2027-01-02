@@ -223,14 +223,17 @@ final class Opening {
 		for (Land.Place place : this.places) {
 			if (place.dimension().equals("overworld") && !isHighUp(place)) {
 				Set<ChunkPos> old = oldChunks(place.dimension());
-				Land.hold(this.level, place.bigger(NEW_LAND));
-				Pictures.drawMap(this.level, place, old, NEW_LAND);
+				boolean isBeside = place.name().endsWith("beside");
+				Land.Place shown = isBeside ? Borders.between(place) : place;
+				int around = isBeside ? 0 : NEW_LAND;
+				Land.hold(this.level, shown.bigger(around));
+				Pictures.drawMap(this.level, shown, old, around);
 
 				if (place.name().startsWith("border")) {
-					Pictures.drawSlice(this.level, place, old, NEW_LAND, (place.minZ() + place.maxZ()) * 8 + 8, this.level.getMinY(), 160);
+					Pictures.drawSlice(this.level, shown, old, around, (place.minZ() + place.maxZ()) * 8 + 8, this.level.getMinY(), 160);
 				}
 
-				Land.release(this.level, place.bigger(NEW_LAND).stream().filter(pos -> !place.chunks().contains(pos)).toList());
+				Land.release(this.level, shown.bigger(around).stream().filter(pos -> !place.chunks().contains(pos)).toList());
 			}
 		}
 	}

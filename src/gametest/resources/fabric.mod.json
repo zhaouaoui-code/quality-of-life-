@@ -89,6 +89,7 @@
 			"qualityoflife.test.KatanaPlaythroughTest",
 			"qualityoflife.test.LightningPlaythroughTest",
 			"qualityoflife.test.MushroomHutPlaythroughTest",
+			"qualityoflife.test.OldWorldPlaythroughTest",
 			"qualityoflife.test.PlaythroughTest",
 			"qualityoflife.test.PurestIronBootsPlaythroughTest",
 			"qualityoflife.test.PurestIronGremlinPlaythroughTest",
