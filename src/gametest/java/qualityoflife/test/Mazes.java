@@ -144,9 +144,10 @@ final class Mazes {
 
 		for (MazePlan.Column corner : plan.corners()) {
 			BlockPos pos = maze.at(corner.x(), corner.z()).above(2);
+			boolean canStand = Structures.isFree(level, pos.above()) || Direction.Plane.HORIZONTAL.stream().map(pos::relative).anyMatch(beside -> Structures.isFree(level, beside) && !Structures.isFree(level, beside.below()));
 
-			if (level.getBlockState(pos).is(Blocks.BARREL) && Direction.Plane.HORIZONTAL.stream().map(pos::relative).anyMatch(beside -> Structures.isFree(level, beside) && !Structures.isFree(level, beside.below()))) {
-				problems.add("a villager can stand beside the barrel" + at(corner.x(), corner.z()));
+			if (level.getBlockState(pos).is(Blocks.BARREL) && canStand) {
+				problems.add("a villager can stand beside the barrel or on it" + at(corner.x(), corner.z()));
 			}
 		}
 

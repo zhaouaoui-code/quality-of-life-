@@ -361,13 +361,13 @@ public class CornMazeTest {
 		helper.succeed();
 	}
 
-	/** Fishermen work at barrels. One who has to go into the maze for that is lost. Where the room slopes, they stand higher at some of its corners. */
+	/** Fishermen work at barrels. One who has to go into the maze for that is lost. Where the room has steps, they get higher up. */
 	@GameTest(maxTicks = 700, environment = QualityOfLifeTests.DAY)
 	public void villagersDoNotWorkInIt(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		Map<Villager, String> villagers = new LinkedHashMap<>();
 		List<ChunkPos> chunks = new ArrayList<>();
-		BlockPos onTheGround = null;
+		List<CornMazePiece> mazes = new ArrayList<>();
 
 		for (Direction uphill : new Direction[] {null, Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST}) {
 			BlockPos ground = Structures.surface(level, 52800 - (uphill == null ? 0 : 200 * (uphill.get2DDataValue() + 1)), 51600);
@@ -379,29 +379,36 @@ public class CornMazeTest {
 			}
 
 			CornMazePiece maze = build(level, ground, Direction.SOUTH, 5L, heights, List.of());
+			mazes.add(maze);
 			ChunkPos.rangeClosed(ChunkPos.containing(ground), 3).forEach(chunks::add);
 
 			for (int[] place : new int[][] {{Mazes.HALF - 1, Mazes.HALF + 1}, {Mazes.HALF + 1, Mazes.HALF + 1}, {Mazes.HALF + 1, Mazes.HALF - 1}, {Mazes.HALF - 1, Mazes.HALF - 1}}) {
 				villagers.put(put(level, EntityTypes.VILLAGER, maze.at(place[0], place[1]).above()), uphill == null ? "on level land" : "where the " + uphill + " is higher");
 			}
-
-			onTheGround = maze.at(Mazes.HALF, SIZE + 6).above();
 		}
 
-		BlockPos barrel = onTheGround;
-		Villager outside = put(level, EntityTypes.VILLAGER, barrel.east(2));
+		BlockPos barrel = mazes.getLast().at(Mazes.HALF, SIZE + 6).above();
+		// There the west is higher.
+		BlockPos low = mazes.getLast().at(Mazes.HALF + 2, Mazes.HALF + 2);
+		List<Villager> workers = new ArrayList<>(List.of(put(level, EntityTypes.VILLAGER, barrel.east(2))));
 		chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), true));
 		helper.startSequence().thenExecuteAfter(300, () -> {
-			List<String> jobs = villagers.keySet().stream().filter(villager -> !villager.getVillagerData().profession().is(VillagerProfession.NONE)).map(villager -> villager.getVillagerData().profession().getRegisteredName() + " " + villagers.get(villager)).toList();
+			List<String> jobs = villagers.keySet().stream().filter(villager -> !villager.getVillagerData().profession().is(VillagerProfession.NONE)).map(villager -> villager.getVillagerData().profession().getRegisteredName() + " " + villagers.get(villager) + " at " + villager.blockPosition().toShortString()
+					+ villager.getBrain().getMemory(MemoryModuleType.JOB_SITE).map(place -> " beside " + place.pos().toShortString()).orElse("")).toList();
 			villagers.keySet().forEach(Villager::discard);
-			helper.assertTrue(jobs.isEmpty() && outside.getVillagerData().profession().is(VillagerProfession.NONE), "They work as " + jobs);
-			// The same with a barrel where they can go.
+			helper.assertTrue(jobs.isEmpty() && workers.getFirst().getVillagerData().profession().is(VillagerProfession.NONE), "They work as " + jobs);
+			// The same with barrels where they can go: on the ground, and on a bale below a step.
 			level.setBlockAndUpdate(barrel, Blocks.BARREL.defaultBlockState());
+			level.setBlockAndUpdate(low.above(), Blocks.HAY_BLOCK.defaultBlockState());
+			level.setBlockAndUpdate(low.above(2), Blocks.BARREL.defaultBlockState());
+			workers.add(put(level, EntityTypes.VILLAGER, mazes.getLast().at(Mazes.HALF + 1, Mazes.HALF + 1).above()));
 		}).thenExecuteAfter(300, () -> {
-			helper.assertTrue(outside.getVillagerData().profession().is(VillagerProfession.FISHERMAN), "Outside they work as " + outside.getVillagerData().profession().getRegisteredName() + ", so this test is worth nothing");
-			outside.discard();
+			List<String> jobs = workers.stream().map(villager -> villager.getVillagerData().profession().getRegisteredName()).toList();
+			boolean areFishermen = workers.stream().allMatch(villager -> villager.getVillagerData().profession().is(VillagerProfession.FISHERMAN));
+			workers.forEach(Villager::discard);
 			level.setBlockAndUpdate(barrel, Blocks.AIR.defaultBlockState());
 			chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
+			helper.assertTrue(areFishermen, "At barrels outside and below a step they work as " + jobs + ", so this test is worth nothing");
 		}).thenSucceed();
 	}
 
