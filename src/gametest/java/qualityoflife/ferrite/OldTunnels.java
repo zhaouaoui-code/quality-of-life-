@@ -16,16 +16,13 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 import qualityoflife.colory.CarvedCaves;
 import qualityoflife.colory.Carvers;
 
-/** TEMPORARY: as it was. The tunnels and ravines of the land. The game cuts them out of it later, so its own columns don't have them yet, but many groves have no other caves below them. */
+/** The tunnels and ravines of the land. The game cuts them out of it later, so its own columns don't have them yet, but many groves have no other caves below them. */
 final class OldTunnels {
 	/** Below this all caves are full of lava. */
 	private static final int LAVA = -54;
 
 	private final Structure.GenerationContext context;
 	private final Carvers carvers;
-	static long carveTime;
-	static long fluidTime;
-	static int fluidCount;
 
 	OldTunnels(Structure.GenerationContext context, BiomeResolver biomes) {
 		this.context = context;
@@ -38,9 +35,7 @@ final class OldTunnels {
 			return;
 		}
 
-		long time = System.nanoTime();
 		CarvedCaves holes = carvers.at(x, z);
-		carveTime += System.nanoTime() - time;
 		int lowest = 0;
 		int highest = column.length - 1;
 
@@ -56,8 +51,6 @@ final class OldTunnels {
 			return;
 		}
 
-		time = System.nanoTime();
-		fluidCount++;
 		NoiseGeneratorSettings settings = generator.generatorSettings().value();
 		Aquifer.FluidStatus lava = new Aquifer.FluidStatus(Math.min(LAVA, settings.seaLevel()), Blocks.LAVA.defaultBlockState());
 		Aquifer.FluidStatus water = new Aquifer.FluidStatus(settings.seaLevel(), settings.defaultFluid());
@@ -74,7 +67,5 @@ final class OldTunnels {
 				}
 			}
 		}
-
-		fluidTime += System.nanoTime() - time;
 	}
 }

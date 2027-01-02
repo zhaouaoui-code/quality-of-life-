@@ -47,6 +47,8 @@ final class CavePlan {
 	private final int gridZ;
 	private final int gridSize;
 	private final byte[][] columns;
+	/** How high the ground is in each of them. */
+	private final int[] grounds;
 	private final List<Room> rooms = new ArrayList<>();
 	private final List<Way> ways = new ArrayList<>();
 	private final List<Pocket> pockets;
@@ -60,6 +62,8 @@ final class CavePlan {
 	private int sizeY;
 	private int sizeZ;
 	private byte[] cells;
+	/** The ground above each column of the cells, or NaN where nobody has asked yet. */
+	private double[] above = {};
 	/** Where the spike stands, or the opening is, or the middle of the biggest room. */
 	private int showX;
 	private int showZ;
@@ -85,6 +89,20 @@ final class CavePlan {
 
 	/** @param ledges parts with a floor of their own, high up in its walls */
 	private record Room(double x, double z, double size, double high, List<Lobe> lobes, List<Lobe> ledges) {
+		/** Whether this place is in it or right beside it. */
+		boolean isAt(double atX, double atZ) {
+			double near = 1.0 + 2.5 / size;
+
+			for (Lobe lobe : lobes) {
+				// Far away nobody has to know it exactly.
+				if (isWithin(atX - lobe.x, atZ - lobe.z, near * Math.max(lobe.wide, lobe.deep) + 0.1) && lobe.outside(atX, atZ) < near) {
+					return true;
+				}
+			}
+
+			return false;
+		}
+
 		double outside(double atX, double atZ) {
 			double nearest = Double.MAX_VALUE;
 
@@ -138,7 +156,7 @@ final class CavePlan {
 	private record Pocket(int x, int z, int floor, int size) {
 	}
 
-	private CavePlan(CaveLand land, long seed, int middleX, int middleZ, double reach, int furthest, CaveLook look, byte[][] columns, int gridX, int gridZ, int gridSize) {
+	private CavePlan(CaveLand land, long seed, int middleX, int middleZ, double reach, int furthest, CaveLook look, byte[][] columns, int[] grounds, int gridX, int gridZ, int gridSize) {
 		this.land = land;
 		this.middleX = middleX;
 		this.middleZ = middleZ;
@@ -147,6 +165,7 @@ final class CavePlan {
 		this.look = look;
 		grove = land.grove(middleX, middleZ);
 		this.columns = columns;
+		this.grounds = grounds;
 		this.gridX = gridX;
 		this.gridZ = gridZ;
 		this.gridSize = gridSize;
@@ -155,13 +174,18 @@ final class CavePlan {
 		pockets = findPockets();
 	}
 
+	/** How far to each side it looks at the land, in blocks. */
+	static int around(double reach) {
+		return (int) Math.ceil(Math.max(reach + 24, NEIGHBORHOOD) / GRID) * GRID;
+	}
+
 	/**
 	 * @param reach about how far it goes to each side
 	 * @param furthest nothing of it is further away than this
 	 * @return a cave that one can walk through, or null if there is no room for one
 	 */
 	static @Nullable CavePlan make(CaveLand land, long seed, int middleX, int middleZ, double reach, int furthest, CaveLook look) {
-		int half = (int) Math.ceil(Math.max(reach + 24, NEIGHBORHOOD) / GRID);
+		int half = around(reach) / GRID;
 		int size = 2 * half + 1;
 		byte[][] columns = new byte[size * size][];
 
@@ -169,9 +193,11 @@ final class CavePlan {
 			columns[i] = land.column(middleX + (i / size - half) * GRID, middleZ + (i % size - half) * GRID);
 		}
 
+		int[] grounds = Arrays.stream(columns).mapToInt(CavePlan::ground).toArray();
+
 		// Now and then the first one has a tunnel that nobody can walk through.
 		for (int i = 0; i < TRIES; i++) {
-			CavePlan plan = new CavePlan(land, seed + i * 7919L, middleX, middleZ, reach, furthest, look, columns, middleX - half * GRID, middleZ - half * GRID, size);
+			CavePlan plan = new CavePlan(land, seed + i * 7919L, middleX, middleZ, reach, furthest, look, columns, grounds, middleX - half * GRID, middleZ - half * GRID, size);
 
 			if (plan.build()) {
 				plan.furnish();
@@ -259,8 +285,27 @@ final class CavePlan {
 		int indexZ = (int) Math.floor(partZ);
 		partX -= indexX;
 		partZ -= indexZ;
-		return (1 - partX) * ((1 - partZ) * ground(column(indexX, indexZ)) + partZ * ground(column(indexX, indexZ + 1)))
-				+ partX * ((1 - partZ) * ground(column(indexX + 1, indexZ)) + partZ * ground(column(indexX + 1, indexZ + 1)));
+		return (1 - partX) * ((1 - partZ) * gridGround(indexX, indexZ) + partZ * gridGround(indexX, indexZ + 1))
+				+ partX * ((1 - partZ) * gridGround(indexX + 1, indexZ) + partZ * gridGround(indexX + 1, indexZ + 1));
+	}
+
+	private int gridGround(int indexX, int indexZ) {
+		return grounds[Math.clamp(indexX, 0, gridSize - 1) * gridSize + Math.clamp(indexZ, 0, gridSize - 1)];
+	}
+
+	/** The same for a whole block. Those of the cave are asked for again and again. */
+	private double ground(int x, int z) {
+		int index = (x - minX) * sizeZ + z - minZ;
+
+		if (x < minX || z < minZ || z >= minZ + sizeZ || index >= above.length) {
+			return ground((double) x, (double) z);
+		}
+
+		if (Double.isNaN(above[index])) {
+			above[index] = ground((double) x, (double) z);
+		}
+
+		return above[index];
 	}
 
 	private double lowestGround(double x, double z, double around) {
@@ -643,10 +688,9 @@ final class CavePlan {
 			}
 
 			for (Room room : rooms) {
-				double apart = way.floor[i] - room.floor(way.x[i], way.z[i]);
-
-				if (Math.abs(apart) > 1.5 && apart < room.high + 2 && apart > -way.high[i] - 2 && room.outside(way.x[i], way.z[i]) < 1.0 + 2.5 / room.size) {
-					clashes++;
+				if (room.isAt(way.x[i], way.z[i])) {
+					double apart = way.floor[i] - room.floor(way.x[i], way.z[i]);
+					clashes += Math.abs(apart) > 1.5 && apart < room.high + 2 && apart > -way.high[i] - 2 ? 1 : 0;
 				}
 			}
 		}
@@ -656,7 +700,13 @@ final class CavePlan {
 
 	private static boolean cuts(Way one, int i, Way other, int j) {
 		double apart = Math.abs(one.floor[i] - other.floor[j]);
-		return apart > 1.5 && apart < Math.max(one.high[i], other.high[j]) + 2 && Math.hypot(one.x[i] - other.x[j], one.z[i] - other.z[j]) < one.wide[i] + other.wide[j] + 0.5;
+		return apart > 1.5 && apart < Math.max(one.high[i], other.high[j]) + 2 && isWithin(one.x[i] - other.x[j], one.z[i] - other.z[j], one.wide[i] + other.wide[j] + 0.5);
+	}
+
+	/** Whether the distance is less than this. To work it out exactly takes long, and is only needed if it is very near to that. */
+	private static boolean isWithin(double x, double z, double distance) {
+		double square = x * x + z * z;
+		return square < distance * distance * (1 + 1.0E-9) && Math.hypot(x, z) < distance;
 	}
 
 	private void joinCaves() {
@@ -881,6 +931,8 @@ final class CavePlan {
 		sizeY = (int) Math.ceil(highY) - minY + 1;
 		sizeZ = Math.min(middleZ + furthest, (int) Math.ceil(highZ)) - minZ + 1;
 		cells = new byte[sizeX * sizeY * sizeZ];
+		above = new double[sizeX * sizeZ];
+		Arrays.fill(above, Double.NaN);
 	}
 
 	private int cell(int x, int y, int z) {
@@ -1071,10 +1123,11 @@ final class CavePlan {
 					double stepX = way.x[i + 1] - way.x[i];
 					double stepZ = way.z[i + 1] - way.z[i];
 					double along = Math.clamp(((x - way.x[i]) * stepX + (z - way.z[i]) * stepZ) / (stepX * stepX + stepZ * stepZ + 1.0E-9), 0, 1);
-					double distance = Math.hypot(x - way.x[i] - along * stepX, z - way.z[i] - along * stepZ);
+					double awayX = x - way.x[i] - along * stepX;
+					double awayZ = z - way.z[i] - along * stepZ;
 
-					if (distance < nearest) {
-						nearest = distance;
+					if (isWithin(awayX, awayZ, nearest)) {
+						nearest = Math.hypot(awayX, awayZ);
 						place = i + along;
 					}
 				}
@@ -1100,7 +1153,7 @@ final class CavePlan {
 					double up = (y - middle) / half;
 					double away = (Math.sqrt(nearest * nearest / (wide * wide) + up * up) - 1) * wide;
 
-					if (away + rough * roughness(x, y, z) < 0 && (way.openness > 0 || y <= ground - COVER)) {
+					if ((way.openness > 0 || y <= ground - COVER) && away < 6 * rough && away + rough * roughness(x, y, z) < 0) {
 						set(x, y, z, way.openness > 0 ? CaveModel.OPEN : CaveModel.AIR);
 						top = y;
 					}
@@ -1156,54 +1209,13 @@ final class CavePlan {
 
 	/** Takes away rocks that hang in the air and holes that lead nowhere. Says if one can walk to all rooms and out of all tunnels. */
 	private boolean clean() {
-		int[] queue = new int[cells.length];
-		byte[] seen = new byte[cells.length];
-		int biggest = -1;
-		int most = 0;
+		CaveRuns runs = new CaveRuns(cells, sizeX, sizeY, sizeZ);
 
-		for (int i = 0; i < cells.length; i++) {
-			if (isHollow(i) && seen[i] == 0) {
-				int count = fill(i, true, queue, seen);
-
-				if (count > most) {
-					most = count;
-					biggest = i;
-				}
-			}
-		}
-
-		if (most < 250) {
+		if (runs.keepBiggestHole() < 250) {
 			return false;
 		}
 
-		Arrays.fill(seen, (byte) 0);
-		fill(biggest, true, queue, seen);
-
-		for (int i = 0; i < cells.length; i++) {
-			if (isHollow(i) && seen[i] == 0) {
-				cells[i] = CaveModel.LAND;
-			}
-		}
-
-		Arrays.fill(seen, (byte) 0);
-
-		// Everything that hangs together with the edge of the box is the land around.
-		for (int i = 0; i < cells.length; i++) {
-			int y = i % sizeY;
-			int z = i / sizeY % sizeZ;
-			int x = i / sizeY / sizeZ;
-
-			if ((x == 0 || y == 0 || z == 0 || x == sizeX - 1 || y == sizeY - 1 || z == sizeZ - 1) && !isHollow(i) && seen[i] == 0) {
-				fill(i, false, queue, seen);
-			}
-		}
-
-		for (int i = 0; i < cells.length; i++) {
-			if (!isHollow(i) && seen[i] == 0) {
-				cells[i] = CaveModel.AIR;
-			}
-		}
-
+		runs.dropLoose();
 		return findStart() && isWalkable();
 	}
 
@@ -1227,39 +1239,11 @@ final class CavePlan {
 	}
 
 	private boolean isHollow(int cell) {
-		return cells[cell] == CaveModel.AIR || cells[cell] == CaveModel.OPEN;
+		return isHollow(cells[cell]);
 	}
 
-	/** @return how many there are */
-	private int fill(int start, boolean hollow, int[] queue, byte[] seen) {
-		int count = 1;
-		queue[0] = start;
-		seen[start] = 1;
-		int perX = sizeY * sizeZ;
-
-		for (int i = 0; i < count; i++) {
-			int cell = queue[i];
-			int y = cell % sizeY;
-			int z = cell / sizeY % sizeZ;
-
-			for (int side = 0; side < 6; side++) {
-				int next = switch (side) {
-					case 0 -> y > 0 ? cell - 1 : -1;
-					case 1 -> y < sizeY - 1 ? cell + 1 : -1;
-					case 2 -> z > 0 ? cell - sizeY : -1;
-					case 3 -> z < sizeZ - 1 ? cell + sizeY : -1;
-					case 4 -> cell - perX;
-					default -> cell + perX;
-				};
-
-				if (next >= 0 && next < cells.length && seen[next] == 0 && isHollow(next) == hollow) {
-					seen[next] = 1;
-					queue[count++] = next;
-				}
-			}
-		}
-
-		return count;
+	static boolean isHollow(byte kind) {
+		return kind == CaveModel.AIR || kind == CaveModel.OPEN;
 	}
 
 	private int floorBelow(int x, int y, int z) {
@@ -1355,10 +1339,22 @@ final class CavePlan {
 	/** How many blocks of rock one sees in the whole cave. */
 	private int walls() {
 		int walls = 0;
+		boolean[] seen = new boolean[cells.length];
 
 		for (int i = 0; i < cells.length; i++) {
-			if (!isHollow(i) && touchesAir(x(i), y(i), z(i))) {
-				walls++;
+			if (!isHollow(i)) {
+				continue;
+			}
+
+			for (int[] side : SIDES) {
+				int x = x(i) + side[0];
+				int y = y(i) + side[1];
+				int z = z(i) + side[2];
+
+				if (isInside(x, y, z) && !isHollow(cell(x, y, z)) && !seen[cell(x, y, z)]) {
+					seen[cell(x, y, z)] = true;
+					walls++;
+				}
 			}
 		}
 
@@ -1398,8 +1394,8 @@ final class CavePlan {
 
 		for (Way way : ways) {
 			for (int i = 0; i < way.length(); i++) {
-				if (Math.abs(way.floor[i] - y) < 5) {
-					nearest = Math.min(nearest, Math.hypot(way.x[i] - x, way.z[i] - z));
+				if (Math.abs(way.floor[i] - y) < 5 && isWithin(way.x[i] - x, way.z[i] - z, nearest)) {
+					nearest = Math.hypot(way.x[i] - x, way.z[i] - z);
 				}
 			}
 		}
@@ -1749,16 +1745,32 @@ final class CavePlan {
 
 	/** Moss and petals on the floor where the light of the sky falls in. */
 	private void grow() {
+		if (look != CaveLook.OPENING) {
+			return;
+		}
+
+		// Where the sky falls in, and how far away from a place that is.
+		boolean[] open = new boolean[sizeX * sizeZ];
+		double[] away = new double[169];
+
+		for (int i = 0; i < open.length; i++) {
+			open[i] = isBelowSky(minX + i / sizeZ, minZ + i % sizeZ);
+		}
+
+		for (int i = 0; i < away.length; i++) {
+			away[i] = Math.hypot(i / 13 - 6, i % 13 - 6);
+		}
+
 		for (int x = minX; x < minX + sizeX; x++) {
 			for (int z = minZ; z < minZ + sizeZ; z++) {
 				double nearest = 7;
 
 				for (int i = 0; i < 169; i++) {
-					int atX = x + i / 13 - 6;
-					int atZ = z + i % 13 - 6;
+					int atX = x + i / 13 - 6 - minX;
+					int atZ = z + i % 13 - 6 - minZ;
 
-					if (Math.hypot(atX - x, atZ - z) < nearest && get(atX, (int) Math.round(ground(atX, atZ)) + 1, atZ) == CaveModel.OPEN) {
-						nearest = Math.hypot(atX - x, atZ - z);
+					if (away[i] < nearest && atX >= 0 && atZ >= 0 && atX < sizeX && atZ < sizeZ && open[atX * sizeZ + atZ]) {
+						nearest = away[i];
 					}
 				}
 
@@ -1769,10 +1781,15 @@ final class CavePlan {
 
 					if (noise.grain(x, 1, z) < 0.55) {
 						set(x, floor, z, CaveModel.PETALS);
+						open[(x - minX) * sizeZ + z - minZ] = isBelowSky(x, z);
 					}
 				}
 			}
 		}
+	}
+
+	private boolean isBelowSky(int x, int z) {
+		return get(x, (int) Math.round(ground(x, z)) + 1, z) == CaveModel.OPEN;
 	}
 
 	/** A bit of thermite that sticks out of the grass above the first room, and below it a thin vein down to the roof of that room. */

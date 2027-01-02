@@ -23,6 +23,7 @@ import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.StructureTags;
 import net.minecraft.world.Difficulty;
@@ -35,6 +36,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
+import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.phys.Vec3;
@@ -128,23 +130,24 @@ public class CornMazePlaythroughTest extends Playthrough {
 		}
 	}
 
+	private static NoiseBasedChunkGenerator land(ServerLevel level, long seed, ResourceKey<NoiseGeneratorSettings> settings) {
+		return (NoiseBasedChunkGenerator) Structures.World.of(level, settings, Structures.World.overworld(level, seed).generator().getBiomeSource(), seed).generator();
+	}
+
 	private void measureTimes() {
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
 			this.world = singleplayer;
 			context.waitTicks(100);
-			server(level -> System.out.println("PLAYTHROUGH measured: the game asks in this order " + level.getChunkSource().getGeneratorState().possibleStructureSets().stream().map(set -> set.unwrapKey().orElseThrow().identifier().toString()).toList()));
+			server(level -> MazeTimes.order(level, land(level, 1L, NoiseGeneratorSettings.OVERWORLD)));
 
-			for (long seed : new long[] {1, 42, 1111112}) {
-				step("times in " + seed, () -> server(level -> {
-					NoiseBasedChunkGenerator generator = (NoiseBasedChunkGenerator) Structures.World.overworld(level, seed).generator();
-					List<ChunkPos> places = new ArrayList<>(MazeTimes.phases(level, generator, seed));
-					places.addAll(CaveTimes.phases(level, generator, seed));
-					CaveTimes.columns(level, generator, seed, places.stream().map(chunk -> new int[] {chunk.getMiddleBlockX(), chunk.getMiddleBlockZ()}).toList());
+			for (long seed : new long[] {1L, 42L, 20261231L, -5L, 777L, 123456789L}) {
+				step("land in " + seed, () -> server(level -> {
+					CaveTimes.columns(level, land(level, seed, NoiseGeneratorSettings.OVERWORLD), seed, 60, "the overworld");
+					CaveTimes.columns(level, land(level, seed, NoiseGeneratorSettings.AMPLIFIED), seed, 20, "amplified land");
+					CaveTimes.columns(level, land(level, seed, NoiseGeneratorSettings.LARGE_BIOMES), seed, 20, "land with large biomes");
 				}));
-			}
-
-			for (long seed : new long[] {1, 42, 1111112, 7, 8, 9}) {
-				step("the same in " + seed, () -> server(level -> CaveTimes.compare(level, (NoiseBasedChunkGenerator) Structures.World.overworld(level, seed).generator(), seed, 60)));
+				step("mazes in " + seed, () -> server(level -> MazeTimes.compare(level, land(level, seed, NoiseGeneratorSettings.OVERWORLD), seed, 12, seed != 777L)));
+				step("caves in " + seed, () -> server(level -> CaveTimes.compare(level, land(level, seed, NoiseGeneratorSettings.OVERWORLD), seed, 400, 12)));
 			}
 		}
 

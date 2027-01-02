@@ -39,6 +39,7 @@ import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStruct
 import org.jspecify.annotations.Nullable;
 
 import qualityoflife.building.Findable;
+import qualityoflife.building.LandColumns;
 
 /** The caves below cherry groves and pale gardens. The game asks for one in many chunks, and {@link CaveSites} chooses which of them get it. */
 public class FerriteCaveStructure extends Structure implements Findable {
@@ -129,14 +130,18 @@ public class FerriteCaveStructure extends Structure implements Findable {
 	}
 
 	/** Small ones more often than large ones, and large ones only below large groves. */
-	private static Optional<FerriteCavePiece> dig(Land land, long seed, BlockPos middle, CaveSites.Site site) {
+	private Optional<FerriteCavePiece> dig(Land land, long seed, BlockPos middle, CaveSites.Site site) {
 		Random random = new Random(seed);
 		double largest = Math.min(LARGEST, 10 + 13 * site.inland());
 		double reach = SMALLEST + (largest - SMALLEST) * Math.pow(random.nextDouble(), 1.4);
 		double dice = random.nextDouble();
 		CaveLook look = dice < 0.26 ? CaveLook.OPENING : dice < 0.77 ? CaveLook.SPIKE : CaveLook.HIDDEN;
-		CavePlan plan = CavePlan.make(land, seed, middle.getX(), middle.getZ(), reach, furthest(site.distanceToStart()), look);
-		return Optional.ofNullable(plan).map(cave -> new FerriteCavePiece(cave, seed, CaveLand.BOTTOM + land.column(cave.showX(), cave.showZ()).length));
+		int around = CavePlan.around(reach);
+
+		try (Ground ground = new Ground(land, new BoundingBox(middle.getX() - around, CaveLand.BOTTOM, middle.getZ() - around, middle.getX() + around, CaveLand.BOTTOM, middle.getZ() + around))) {
+			CavePlan plan = CavePlan.make(ground, seed, middle.getX(), middle.getZ(), reach, furthest(site.distanceToStart()), look);
+			return Optional.ofNullable(plan).map(cave -> new FerriteCavePiece(cave, seed, CaveLand.BOTTOM + ground.column(cave.showX(), cave.showZ()).length));
+		}
 	}
 
 	/** The place command allows every biome. Then the cave has to be right here. */
@@ -170,11 +175,10 @@ public class FerriteCaveStructure extends Structure implements Findable {
 	}
 
 	/** The world as the generator would build it. Nothing here loads or needs a chunk. */
-	final class Land implements CaveSites.Land, CaveLand {
+	final class Land implements CaveSites.Land {
 		private final GenerationContext context;
 		private final @Nullable RandomSpreadStructurePlacement placement;
 		private final BiomeResolver biomes;
-		private final Tunnels tunnels;
 		private final int biomeHeight;
 
 		Land(GenerationContext context, @Nullable RandomSpreadStructurePlacement placement) {
@@ -183,7 +187,6 @@ public class FerriteCaveStructure extends Structure implements Findable {
 			// The one of the context is made for the surroundings of a single chunk.
 			biomes = context.biomeSource().createUncachedResolver(context.randomState());
 			biomeHeight = biomeHeight(context.chunkGenerator(), context.heightAccessor());
-			tunnels = new Tunnels(context, biomes);
 		}
 
 		@Override
@@ -196,8 +199,7 @@ public class FerriteCaveStructure extends Structure implements Findable {
 			return grove(chunkX * 16 + 8, chunkZ * 16 + 8);
 		}
 
-		@Override
-		public @Nullable CaveGrove grove(int x, int z) {
+		private @Nullable CaveGrove grove(int x, int z) {
 			Holder<Biome> biome = biomes.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(biomeHeight), QuartPos.fromBlock(z));
 			return placement != null && !biomes().contains(biome) ? null : biome.is(Biomes.PALE_GARDEN) ? CaveGrove.PALE : CaveGrove.CHERRY;
 		}
@@ -219,11 +221,17 @@ public class FerriteCaveStructure extends Structure implements Findable {
 
 		/** Also a little further away from the middle, and no lake above it. */
 		private boolean isHigh(int chunkX, int chunkZ) {
-			for (int i = 0; i < 9; i += 2) {
-				byte[] column = columnWithoutTunnels(chunkX * 16 + 8 + (i / 3 - 1) * 12, chunkZ * 16 + 8 + (i % 3 - 1) * 12);
+			int middleX = chunkX * 16 + 8;
+			int middleZ = chunkZ * 16 + 8;
 
-				if (column.length + BOTTOM < LOWEST_GROUND || column[column.length - 1] == FLUID) {
-					return false;
+			try (LandColumns columns = new LandColumns(context, new BoundingBox(middleX - 12, LOWEST_GROUND - 1, middleZ - 12, middleX + 12, LOWEST_GROUND - 1, middleZ + 12))) {
+				for (int i = 0; i < 9; i += 2) {
+					NoiseColumn column = columns.column(middleX + (i / 3 - 1) * 12, middleZ + (i % 3 - 1) * 12);
+					int top = top(context, column, LOWEST_GROUND - 1);
+
+					if (top < LOWEST_GROUND - 1 || !column.getBlock(top).getFluidState().isEmpty()) {
+						return false;
+					}
 				}
 			}
 
@@ -233,12 +241,16 @@ public class FerriteCaveStructure extends Structure implements Findable {
 		/** Whether there may be a building above it, such as a village. It is enough that the game asks for one in the right biome. */
 		private boolean hasNeighbor(ChunkPos chunk) {
 			return context.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).listElements().anyMatch(set -> set.value().placement() instanceof RandomSpreadStructurePlacement other
-					&& isNear(other, chunk, isVillage(set) ? VILLAGE_DISTANCE : OTHER_DISTANCE, start -> isAbove(set.value(), start)));
+					&& set.value().structures().stream().anyMatch(entry -> isOnTheGround(entry.structure().value())) && isNear(other, chunk, isVillage(set) ? VILLAGE_DISTANCE : OTHER_DISTANCE, start -> isAbove(set.value(), start)));
 		}
 
 		private boolean isAbove(StructureSet set, ChunkPos start) {
 			Holder<Biome> biome = biomes.getNoiseBiome(QuartPos.fromBlock(start.getMiddleBlockX()), QuartPos.fromBlock(biomeHeight), QuartPos.fromBlock(start.getMiddleBlockZ()));
-			return set.structures().stream().map(entry -> entry.structure().value()).anyMatch(other -> other.step() == GenerationStep.Decoration.SURFACE_STRUCTURES && other.biomes().contains(biome));
+			return set.structures().stream().map(entry -> entry.structure().value()).anyMatch(other -> isOnTheGround(other) && other.biomes().contains(biome));
+		}
+
+		private static boolean isOnTheGround(Structure structure) {
+			return structure.step() == GenerationStep.Decoration.SURFACE_STRUCTURES;
 		}
 
 		private static boolean isVillage(Holder<StructureSet> set) {
@@ -260,10 +272,51 @@ public class FerriteCaveStructure extends Structure implements Findable {
 
 			return false;
 		}
+	}
+
+	/** The highest block that isn't air, or the one below the lowest if there is none. */
+	private static int top(GenerationContext context, NoiseColumn column, int lowest) {
+		int top = context.heightAccessor().getMaxY();
+
+		while (top >= lowest && column.getBlock(top).isAir()) {
+			top--;
+		}
+
+		return top;
+	}
+
+	/** What there is in the land around the middle of a cave. */
+	final class Ground implements CaveLand, AutoCloseable {
+		private final Land land;
+		private final LandColumns columns;
+		private final Tunnels tunnels;
+
+		Ground(Land land, BoundingBox area) {
+			this.land = land;
+			columns = new LandColumns(land.context, area);
+			tunnels = new Tunnels(land.context, land.biomes, columns);
+		}
+
+		@Override
+		public void close() {
+			columns.close();
+		}
+
+		@Override
+		public @Nullable CaveGrove grove(int x, int z) {
+			return land.grove(x, z);
+		}
 
 		@Override
 		public byte[] column(int x, int z) {
-			byte[] column = columnWithoutTunnels(x, z);
+			NoiseColumn blocks = columns.column(x, z);
+			byte[] column = new byte[top(land.context, blocks, BOTTOM) + 1 - BOTTOM];
+
+			for (int i = 0; i < column.length; i++) {
+				BlockState state = blocks.getBlock(BOTTOM + i);
+				column[i] = state.isAir() ? AIR : state.getFluidState().isEmpty() ? ROCK : FLUID;
+			}
+
 			tunnels.cut(x, z, column);
 			int length = column.length;
 
@@ -272,24 +325,6 @@ public class FerriteCaveStructure extends Structure implements Findable {
 			}
 
 			return length == column.length ? column : Arrays.copyOf(column, length);
-		}
-
-		private byte[] columnWithoutTunnels(int x, int z) {
-			NoiseColumn blocks = context.chunkGenerator().getBaseColumn(x, z, context.heightAccessor(), context.randomState());
-			int top = context.heightAccessor().getMaxY();
-
-			while (top >= BOTTOM && blocks.getBlock(top).isAir()) {
-				top--;
-			}
-
-			byte[] column = new byte[Math.max(0, top + 1 - BOTTOM)];
-
-			for (int i = 0; i < column.length; i++) {
-				BlockState state = blocks.getBlock(BOTTOM + i);
-				column[i] = state.isAir() ? AIR : state.getFluidState().isEmpty() ? ROCK : FLUID;
-			}
-
-			return column;
 		}
 	}
 }

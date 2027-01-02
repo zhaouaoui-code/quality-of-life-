@@ -48,21 +48,10 @@ import org.jspecify.annotations.Nullable;
 import qualityoflife.building.Findable;
 
 /**
- * Corn mazes stand beside villages of plains and forests. They start in the same chunk as the village. Nobody there knows yet where
+ * TEMPORARY: as it was, only to be compared. Corn mazes stand beside villages of plains and forests. They start in the same chunk as the village. Nobody there knows yet where
  * its houses will be, but the game always comes to the same result, so this works out the village once more and looks for level land beside it.
  */
-/** TEMPORARY: the search as it was, only to be measured and compared. */
 public class OldCornMazeStructure extends Structure implements Findable {
-	static long villageTime;
-	static long heightTime;
-	static int heightCount;
-	static int placeCount;
-	static int lookCount;
-	static int neighborCount;
-	static long biomeTime;
-	static long neighborTime;
-	static long placesTime;
-
 	public static final MapCodec<OldCornMazeStructure> CODEC = simpleCodec(OldCornMazeStructure::new);
 
 	private static final int SALT = 1120;
@@ -95,6 +84,10 @@ public class OldCornMazeStructure extends Structure implements Findable {
 
 	/** What is known about the chunks of each world that were asked, because to work out a village takes long. The keys are weak, so that closed worlds are forgotten. */
 	private final Map<RandomState, Map<ChunkPos, Optional<CornMazePiece>>> mazes = new MapMaker().weakKeys().makeMap();
+
+	/** For the picture of the land that the other ways to look are tried out on. */
+	static List<int[]> lastPlaces = List.of();
+	static boolean isPicture;
 
 	public OldCornMazeStructure(StructureSettings settings) {
 		super(settings);
@@ -131,10 +124,7 @@ public class OldCornMazeStructure extends Structure implements Findable {
 
 	/** Every village with level land beside it has one. That is about two of three. */
 	Optional<CornMazePiece> findMaze(GenerationContext context) {
-		long time = System.nanoTime();
-		Optional<List<StructurePiece>> pieces = findVillage(context);
-		villageTime += System.nanoTime() - time;
-		return pieces.flatMap(village -> new Search(context, village, random(context)).find());
+		return findVillage(context).flatMap(village -> new Search(context, village, random(context)).find());
 	}
 
 	private static RandomSource random(GenerationContext context) {
@@ -149,7 +139,7 @@ public class OldCornMazeStructure extends Structure implements Findable {
 	}
 
 	/** What the village of this chunk is made of, if there is one and it is of the right kind. The game throws the same dice to choose the kind. */
-	static Optional<List<StructurePiece>> findVillage(GenerationContext context) {
+	private static Optional<List<StructurePiece>> findVillage(GenerationContext context) {
 		List<StructureSet.StructureSelectionEntry> kinds = new ArrayList<>(context.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).get(BuiltinStructureSets.VILLAGES).map(set -> set.value().structures()).orElse(List.of()));
 		WorldgenRandom random = new WorldgenRandom(new LegacyRandomSource(0L));
 		random.setLargeFeatureSeed(context.seed(), context.chunkPos().x(), context.chunkPos().z());
@@ -220,17 +210,11 @@ public class OldCornMazeStructure extends Structure implements Findable {
 		private Optional<CornMazePiece> find() {
 			Land best = null;
 
-			long start = System.nanoTime();
-			List<Place> places = findPlaces();
-			placesTime += System.nanoTime() - start;
-			placeCount += places.size();
-
-			for (Place place : places) {
+			for (Place place : findPlaces()) {
 				if (best != null && place.distance >= best.cost()) {
 					break;
 				}
 
-				lookCount++;
 				Land land = look(place);
 				best = land != null && (best == null || land.cost() < best.cost()) ? land : best;
 			}
@@ -262,6 +246,7 @@ public class OldCornMazeStructure extends Structure implements Findable {
 			}
 
 			places.sort(Comparator.comparingInt(Place::distance).thenComparingInt(Place::x).thenComparingInt(Place::z));
+			lastPlaces = places.stream().map(place -> new int[] {place.x, place.z, place.distance, isPicture && isRightBiome(place) ? 1 : 0, isPicture && hasNeighbor(new ChunkPos(place.x >> 4, place.z >> 4)) ? 1 : 0}).toList();
 			return places;
 		}
 
@@ -299,20 +284,7 @@ public class OldCornMazeStructure extends Structure implements Findable {
 				}
 			}
 
-			long start = System.nanoTime();
-			boolean isRight = isRightBiome(place);
-			biomeTime += System.nanoTime() - start;
-
-			if (!isRight) {
-				return null;
-			}
-
-			start = System.nanoTime();
-			boolean hasOther = hasNeighbor(new ChunkPos(place.x >> 4, place.z >> 4));
-			neighborTime += System.nanoTime() - start;
-			neighborCount++;
-
-			if (hasOther) {
+			if (!isRightBiome(place) || hasNeighbor(new ChunkPos(place.x >> 4, place.z >> 4))) {
 				return null;
 			}
 
@@ -338,13 +310,7 @@ public class OldCornMazeStructure extends Structure implements Findable {
 		}
 
 		private int height(int x, int z) {
-			return heights.computeIfAbsent(ChunkPos.pack(x, z), key -> {
-				long time = System.nanoTime();
-				int height = context.chunkGenerator().getFirstOccupiedHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, context.heightAccessor(), context.randomState());
-				heightTime += System.nanoTime() - time;
-				heightCount++;
-				return height;
-			});
+			return heights.computeIfAbsent(ChunkPos.pack(x, z), key -> context.chunkGenerator().getFirstOccupiedHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, context.heightAccessor(), context.randomState()));
 		}
 
 		/** Each place with what is around it, which takes single bumps away. */
