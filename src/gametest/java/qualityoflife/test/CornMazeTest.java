@@ -544,7 +544,7 @@ public class CornMazeTest {
 	public void nobodyIsLedOverAField(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		Map<Boolean, List<Mob>> mobs = new LinkedHashMap<>();
-		Map<Mob, Vec3> before = new HashMap<>();
+		Set<Mob> led = new HashSet<>();
 		List<ChunkPos> chunks = new ArrayList<>();
 
 		for (boolean isCut : new boolean[] {false, true}) {
@@ -562,17 +562,17 @@ public class CornMazeTest {
 
 			ChunkPos.rangeClosed(ChunkPos.containing(ground), 3).forEach(chunks::add);
 			mobs.put(isCut, putIdle(level, maze));
-			mobs.get(isCut).forEach(mob -> before.put(mob, mob.position()));
 		}
 
 		chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), true));
-		helper.startSequence().thenExecuteAfter(200, () -> {
-			Map<Boolean, List<String>> led = new LinkedHashMap<>();
-			mobs.forEach((isCut, all) -> led.put(isCut, all.stream().filter(mob -> isLed(mob) || mob.position().distanceTo(before.get(mob)) > 1.0).map(mob -> mob.getType().toShortString()).toList()));
-			before.keySet().forEach(Mob::discard);
+		// They want nothing of their own, so whoever gets a way has it from the guide. Animals of this land may push them about.
+		helper.startSequence().thenExecuteFor(200, () -> mobs.values().stream().flatMap(List::stream).filter(mob -> isLed(mob) || mob.getNavigation().isInProgress()).forEach(led::add)).thenExecute(() -> {
+			Map<Boolean, List<String>> names = new LinkedHashMap<>();
+			mobs.forEach((isCut, all) -> names.put(isCut, all.stream().filter(led::contains).map(mob -> mob.getType().toShortString()).toList()));
+			mobs.values().forEach(all -> all.forEach(Mob::discard));
 			chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
-			helper.assertTrue(led.get(false).size() == 3, "Of those in a maze without ears only these are led: " + led.get(false));
-			helper.assertTrue(led.get(true).isEmpty(), "On the field where the maze was these are led: " + led.get(true));
+			helper.assertTrue(names.get(false).size() == 3, "Of those in a maze without ears only these are led: " + names.get(false));
+			helper.assertTrue(names.get(true).isEmpty(), "On the field where the maze was these are led: " + names.get(true));
 		}).thenSucceed();
 	}
 
