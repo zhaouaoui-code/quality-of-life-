@@ -48,15 +48,30 @@ async function offer(t, player, entity, item, amount = 3) {
     return player.interactWithEntity(entity);
 }
 
-/** A player comes close, feeds a saplinger, and steps back again. */
-async function feed(t, player, saplinger, treat = "carrot") {
-    const { x, y, z } = saplinger.location;
-    const back = player.location;
-    player.teleport({ x, y, z: z + 4 }, { facingLocation: saplinger.location });
-    await offer(t, player, saplinger, treat);
-    await t.wait(1);
-    player.teleport(back);
-    return t.until(() => !saplinger.isValid, 200, `${saplinger.isValid && saplinger.typeId} takes the treat`);
+/** The last one that is being fed. */
+let turn = Promise.resolve();
+
+/** Waits until nobody else is fed. Thinking out a plant takes long on a slow machine, and the tests ask how long one saplinger needs, not many at once. */
+function inTurn(action) {
+    const result = turn.then(action);
+    turn = result.catch(() => undefined);
+    return result;
+}
+
+/** A player comes close, feeds a saplinger, and steps back again. ready: what has to be done right before. */
+function feed(t, player, saplinger, treat = "carrot", ready = () => {}) {
+    const at = saplinger.location;
+    return inTurn(async () => {
+        const back = player.location;
+        // It may have walked away meanwhile
+        saplinger.teleport(at);
+        ready();
+        player.teleport({ x: at.x, y: at.y, z: at.z + 4 }, { facingLocation: at });
+        await offer(t, player, saplinger, treat);
+        await t.wait(1);
+        player.teleport(back);
+        return t.until(() => !saplinger.isValid, 200, `${saplinger.isValid && saplinger.typeId} takes the treat`);
+    });
 }
 
 /** Waits until a plant has not changed for a while. */
@@ -162,19 +177,23 @@ test("they need the right ground and room", async (t) => {
     await refuses(t.spawn("quality_of_life:oak_saplinger", 0, 0, 0), "carrot", "below a roof");
     t.equal(t.count(-1, 4, -1, 1, 4, 1, "minecraft:glass"), 9, "glass");
     t.fill(-1, 4, -1, 1, 4, 1, "minecraft:air");
-    const oak = t.spawn("quality_of_life:oak_saplinger", 0, 0, 0);
-    await offer(t, player, oak, "carrot");
-    await t.until(() => !oak.isValid, 100, "it grows once there is room");
+    await inTurn(async () => {
+        const oak = t.spawn("quality_of_life:oak_saplinger", 0, 0, 0);
+        await offer(t, player, oak, "carrot");
+        await t.until(() => !oak.isValid, 100, "it grows once there is room");
+    });
 });
 
 test("a square is found beside the saplinger", async (t) => {
     const player = t.player(0, 0, 5);
     t.fill(-4, -1, -4, 4, -1, 4, "minecraft:stone");
     t.fill(-1, -1, 0, 0, -1, 1, "minecraft:dirt");
-    const spruce = t.spawn("quality_of_life:spruce_saplinger", 0, 0, 0);
-    await t.wait(5);
-    await offer(t, player, spruce, "carrot");
-    await t.until(() => !spruce.isValid, 100, "it grows");
+    await inTurn(async () => {
+        const spruce = t.spawn("quality_of_life:spruce_saplinger", 0, 0, 0);
+        await t.wait(5);
+        await offer(t, player, spruce, "carrot");
+        await t.until(() => !spruce.isValid, 100, "it grows");
+    });
     await t.wait(20);
     t.equal(t.count(-1, 0, 0, 0, 2, 1, "minecraft:spruce_log"), 12, "logs of the trunk");
 });
@@ -221,29 +240,33 @@ test("adventurers and spectators feed nobody", async (t) => {
 
 test("whoever puts the treat away still pays, and nobody pays twice", async (t) => {
     const player = t.player(0, 0, 3);
-    const oak = plant(t, "oak");
-    await t.wait(5);
-    await offer(t, player, oak, "carrot");
-    await t.wait(1);
-    player.interactWithEntity(oak);
-    player.selectedSlotIndex = 4;
-    t.ok(oak.isValid, "it is still thinking");
-    await t.until(() => !oak.isValid, 100, "it takes the treat");
+    await inTurn(async () => {
+        const oak = plant(t, "oak");
+        await t.wait(5);
+        await offer(t, player, oak, "carrot");
+        await t.wait(1);
+        player.interactWithEntity(oak);
+        player.selectedSlotIndex = 4;
+        t.ok(oak.isValid, "it is still thinking");
+        await t.until(() => !oak.isValid, 100, "it takes the treat");
+    });
     await t.wait(10);
     t.equal(t.carried(player, "minecraft:carrot"), 2, "carrots");
 });
 
 test("two at once", async (t) => {
     const players = [t.player(-3, 0, 4), t.player(3, 0, 4)];
-    const two = [plant(t, "birch", -3), plant(t, "poplar", 3)];
-    await t.wait(5);
-    for (const [i, player] of players.entries()) {
-        t.hold(player, "minecraft:carrot", 3);
-        player.lookAtEntity(two[i]);
-    }
-    await t.wait(3);
-    for (const [i, player] of players.entries()) player.interactWithEntity(two[i]);
-    await t.until(() => two.every((one) => !one.isValid), 200, "both grow");
+    await inTurn(async () => {
+        const two = [plant(t, "birch", -3), plant(t, "poplar", 3)];
+        await t.wait(5);
+        for (const [i, player] of players.entries()) {
+            t.hold(player, "minecraft:carrot", 3);
+            player.lookAtEntity(two[i]);
+        }
+        await t.wait(3);
+        for (const [i, player] of players.entries()) player.interactWithEntity(two[i]);
+        await t.until(() => two.every((one) => !one.isValid), 200, "both grow");
+    });
     for (const player of players) player.teleport(t.at(0, 0, 14));
     await grown(t);
     const { found } = census(t);
@@ -315,8 +338,10 @@ test("its lead comes back", async (t) => {
     player.getComponent("minecraft:inventory").container.clearAll();
     leash.leashTo(player);
     await t.wait(5);
-    await offer(t, player, oak, "carrot");
-    await t.until(() => !oak.isValid, 100, "it eats on the lead too");
+    await inTurn(async () => {
+        await offer(t, player, oak, "carrot");
+        await t.until(() => !oak.isValid, 100, "it eats on the lead too");
+    });
     await t.wait(10);
     t.equal(t.carried(player, "minecraft:lead"), 1, "leads in the inventory");
     t.equal(t.dropped("minecraft:lead"), 0, "leads on the ground");
@@ -332,7 +357,8 @@ for (const kind of Object.keys(KINDS)) {
         // Simulated players come into the world at the corner of a block.
         for (const player of players) player.teleport({ x: player.location.x + 0.5, y: player.location.y, z: player.location.z + 0.5 });
         await t.wait(5);
-        await feed(t, feeder, saplinger, KINDS[kind].treat);
+        const at = cow.location;
+        await feed(t, feeder, saplinger, KINDS[kind].treat, () => cow.teleport(at));
         await t.wait(160);
         const before = census(t).all;
         for (const one of [...players, cow]) {

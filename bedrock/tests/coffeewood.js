@@ -1244,6 +1244,43 @@ test("leaves fall when the trunk is gone, and not before", async (t) => {
     t.equal(t.block(0, 0, -3).typeId, LEAVES, "leaves that a player put down");
 }, { ticks: 1600 });
 
+test("the crown of a huge tree falls without slowing anything down", async (t) => {
+    const cost = (note = "") => system.sendScriptEvent("quality_of_life:coffeewood_cost", note);
+    const crown = (x) => t.count(x - 7, 0, -7, x + 7, 15, 7, LEAVES);
+    // All leaves that the log in the middle can hold
+    for (const x of [-20, 20]) {
+        for (let dx = -6; dx <= 6; dx++) for (let dy = -6; dy <= 6; dy++) for (let dz = -6; dz <= 6; dz++) if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) <= 6) t.set(x + dx, 7 + dy, dz, LEAVES, { [`${Q}natural`]: true });
+        t.set(x, 7, 0, LOG);
+    }
+    const all = crown(-20);
+    await t.wait(2);
+    cost();
+    // Somebody takes some leaves from the edge, so that the others look whether they still have a log
+    for (const x of [-20, 20]) for (let y = 11; y <= 13; y++) t.set(x, y, 0, "minecraft:air");
+    await t.wait(950);
+    cost("leaves at a log, 950 ticks");
+    t.equal([-20, 20].map(crown).join(), [all - 3, all - 3].join(), "leaves that a log holds");
+    t.set(-20, 7, 0, "minecraft:air");
+    let longest = 0;
+    for (let i = 0; i < 950; i++) {
+        const before = Date.now();
+        await t.wait(1);
+        longest = Math.max(longest, Date.now() - before);
+    }
+    cost(`${all - 3} leaves without a log, 950 ticks`);
+    t.log("longest tick", longest, "ms,", t.dropped(BERRIES), "berries,", t.entities("minecraft:item").length, "heaps");
+    t.equal(crown(-20), 0, "leaves without a log");
+    sweep(t);
+    // And everything at once
+    t.dimension.createExplosion(t.at(20.5, 7.5, 0.5), 6, { breaksBlocks: true });
+    await t.wait(3);
+    cost(`an explosion that left ${crown(20)} leaves`);
+    await t.wait(950);
+    cost("what was left of them, 950 ticks");
+    t.equal(crown(20), 0, "leaves after the explosion");
+    sweep(t);
+}, { ticks: 4000, alone: true });
+
 test("leaves that hold on to another tree fall when that is gone too", async (t) => {
     plant(t, 0, 0);
     t.fill(2, 0, 0, 2, 3, 0, "minecraft:oak_log");
