@@ -81,6 +81,7 @@ class Reader {
  */
 export function* readCells(dimension, land, { air, rock, strange, rocks, kinds }) {
     const reader = new Reader(dimension, land), plain = { excludeTypes: [...rocks, "minecraft:air"] }, natural = { excludeTypes: [...rocks, ...kinds.flatMap(([, types]) => types), "minecraft:air"] };
+    const diag = {};
     for (let x = 0; x < land.wide; x += SECTION) {
         for (let z = 0; z < land.deep; z += SECTION) {
             for (let low = 0, next = 0; low < land.high; low = next) {
@@ -91,7 +92,16 @@ export function* readCells(dimension, land, { air, rock, strange, rocks, kinds }
                 if (!dimension.containsBlock(volume, plain, true)) continue;
                 for (const [kind, includeTypes] of kinds) if (dimension.containsBlock(volume, { includeTypes }, true)) yield* reader.mark(box, { includeTypes }, kind);
                 if (dimension.containsBlock(volume, natural, true)) yield* reader.mark(box, natural, strange);
+                if (dimension.containsBlock(volume, natural, true)) {
+                    let n = 0;
+                    const all = dimension.getBlocks(volume, natural, true), count = all.getCapacity(), every = Math.ceil(count / 20);
+                    for (const at of all.getBlockLocationIterator()) if (n++ % every === 0) {
+                        const { typeId } = dimension.getBlock(at);
+                        diag[typeId] = (diag[typeId] ?? 0) + every;
+                    }
+                }
             }
         }
     }
+    console.info(`[STRANGE] ${land.from.x} ${land.from.z} ${JSON.stringify(Object.entries(diag).sort((a, b) => b[1] - a[1]).slice(0, 30))}`);
 }
