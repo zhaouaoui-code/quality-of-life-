@@ -16,16 +16,25 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.MangrovePropaguleBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.Vec3;
 
 import qualityoflife.coffee.CoffeeWood;
 import qualityoflife.sapling.GrowingPlant;
+import qualityoflife.sapling.Saplinger;
 import qualityoflife.sapling.SaplingerType;
+import qualityoflife.sapling.Saplingers;
 
 /** The trees that mangrove, acacia and coffee saplingers turn into, each on ground of its own. */
 public class WarmTreesTest {
@@ -147,6 +156,35 @@ public class WarmTreesTest {
 		}
 
 		clear(level, base);
+		helper.succeed();
+	}
+
+	/** A saplinger that follows a carrot walks over the lily pads of its swamp. */
+	@GameTest(environment = QualityOfLifeTests.ALONE, maxTicks = 200)
+	public void mangrovesGrowFromALilyPad(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos base = helper.absolutePos(BlockPos.ZERO).above(150);
+		Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+		player.snapTo(Vec3.atBottomCenterOf(base.offset(AROUND, 2, 0)));
+
+		for (int depth = 1; depth <= 2; depth++) {
+			swamp(level, base, depth, 0.0);
+			litter(level, base, depth);
+			Saplinger saplinger = Saplingers.TYPES.get(SaplingerType.MANGROVE).create(level, EntitySpawnReason.COMMAND);
+			saplinger.snapTo(Vec3.atBottomCenterOf(base.above(depth)).add(0.0, 0.1, 0.0));
+			level.addFreshEntity(saplinger);
+			player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.CARROT, 2));
+			player.interactOn(saplinger, InteractionHand.MAIN_HAND, Vec3.ZERO);
+			helper.assertTrue(player.getMainHandItem().getCount() == 1 && saplinger.isRemoved(), "It does not grow from a lily pad on water " + depth + " deep");
+			GrowingPlant.finishAll();
+
+			for (int y = 0; y <= depth; y++) {
+				helper.assertTrue(level.getBlockState(base.above(y)).is(Blocks.MANGROVE_ROOTS), level.getBlockState(base.above(y)) + " in place of its trunk");
+			}
+
+			clear(level, base);
+		}
+
 		helper.succeed();
 	}
 
