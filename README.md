@@ -646,9 +646,20 @@ Put the jar in your `mods` folder with [Fabric Loader](https://fabricmc.net/use/
 [Fabric API](https://modrinth.com/mod/fabric-api) is required. In multiplayer, the server and every
 player need the mod.
 
+### Worlds from an older version
+
+Put the new jar in the place of the old one and open your world. Everything is still there: chests, armor with its names
+and enchantments, mobs on leads, and hammers that were in the air. Land that you have seen stays as it is. Coffee trees grow
+right behind it, and the first cafés, ferrite caves, Colories and corn mazes come about 200 blocks further out.
+
+Copy your world before you do that, because there is no way back: an older version doesn't know the new blocks, items and
+creatures, and they are gone when you open the world with it.
+
 ## Building
 
 Needs Java 25. `./gradlew build` puts the jar in `build/libs/` and runs the in-game tests.
 `./gradlew runProductionClientGameTest` plays through the features in a real client and saves screenshots to
 `build/run/clientGameTest/screenshots/`. The part with the barista needs the jar of Villagers and Buckets, which
 `./gradlew assemble` builds in the folder `villager-buckets`: add `-PwithMod=<jar>`.
+The folder `old-world` has a small mod that fills a world with the last release and checks it with the new version, and measures how
+fast both are. It runs on GitHub when the commit message has `[test old world]` in it. See `old-world/run.sh`.

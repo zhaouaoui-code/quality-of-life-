@@ -176,12 +176,16 @@ public class OldWorldPlaythroughTest extends Playthrough {
 		}
 	}
 
+	/** The floors above them make it dark there. */
 	private void photographCreatures() {
-		for (int i = 0; i < 3; i++) {
-			photograph("old-world-creatures-" + i, new Vec3(22 + i * 42, LOWEST_FLOOR + 5.5, 40), new Vec3(22 + i * 42, LOWEST_FLOOR, 24));
+		command("effect give @p minecraft:night_vision infinite 0 true");
+
+		for (int i = 0; i < 4; i++) {
+			photograph("old-world-creatures-" + i, new Vec3(16 + i * 32, LOWEST_FLOOR + 5.5, 34), new Vec3(16 + i * 32, LOWEST_FLOOR, 22));
 		}
 
-		photograph("old-world-villagers", new Vec3(80, LOWEST_FLOOR + 13.5, 19), new Vec3(80, LOWEST_FLOOR + 8, 4));
+		photograph("old-world-villagers", new Vec3(104, LOWEST_FLOOR + 12, 15), new Vec3(104, LOWEST_FLOOR + 9, 3));
+		command("effect clear @p minecraft:night_vision");
 	}
 
 	private void photographArmor() {

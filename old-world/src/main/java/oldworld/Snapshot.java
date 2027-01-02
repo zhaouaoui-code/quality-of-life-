@@ -168,6 +168,10 @@ record Snapshot(CompoundTag all) {
 		return differences;
 	}
 
+	List<Differences.Difference> compareBlocks(Snapshot later) {
+		return compareChunks(later).stream().filter(difference -> difference.kind().startsWith("block ")).toList();
+	}
+
 	/** Block by block, because the same blocks can be written down in different ways. */
 	private static void compareBlocks(String chunk, ListTag before, ListTag after, List<Differences.Difference> differences) {
 		Map<Integer, CompoundTag> old = byHeight(before);

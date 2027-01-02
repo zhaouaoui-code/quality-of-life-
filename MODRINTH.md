@@ -334,6 +334,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - New: corn. It makes 12 kernels, which you can plant. Corn stalks with shears or Silk Touch let you build a maze of your own.
 - New: butter, 4 out of a milk bucket in the crafting grid.
 - New: popcorn, made of 8 kernels around an empty bundle and then popped in a furnace, a smoker or on a campfire, plain or with butter. You get the bundle back when you eat it.
+- Worlds from older versions keep everything. Land that you have seen stays as it is, coffee trees grow right behind it, and the first new buildings and caves come about 200 blocks further out. Copy your world before you update: an older version throws away all blocks and items that it doesn't know, so there is no way back.
 
 ## Changelog for 1.11.1
 

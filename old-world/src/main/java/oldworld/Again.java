@@ -41,10 +41,12 @@ final class Again {
 		}
 	}
 
-	/** The game itself does that, whatever mods there are. It also doesn't save a chunk once more only because something in it waits for its next tick. */
+	/** The game itself does that, whatever mods there are. Water and lava begin to flow when a chunk is loaded, and it isn't saved once more only because something in it waits for its next tick. */
 	private static boolean isUsual(Differences.Difference difference) {
+		boolean isGame = !(difference.before() + difference.after()).contains(Goods.MOD);
+
 		try {
-			return difference.kind().endsWith("_ticks[].t") || Files.readAllLines(OldWorld.FILES.resolve(Opening.USUAL)).contains(difference.kind());
+			return difference.kind().endsWith("_ticks[].t") || isGame && difference.kind().endsWith("_ticks[]") || Files.readAllLines(OldWorld.FILES.resolve(Opening.USUAL)).contains(difference.kind());
 		} catch (IOException problem) {
 			throw new UncheckedIOException(problem);
 		}

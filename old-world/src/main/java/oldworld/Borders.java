@@ -1,15 +1,18 @@
 package oldworld;
 
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
@@ -91,6 +94,14 @@ final class Borders {
 		}
 
 		steps.then("write", () -> {
+			// The second time in another new world. Chunks that are made at the same time also reach into each other in another order.
+			if (Files.exists(OldWorld.FILES.resolve(SCOUTED))) {
+				CompoundTag first = Snapshot.read(OldWorld.FILES.resolve(SCOUTED)).all();
+				first.keySet().forEach(title -> Report.note("\"" + title + "\": " + describe(new Snapshot(first.getCompoundOrEmpty(title)).compareBlocks(new Snapshot(scouted.getCompoundOrEmpty(title))))
+						+ " between two worlds that are both only new"));
+				return;
+			}
+
 			Land.write(OldWorld.FILES.resolve(Fill.BORDERS), places);
 			new Snapshot(scouted).write(OldWorld.FILES.resolve(SCOUTED));
 		});
@@ -134,7 +145,7 @@ final class Borders {
 			StructureStart start = start(level, new ChunkPos(found.getIntOr("x", 0), found.getIntOr("z", 0)), structure);
 			Snapshot mixed = Snapshot.empty();
 			chunks.forEach(pos -> mixed.addChunk(level, pos));
-			List<Differences.Difference> blocks = fresh.compareChunks(mixed).stream().filter(difference -> difference.kind().startsWith("block ")).toList();
+			List<Differences.Difference> blocks = fresh.compareBlocks(mixed);
 			long ours = blocks.stream().filter(difference -> difference.before().contains(Goods.MOD)).count();
 			Set<ChunkPos> old = place.chunks();
 
@@ -143,15 +154,18 @@ final class Borders {
 				List<String> near = places.stream().filter(other -> other.bigger(DECIDED).contains(begin)).map(Land.Place::name).toList();
 				Report.check(start != null, "\"" + place.name() + "\" is there, " + (DECIDED + 1) + " chunks away from old land", "it is missing, and this old land is too near: " + near);
 				Report.check(ours == 0, "\"" + place.name() + "\" has all its blocks", ours + " of them are different");
-				Map<String, Long> kinds = blocks.stream().collect(Collectors.groupingBy(Differences.Difference::kind, Collectors.counting()));
-				Report.note("\"" + place.name() + "\": " + blocks.size() + " blocks differ from a world that is only new, most of them "
-						+ kinds.entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed()).limit(6).toList());
+				Report.note("\"" + place.name() + "\": " + describe(blocks) + " to a world that is only new");
 			} else {
-				int left = chunks.stream().mapToInt(pos -> count(level.getChunk(pos.x(), pos.z()))).sum();
+				int left = chunks.stream().mapToInt(pos -> count(level.getChunk(pos.x(), pos.z())).values().stream().mapToInt(Integer::intValue).sum()).sum();
 				Report.check(start == null, "\"" + place.name() + "\" is not there", "it begins in old land");
 				Report.note("\"" + place.name() + "\": " + chunks.stream().filter(old::contains).count() + " of its " + chunks.size() + " chunks are old, and " + left + " blocks of the mod are in them");
 			}
 		}
+	}
+
+	private static String describe(List<Differences.Difference> blocks) {
+		Map<String, Long> kinds = blocks.stream().map(difference -> difference.before().replaceAll(".*\"(minecraft:\\w+)\".*", "$1")).collect(Collectors.groupingBy(name -> name, Collectors.counting()));
+		return blocks.size() + " different blocks, before " + kinds.entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed()).limit(6).toList();
 	}
 
 	private static ChunkPos chunk(String key) {
@@ -159,25 +173,27 @@ final class Borders {
 		return new ChunkPos(Integer.parseInt(words[1]), Integer.parseInt(words[2]));
 	}
 
-	/** How many blocks of the mod are in this chunk. */
-	static int count(ChunkAccess chunk) {
-		int count = 0;
+	/** The blocks of the mod in this chunk, and how many there are of each. */
+	static Map<String, Integer> count(ChunkAccess chunk) {
+		Map<String, Integer> counts = new TreeMap<>();
 
 		for (LevelChunkSection section : chunk.getSections()) {
-			if (section.maybeHas(Borders::isOurs)) {
+			if (section.maybeHas(state -> Goods.isOurs(id(state)))) {
 				for (BlockPos pos : BlockPos.betweenClosed(0, 0, 0, 15, 15, 15)) {
-					if (isOurs(section.getBlockState(pos.getX(), pos.getY(), pos.getZ()))) {
-						count++;
+					Identifier id = id(section.getBlockState(pos.getX(), pos.getY(), pos.getZ()));
+
+					if (Goods.isOurs(id)) {
+						counts.merge(id.getPath(), 1, Integer::sum);
 					}
 				}
 			}
 		}
 
-		return count;
+		return counts;
 	}
 
-	private static boolean isOurs(BlockState state) {
-		return Goods.isOurs(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()));
+	private static Identifier id(BlockState state) {
+		return BuiltInRegistries.BLOCK.getKey(state.getBlock());
 	}
 
 	/** Everything that begins around this place has to be whole: each chunk that it reaches into knows about it, and none of them is old. */

@@ -89,6 +89,7 @@ compare_logs() {
 
 worlds() {
 	serve scout scout "$NEW" fresh
+	serve scout-again scout "$NEW" other
 	serve fill fill "$OLD" world
 	problems fill | grep -m 10 -E "$OURS" | while read -r line; do echo "PLAYTHROUGH note in the log of fill: ${line:0:400}"; done
 	cp -r "$WORK/world" "$WORK/copy"

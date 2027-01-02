@@ -189,6 +189,7 @@ final class Opening {
 	/** Goes on around all old land, and looks whether anything reaches into it. */
 	private void makeNewLand() {
 		Map<String, Integer> counts = new TreeMap<>();
+		Map<String, Integer> blocks = new TreeMap<>();
 
 		for (Land.Place place : this.places) {
 			if (isHighUp(place)) {
@@ -202,10 +203,10 @@ final class Opening {
 			Report.note("new land around \"" + place.name() + "\": " + (all.size() - place.chunks().size()) + " chunks in " + (System.nanoTime() - start) / 1_000_000 + " ms");
 			Set<ChunkPos> old = oldChunks(place.dimension());
 			Borders.checkPieces(level, place, NEW_LAND, old, counts);
-			counts.merge("blocks of the mod", all.stream().filter(pos -> !old.contains(pos)).mapToInt(pos -> Borders.count(level.getChunk(pos.x(), pos.z()))).sum(), Integer::sum);
+			all.stream().filter(pos -> !old.contains(pos)).forEach(pos -> Borders.count(level.getChunk(pos.x(), pos.z())).forEach((block, count) -> blocks.merge(block, count, Integer::sum)));
 		}
 
-		Report.measured("new land has " + counts);
+		Report.measured("new land has " + counts + " with these blocks of the mod: " + blocks);
 		Snapshot around = Snapshot.empty();
 		Fill.addLand(this.server, this.places, around);
 		around.write(file("around", this.isNew));
@@ -305,8 +306,9 @@ final class Opening {
 		}
 
 		for (int z = 4; z < 60; z += 8) {
-			BlockPos end = Fill.ARENA.offset(88, 1, z);
-			Report.check(!Goods.isOurs(BuiltInRegistries.BLOCK.getKey(this.level.getBlockState(end).getBlock())), "the fuse " + z + " burned on until its end", "there is " + this.level.getBlockState(end));
+			// Flames may still be there.
+			String end = BuiltInRegistries.BLOCK.getKey(this.level.getBlockState(Fill.ARENA.offset(88, 1, z)).getBlock()).getPath();
+			Report.check(!end.endsWith("_tnt") && !end.equals("gunpowder_fuse"), "the fuse " + z + " burned on until its end", "there is " + end);
 		}
 
 		Snapshot later = Snapshot.empty();
