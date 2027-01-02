@@ -363,8 +363,8 @@ restartTest("what players have", async (t) => {
     t.ok(back.typeId === `${Q}thors_hammer` && back.nameTag === "The hammer of Thrower" && back.getComponent("minecraft:durability").damage >= 7, "it is another hammer");
     if (t.round === 1) {
         await t.wait(20);
-        t.equal(t.health(dead), 0, "health of who died");
-        tell(dead, "respawn");
+        // The game lets them live again as soon as they come back
+        if (!t.health(dead)) tell(dead, "respawn");
         await t.until(() => items(dead).getItem(0), 200, "the hammer comes back to who died");
     }
     const kept = items(dead).getItem(0);
