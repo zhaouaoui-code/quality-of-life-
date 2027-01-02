@@ -300,7 +300,10 @@ function belongings(player) {
     for (const [slot, text] of Object.entries(chest ? contents(chest) : {})) all[`ender ${slot}`] = text;
     return all;
 }
-const BAGS = ["Bag1", "Bag2", "Bag3", "Bag4", "Bag5", "Bag6"];
+/** Whether the version of the add-on that runs is the new one. */
+const isNew = () => ItemTypes.get(`${Q}coffee_berries`) !== undefined;
+const speedOf = (name) => find(name).getComponent("minecraft:movement").currentValue;
+const BAGS = ["Bag1", "Bag2", "Bag3", "Bag4", "Bag5", "Bag6"], ALLOYS = ["swift", "fireproof", "leaping", "aether", "sea", "swift"];
 restartTest("what players have", async (t) => {
     // Each item, used for a while, in the inventory of somebody
     const stacks = ownItems().map((type) => stacksOf(type)[1]);
@@ -309,7 +312,7 @@ restartTest("what players have", async (t) => {
         const player = find(name);
         player.teleport(t.at(i * 2 - 4, 0, 0));
         stacks.slice(i * 36, i * 36 + 36).forEach((stack, slot) => items(player).setItem(slot, stack));
-        for (const [slot, piece] of [["Head", "helmet"], ["Chest", "chestplate"], ["Legs", "leggings"], ["Feet", "boots"]]) t.wear(player, slot, stacksOf(`${Q}${["swift", "fireproof", "leaping", "aether", "sea", "swift"][i]}_netherite_${piece}`)[1]);
+        for (const [slot, piece] of [["Head", "helmet"], ["Chest", "chestplate"], ["Legs", "leggings"], ["Feet", "boots"]]) t.wear(player, slot, stacksOf(`${Q}${ALLOYS[i]}_netherite_${piece}`)[1]);
         t.wear(player, "Offhand", stacksOf(`${Q}shuriken_pouch`)[1]);
         const chest = player.getComponent("minecraft:ender_inventory")?.container;
         for (let slot = 0; chest && slot < 27; slot++) chest.setItem(slot, stacks[(i * 27 + slot) % stacks.length]);
@@ -332,7 +335,6 @@ restartTest("what players have", async (t) => {
     dead.kill();
     await t.together();
     await t.wait(10);
-    write("speed", BAGS.map((name) => find(name).getComponent("minecraft:movement").currentValue));
     write("belongings", Object.fromEntries(BAGS.map((name) => [name, belongings(find(name))])));
     t.log("in their ender chests", Object.keys(belongings(find(BAGS[0]))).filter((name) => name.startsWith("ender")).length, "the thrower has", contents(items(thrower)), "the dead one", contents(items(dead)));
     const inTheAir = () => t.dimension.getEntities({ type: `${Q}thors_hammer` }).length, seen = [];
@@ -347,13 +349,14 @@ restartTest("what players have", async (t) => {
     t.log("hammers in the air", flying, contents(items(thrower)));
     return { flying, ids: [...BAGS, "Thrower", "Dead"].map((name) => find(name).id) };
 }, async (t, before) => {
-    const all = read("belongings"), speed = read("speed");
+    const all = read("belongings");
     await come(t, [...BAGS, "Thrower", "Dead"]);
     for (const [i, name] of BAGS.entries()) {
         const player = find(name);
         t.equal(player.id, before.ids[i], `${name} is somebody else`);
         same(t, all[name], belongings(player), `things of ${name}`);
-        t.near(player.getComponent("minecraft:movement").currentValue, speed[i], 0.001, `how fast ${name} is`);
+        // The old version can make them faster when they come back
+        if (isNew()) t.near(speedOf(name), ALLOYS[i] === "swift" ? 0.11 : 0.1, 0.0002, `how fast ${name} is`);
     }
     const thrower = find("Thrower"), dead = find("Dead");
     await t.until(() => items(thrower).getItem(0), 60, "the hammer that was in the air is back");
@@ -373,9 +376,6 @@ restartTest("what players have", async (t) => {
     return { ...before, flying: 0 };
 }, { times: 2, ticks: 4800 });
 
-/** Whether the version of the add-on that runs is the new one. */
-const isNew = () => ItemTypes.get(`${Q}coffee_berries`) !== undefined;
-const speedOf = (name) => find(name).getComponent("minecraft:movement").currentValue;
 const speeds = (names) => names.map((name) => `${name} ${speedOf(name).toFixed(5)}`).join(", ");
 const SWIFT = `${Q}swift_iron_chestplate`, COMERS = ["Comer1", "Comer2", "Comer3", "Comer4"];
 /**

@@ -31,7 +31,8 @@ IDS = {"bp": "6f3c1a52-7d0e-4b7c-9a53-0a4f5de1b001", "bp_data": "6f3c1a52-7d0e-4
 
 
 def manifests():
-    about = "Alloys for armor, living mushrooms, a mushroom boss, ore gremlins, Thor's Hammer, dynamite and more."
+    # The version stands there as well, so that one can tell it from an older one in the settings of a world
+    about = f"Version {'.'.join(map(str, VERSION))}. Alloys for armor, living mushrooms, a mushroom boss, ore gremlins, Thor's Hammer, dynamite and more."
     extra = {"authors": ["zhaouaoui-code"], "license": "MIT", "product_type": "addon"}
     bp = {"format_version": 2,
           "header": {"name": NAME, "description": about, "uuid": IDS["bp"], "version": VERSION, "min_engine_version": ENGINE},

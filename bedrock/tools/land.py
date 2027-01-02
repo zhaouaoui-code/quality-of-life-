@@ -2,6 +2,7 @@
 
     python3 bedrock/tools/land.py <folder db of the older copy> <folder db of the world>
 """
+import os
 import re
 import struct
 import sys
@@ -14,9 +15,11 @@ import numpy as np
 SUBCHUNK, BLOCK_ENTITIES, FINISHED = 47, 49, 54
 # What the game does by itself in a world that is open for a while: grass spreads and dies, and water, lava, sand and plants come and go. Everything else is the work of somebody.
 SOIL = r"grass_block|dirt|grass_path|farmland|podzol|mycelium"
-COMES_AND_GOES = (r"air|(flowing_)?(water|lava)|(red_)?sand|gravel|(small|medium|large)_amethyst_bud|amethyst_cluster|(brown|red)_mushroom|(short|tall)_grass|(large_)?fern|deadbush|glow_lichen|snow_layer"
+COMES_AND_GOES = (r"air|(flowing_)?(water|lava)|(red_)?sand|gravel|(small|medium|large)_amethyst_bud|amethyst_cluster|(brown|red)_mushroom|(short|tall)_grass|(large_)?fern|deadbush|glow_lichen|snow_layer|fire|pointed_dripstone"
                   r"|vine|cave_vines\w*|seagrass|kelp|reeds|cactus|bamboo|sweet_berry_bush|wheat|carrots|potatoes|beetroot")
-BY_ITSELF = re.compile(rf"minecraft:({SOIL}) minecraft:({SOIL})|minecraft:({COMES_AND_GOES}) minecraft:({COMES_AND_GOES})")
+BY_ITSELF = re.compile(rf"minecraft:({SOIL}) minecraft:({SOIL})|minecraft:({COMES_AND_GOES}) minecraft:({COMES_AND_GOES})|minecraft:(flowing_)?(water|lava) minecraft:(obsidian|cobblestone|stone)")
+# And these only change their states: plants grow, leaves look whether they have to fall, bees bring honey, and villagers open doors and sleep.
+CHANGES = re.compile(rf"minecraft:({SOIL}|{COMES_AND_GOES}|\w*leaves\w*|bee_nest|big_dripleaf|\w+_door|bed)")
 
 
 def varint(data, at):
@@ -168,6 +171,9 @@ def boxes(data):
     while at < len(data):
         size, = struct.unpack_from("<H", data, at + 1)
         found, at = skip(data, at + 3 + size, 10)
+        # Items that can be put down also say which block that gives, and that is so for the hammer since 1.12.0
+        for item in found.get("Items", []):
+            item.pop("Block", None)
         # Those that nobody has opened yet only know what they will have
         if inside := {key: value for key, value in found.items() if key in ("Items", "LootTable", "LootTableSeed")}:
             all[tuple(struct.unpack("<i", bytes.fromhex(found[axis]))[0] for axis in "xyz")] = f"{found['id']} {inside}"
@@ -222,7 +228,10 @@ def compare(before, after):
     for name in done - lost:
         kept, now = boxes(had.get(name, b"")), boxes(has.get(name, b""))
         count += len(kept)
-        other += [f"{place}: {text} -> {now.get(place)}" for place, text in kept.items() if now.get(place) != text]
+        for place, text in kept.items():
+            if (here := now.get(place, "nothing")) != text:
+                same = len(os.path.commonprefix([text, here]))
+                other.append(f"{place}: {text[max(same - 60, 0):same + 240]} -> {here[max(same - 60, 0):same + 240]}")
     return len(done), len(lost), changes, states, first, count, other
 
 
@@ -234,7 +243,8 @@ def report(before, after):
     for (a, b), often in (changes + states).most_common(80):
         print(f"  {often} {a} -> {b}, first at {first[a, b]}")
     wrong = [f"{often} blocks of the old land changed from {a} to {b}, first at {first[a, b]}" for (a, b), often in changes.items() if not BY_ITSELF.fullmatch(f"{a} {b}")]
-    return wrong + [f"Something else is in what stands at {line[:600]}" for line in other] + ([f"{lost} chunks of the old land are lost"] if lost else [])
+    wrong += [f"{often} blocks of the old land changed from {a} to {b}, first at {first[a, b]}" for (a, b), often in states.items() if not CHANGES.fullmatch(a.split()[0])]
+    return wrong + [f"Something else is in what stands at {line}" for line in other] + ([f"{lost} chunks of the old land are lost"] if lost else [])
 
 
 if __name__ == "__main__":

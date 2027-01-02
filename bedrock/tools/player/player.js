@@ -56,14 +56,18 @@ client.on("spawn", () => {
     loaded(undefined);
     setInterval(() => {
         if (client.status === 0) return;
-        const still = { x: 0, z: 0 }, does = ["block_breaking_delay_enabled"];
+        const still = { x: 0, z: 0 }, ahead = { x: 0, z: runs ? 1 : 0 }, does = ["block_breaking_delay_enabled"];
         if (isMoved) does.push("handled_teleport");
-        if (runs) does.push("sprint_down", "sprinting");
+        // In a circle, and the server says where that leads
+        if (runs) {
+            does.push("up", "sprint_down", "sprinting");
+            yaw = (yaw + 20) % 360;
+        }
         if (runs !== wasRunning) does.push(runs ? "start_sprinting" : "stop_sprinting");
         client.write("player_auth_input", {
-            pitch, yaw, position, move_vector: still, head_yaw: yaw, input_data: does, input_mode: "mouse", play_mode: "screen", interaction_model: "crosshair",
+            pitch, yaw, position, move_vector: ahead, head_yaw: yaw, input_data: does, input_mode: "mouse", play_mode: "screen", interaction_model: "crosshair",
             interact_rotation: still, tick: tick++, delta: NONE, transaction: undefined, item_stack_request: undefined, block_action: undefined, vehicle_rotation: undefined, predicted_vehicle: undefined,
-            analogue_move_vector: still, camera_orientation: { x: 0, y: 0, z: 1 }, raw_move_vector: still,
+            analogue_move_vector: ahead, camera_orientation: { x: 0, y: 0, z: 1 }, raw_move_vector: ahead,
         });
         [isMoved, wasRunning] = [false, runs];
     }, 50);

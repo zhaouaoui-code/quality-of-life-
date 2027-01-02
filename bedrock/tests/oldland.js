@@ -70,7 +70,7 @@ const WAYS = {
 const MARK = "minecraft:glass", TOUCHED = Object.entries(LANDS).filter(([name]) => name !== UNTOUCHED).map(([, land]) => land);
 const MARKS = TOUCHED.flatMap(chunksOf).map(({ x, z }) => ({ x: x + 8, y: -58, z: z + 8 }));
 /** And a chest in each piece, which tools/land.py looks into. */
-const CHESTS = TOUCHED.map(({ x, z }) => ({ x: x + 9, y: -58, z: z + 8 })), THINGS = [["minecraft:diamond", 5], [`${Q}obsidian_shuriken`, 7], [`${Q}thors_hammer`, 1], ["minecraft:bread", 64]];
+const CHESTS = TOUCHED.map(({ x, z }) => ({ x: x + 9, y: -58, z: z + 8 })), THINGS = [["minecraft:diamond", 5], [`${Q}obsidian_shuriken`, 3], [`${Q}thors_hammer`, 1], ["minecraft:bread", 64]];
 /** What a whole cafe has. */
 const CAFE = { coffee_planks: 79, coffee_slab: 63, coffee_door: 2, french_press: 1, barista: 1 };
 /** How much of a cafe is around a place. */

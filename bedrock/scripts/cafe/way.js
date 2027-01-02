@@ -6,7 +6,7 @@ addCommand({
     biomes: ["minecraft:savanna", "minecraft:savanna_plateau"],
     placement: { spacing: 20, separation: 8, salt: 51873320n },
     // The place in front of its counter, in line with the door
-    middle: { x: 5, z: 3 },
+    middle: { x: 6, z: 4 },
     reach: 5,
     // Its floor and terrace, its walls, its roof, its awning, and the front above that
     marks: [

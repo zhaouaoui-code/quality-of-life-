@@ -27,8 +27,14 @@ LOG_ENDS = {"y": "up", "x": "west", "z": "north"}
 
 
 def corners():
+    """The lowest and the highest place of the structures.
+
+    The game turns them around the corner of a chunk, so their first rows can lie in the chunks beside it. Nothing is in these rows, so that the whole cafe is in one chunk:
+    that is either new, or land that was there before, and no cafe is cut at the edge of old land.
+    """
     places = [block["pos"] for block in PLAN["blocks"]]
-    return [min(place[axis] for place in places) for axis in range(3)], [max(place[axis] for place in places) for axis in range(3)]
+    low, high = [min(place[axis] for place in places) for axis in range(3)], [max(place[axis] for place in places) for axis in range(3)]
+    return [low[0] - 1, low[1], low[2] - 1], high
 
 
 def sign(text):
@@ -87,9 +93,9 @@ def structure():
     """The cafe. Its floor is the lowest layer. All of the room around it is empty, and next to the floor the land stays as it is."""
     low, high = corners()
     made = Structure([high[axis] - low[axis] + 1 for axis in range(3)])
-    for x in range(made.size[0]):
+    for x in range(1, made.size[0]):
         for y in range(1, made.size[1]):
-            for z in range(made.size[2]):
+            for z in range(1, made.size[2]):
                 made.put(x, y, z, "air")
     for block in PLAN["blocks"]:
         made.put(*(block["pos"][axis] - low[axis] for axis in range(3)), *in_bedrock(block))

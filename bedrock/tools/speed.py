@@ -1,6 +1,7 @@
 """Measures how fast the game is with an older release and with this version: a player who travels through new land, ten who stand in different places, and ten who ride in ten directions.
 
 server.py does this for tests that have the lines "// release: <commit of the release>" and "// speed: compare". Every time it is the same world without any land, and each version is the first one once, because a machine gets slower or faster while it works.
+With "// speed: again" the older release makes the land first, and every time it is a copy of that world: the first part of the test makes it, and the second one is measured.
 """
 import json
 import os
@@ -16,6 +17,10 @@ ORDER = ("old", "new", "new", "old")
 # What the game itself has in server.properties. The other tests are more patient.
 WATCHDOG = {"script-watchdog-hang-threshold": 10000, "script-watchdog-spike-threshold": 100, "script-watchdog-slow-threshold": 10, "script-watchdog-memory-warning": 100}
 SECONDS = os.sysconf("SC_CLK_TCK")
+# What is measured, and how many times as much as with the older release the processor may work then. New land has more in it now, and old land should cost next to nothing.
+PARTS = {"compare": {"travel": 2, "standing": 3, "ten directions": 3}, "again": {"at home": 1.5, "there": 1.5, "back": 1.3}}
+# How long a tick may take, in milliseconds. And how many seconds of work don't matter, and how often the game may warn that scripts are slow.
+LONGEST, ANYWAY, WARNINGS = 250, 2, {"compare": 20, "again": 0}
 
 
 def worked(process):
@@ -31,7 +36,7 @@ def play(server, name, players, profiled=False):
     start = time.time()
     process, work = bedrock.Server(server), {}
     players.watch(process)
-    for part in ("travel", "standing", "ten directions"):
+    for part in PARTS[bedrock.asked_for("speed")]:
         if process.wait(f"MARK. {part} begins|TESTS DONE", 300):
             begin, since = worked(process.process), time.time()
             if profiled:
@@ -84,6 +89,34 @@ def show_parts(server, part):
         file.unlink()
 
 
+def too_slow(which, lines, kind):
+    """What the new version may not do, in the lines of one run: take long for a tick, be warned of by the game, or make mistakes."""
+    wrong = []
+    for line in lines:
+        if found := re.search(r"SPEED ([a-z ]+) (\{.*\})", line):
+            part, times = found.group(1), json.loads(found.group(2))
+            if times["longest"][0] > LONGEST or times["seconds"] > times["ticks"] / 20 * 1.02:
+                wrong.append(f"{which}, {part}: {times['ticks']} ticks took {times['seconds']} seconds, the longest one {times['longest'][0]} ms")
+    warnings = [line for line in lines if "[Watchdog]" in line]
+    if len(warnings) > WARNINGS[kind]:
+        wrong.append(f"{which}: {len(warnings)} warnings, such as {warnings[0]}")
+    return wrong + [f"{which}: {line}" for line in lines if "FAIL" in line or "[TEST]" not in line and "[Watchdog]" not in line and bedrock.BAD.search(line) and not bedrock.IGNORED.search(line)]
+
+
+def too_much_work(results, kind):
+    """In which parts the processor works too much with the new version, compared to the older one. Each has done all of them twice."""
+    wrong = []
+    for part, times in PARTS[kind].items():
+        if any(part not in took for _, took in results):
+            wrong.append(f"{part}: it was not measured every time")
+            continue
+        old, new = (sum(took[part]["processor"] for which, took in results if which == name) for name in ("old", "new"))
+        print(f"SPEED {part}: the processor works {old:.1f} seconds with the older release and {new:.1f} with the new one, {new / old:.2f} times as much")
+        if new > old * times + ANYWAY * ORDER.count("new"):
+            wrong.append(f"{part}: the processor works {new:.1f} seconds instead of {old:.1f}")
+    return wrong
+
+
 def run(server, commit):
     work = server.parent / "speed"
     shutil.rmtree(work, ignore_errors=True)
@@ -91,9 +124,16 @@ def run(server, commit):
     file = server / "server.properties"
     text = re.sub(r"(?m)^script-watchdog.*\n", "", file.read_text())
     file.write_text(text + "".join(f"{key}={value}\n" for key, value in WATCHDOG.items()))
+    kind, wrong, lines, results, players = bedrock.asked_for("speed"), [], [], [], oldworld.Players()
+    if kind == "again":
+        lists = oldworld.put_in(server, addons["old"])
+        oldworld.put_tests(server, lists)
+        oldworld.activate(server / "worlds/test", lists)
+        wrong, goes_on = oldworld.open_world(server, f"{addons['old'].stem} makes the land", players, lines)
+        if not goes_on:
+            return wrong + ["There is no old land"], lines
     shutil.copytree(server / "worlds/test", work / "world")
-    wrong, lines, results, players = [], [], [], oldworld.Players()
-    for i, which in enumerate((*ORDER, "new")):
+    for i, which in enumerate((*ORDER, "new") if kind == "compare" else ORDER):
         shutil.rmtree(server / "worlds/test")
         shutil.copytree(work / "world", server / "worlds/test")
         lists = oldworld.put_in(server, addons[which])
@@ -103,7 +143,8 @@ def run(server, commit):
         said, took = play(server, f"{i + 1}: {addons[which].stem}{' with the profiler' if profiled else ''}", players, profiled)
         lines += said
         results.append((which if not profiled else "new with the profiler", took))
-        wrong += [f"{which}: {line}" for line in said if "FAIL" in line]
+        # The profiler makes everything slower
+        wrong += too_slow(which, said, kind) if which == "new" and not profiled else [f"{which}: {line}" for line in said if "FAIL" in line]
         # The game warns in every tick while the scripts of the last ticks took 10 ms or more on average, and about a single tick of 100 ms
         slow, part = {}, "start"
         for line in said:
@@ -120,4 +161,4 @@ def run(server, commit):
                 print(which, line.split("SPEED", 1)[1])
     for which, took in results:
         print("SPEED", which, took)
-    return wrong, lines
+    return wrong + too_much_work(results, kind), lines

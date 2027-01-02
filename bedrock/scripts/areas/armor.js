@@ -16,7 +16,6 @@ import { every, everyPlayer } from "../lib/ticks.js";
 /** @typedef {import("../armor/alloys.js").Alloy} Alloy */
 /** @typedef {{types: (string | undefined)[], active: Set<Alloy>, protection: import("../armor/protection.js").Protection, turtle: boolean, goldfish: boolean, inWater: boolean}} Wearer What a player wears, looked at every few ticks. */
 
-const SPEED = 1.1;
 const AETHER_DAMAGE = 0.96;
 /** @type {Map<string, Wearer>} */
 const wearers = new Map();
@@ -54,7 +53,7 @@ everyPlayer(4, (player) => {
     if ((player.getComponent("minecraft:health")?.currentValue ?? 0) <= 0) return;
     look(player);
     const { active, turtle } = /** @type {Wearer} */ (wearers.get(player.id));
-    speed.setLandSpeed(player, active.has("swift") ? SPEED : 1);
+    speed.setLandSpeed(player, active.has("swift") ? speed.SWIFT : 1);
     /** @type {[string, number, boolean][]} */
     const wanted = [["fire_resistance", 0, active.has("fireproof")], ["jump_boost", 1, active.has("leaping")], ["health_boost", 0, active.has("aether")], ["water_breathing", 0, active.has("sea")]];
     for (const [type, amplifier, on] of wanted) (on ? effects.keep : effects.end)(player, type, amplifier);
@@ -117,7 +116,7 @@ world.afterEvents.entityDie.subscribe(({ deadEntity }) => {
 }, { entityTypes: ["minecraft:player"] });
 world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
     if (!initialSpawn || !player.isValid) return;
-    speed.restore(player);
+    speed.forget(player.id);
     stopSwimming(player);
 });
 world.afterEvents.playerLeave.subscribe(({ playerId }) => {

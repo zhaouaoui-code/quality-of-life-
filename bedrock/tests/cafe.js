@@ -11,8 +11,8 @@ const isOf = (entity, family) => entity.getComponent("minecraft:type_family").ha
 const container = (player) => player.getComponent("minecraft:inventory").container;
 
 /** The building in its own numbers: the same as those of src/main/structures/cafe.json, if the cafe is built with build(). */
-const WIDE = 10, DEEP = 9;
-const build = (t, options) => world.structureManager.place(`${Q}cafe`, t.dimension, t.at(-4, -1, -3), options);
+const WIDE = 11, DEEP = 10;
+const build = (t, options) => world.structureManager.place(`${Q}cafe`, t.dimension, t.at(-5, -1, -4), options);
 /** Behind the window. */
 const isInside = ({ x, y, z }) => x >= -2 && x < 0 && z >= 2 && z < 3 && y > -0.1 && y < 0.1;
 const cell = ({ x, z }) => `${Math.floor(x)},${Math.floor(z)}`;
@@ -133,7 +133,7 @@ test("the cafe is the same whichever way it looks", async (t) => {
             const [dx, dz] = [[x, z], [DEEP - 1 - z, x], [WIDE - 1 - x, DEEP - 1 - z], [z, WIDE - 1 - x]][turns];
             const block = t.dimension.getBlock({ x: at.x + dx, y: at.y + y, z: at.z + dz });
             // Grass below a block becomes dirt after a while
-            blocks[`${x - 4},${y},${z - 3}`] = block.typeId === "minecraft:dirt" ? "minecraft:grass_block " : `${block.typeId} ${turnedBack(block.permutation.getAllStates(), turns)}`;
+            blocks[`${x - 5},${y},${z - 4}`] = block.typeId === "minecraft:dirt" ? "minecraft:grass_block " : `${block.typeId} ${turnedBack(block.permutation.getAllStates(), turns)}`;
             if (!block.isAir && y > 0) console.info(`[CAFE] ${turns} ${x} ${y} ${z} ${dx} ${dz} ${block.typeId} ${JSON.stringify(block.permutation.getAllStates())}`);
         }
         all.push(blocks);
@@ -144,7 +144,7 @@ test("the cafe is the same whichever way it looks", async (t) => {
     await t.wait(60);
     const baristas = t.entities(BARISTA).map((one) => t.relative(one.location));
     t.log("baristas", baristas.map(short));
-    for (const [x, z] of [[-26.5, 5.5], [-10.5, 3.5], [8.5, 3.5], [23.5, 6.5]]) t.ok(baristas.some((at) => Math.hypot(at.x - x, at.z - z) < 1.7), `the barista at ${x}, ${z}`);
+    for (const [x, z] of [[-25.5, 6.5], [-10.5, 4.5], [8.5, 3.5], [24.5, 6.5]]) t.ok(baristas.some((at) => Math.hypot(at.x - x, at.z - z) < 1.7), `the barista at ${x}, ${z}`);
     t.equal(baristas.length, 4, "baristas");
 });
 
