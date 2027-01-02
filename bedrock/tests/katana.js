@@ -2021,6 +2021,31 @@ test("what stops a click stops a cut too", async (t) => {
     t.ok(Object.values(losses).every((lost) => lost <= 0), "nothing hurts a Shroom Lord who is still growing");
 });
 
+// A script hits other players in the place of the game, a moment after the click
+test("players who leave or die in the moment of a click", async (t) => {
+    for (const [who, how, losses] of [["victim", "disconnect"], ["player", "disconnect", NOTHING], ["victim", "kill"], ["player", "kill", { 0: 7 }]]) {
+        const two = { player: t.player(0, 0, 0), victim: t.player(0, 0, 2), x: 0, z: 0 }, name = `${who} ${how}`;
+        await t.wait(20);
+        arm(t, two.player, KATANA, KATANA);
+        face(t, two);
+        await t.wait(2);
+        const [lost] = await watch(t, [two.victim], 9, () => {
+            tap(two.player, two.victim);
+            two[who][how]();
+        });
+        t.log(name, lost);
+        if (losses) same(t, lost, losses, name);
+        // The other one goes on with somebody new
+        if (how === "kill") two[who].disconnect();
+        two[who] = t.player(0, 0, who === "victim" ? 2 : 0);
+        await t.wait(20);
+        arm(t, two.player, KATANA, KATANA);
+        same(t, await fresh(t, two), { 0: 7, 3: 7 }, `the next click after ${name}`);
+        two.player.disconnect();
+        two.victim.disconnect();
+    }
+}, { ticks: 900 });
+
 test("whoever is clicked on crosses two katanas between two cuts", async (t) => {
     const player = t.player(0, 0, 0), victim = t.player(0, 0, 2), stops = [];
     await t.wait(20);
