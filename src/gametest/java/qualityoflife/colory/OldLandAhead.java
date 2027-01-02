@@ -154,6 +154,22 @@ final class OldLandAhead {
 		return structures.stream().anyMatch(box::intersects);
 	}
 
+	String describe(BoundingBox box) {
+		hasStructure(box);
+		StringBuilder text = new StringBuilder("surroundings " + box);
+
+		for (StructureStart start : findStructures(OldLandAhead::isOther)) {
+			int distance = start.getStructure().terrainAdaptation() == TerrainAdjustment.NONE ? DISTANCE : DISTANCE_TO_CHANGES;
+			List<BoundingBox> near = start.getPieces().stream().map(piece -> piece.getBoundingBox()).filter(piece -> piece.inflatedBy(distance).intersects(box)).toList();
+
+			if (!near.isEmpty()) {
+				text.append("; ").append(context.registryAccess().lookupOrThrow(Registries.STRUCTURE).getKey(start.getStructure())).append(" from chunk ").append(start.getChunkPos()).append(" as a whole ").append(start.getBoundingBox()).append(", near are ").append(near);
+			}
+		}
+
+		return text.toString();
+	}
+
 	/** In ferrite caves there may be one, and another Colory is never near. */
 	static boolean isOther(Structure structure) {
 		return !(structure instanceof FerriteCaveStructure || structure instanceof ColoryStructure);

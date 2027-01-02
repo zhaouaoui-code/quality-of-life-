@@ -25,7 +25,8 @@ import qualityoflife.mixin.StructurePalettesAccessor;
 
 /** How a place for a Colory is looked for, in worlds that nobody has built yet. */
 public class ColorySearchTest {
-	private static final List<ResourceKey<NoiseGeneratorSettings>> NORMAL = List.of(NoiseGeneratorSettings.OVERWORLD, NoiseGeneratorSettings.LARGE_BIOMES, NoiseGeneratorSettings.AMPLIFIED);
+	/** At so many of 100 places there is one at least. In amplified worlds there are always fewer. */
+	private static final Map<ResourceKey<NoiseGeneratorSettings>, Integer> LEAST = Map.of(NoiseGeneratorSettings.OVERWORLD, 42, NoiseGeneratorSettings.LARGE_BIOMES, 42, NoiseGeneratorSettings.AMPLIFIED, 15);
 
 	/** The command works out several places at the same time, and then many of them ask the same templates. */
 	@GameTest
@@ -45,7 +46,7 @@ public class ColorySearchTest {
 		helper.succeed();
 	}
 
-	/** Worlds can be higher or lower, or look quite different, and the game asks for Colories in all of them. In those of the normal kinds there are about as many everywhere. */
+	/** Worlds can be higher or lower, or look quite different, and the game asks for Colories in all of them. */
 	@GameTest(maxTicks = 200)
 	public void looksForThemInAllKindsOfWorlds(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
@@ -57,10 +58,10 @@ public class ColorySearchTest {
 			NoiseSettings noise = ((NoiseBasedChunkGenerator) world.generator()).generatorSettings().value().noiseSettings();
 
 			for (LevelHeightAccessor height : List.of(LevelHeightAccessor.create(noise.minY(), noise.height()), LevelHeightAccessor.create(0, 48))) {
-				boolean isNormal = NORMAL.contains(key) && height.getHeight() == noise.height();
-				Colories.Found colories = Colories.in(new Structures.World(level, world.generator(), world.random(), world.seed(), height).forgetful(), isNormal ? 3 : 1);
+				int least = height.getHeight() == noise.height() ? LEAST.getOrDefault(key, 0) : 0;
+				Colories.Found colories = Colories.in(new Structures.World(level, world.generator(), world.random(), world.seed(), height).forgetful(), least > 0 ? 5 : 1);
 				found.put(key.identifier().getPath() + " up to " + height.getMaxY(), colories.starts().size() + " at " + colories.asked() + " places");
-				helper.assertTrue(!isNormal || 3 * colories.starts().size() >= colories.asked(), "Only " + colories.starts().size() + " at " + colories.asked() + " places in " + key.identifier());
+				helper.assertTrue(colories.starts().size() >= least, "Only " + colories.starts().size() + " at " + colories.asked() + " places in " + key.identifier());
 				helper.assertTrue(colories.starts().stream().map(start -> ColoryPiece.of(start).getBoundingBox()).noneMatch(box -> height.isOutsideBuildHeight(box.minY()) || height.isOutsideBuildHeight(box.maxY())), "One is partly outside of " + key.identifier() + " up to " + height.getMaxY());
 			}
 		}

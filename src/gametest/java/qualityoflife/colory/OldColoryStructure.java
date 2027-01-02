@@ -86,6 +86,18 @@ final class OldColoryStructure {
 				middles.maxX() + OldColorySites.SURROUNDINGS, middles.maxY() + OldColorySites.ABOVE, middles.maxZ() + OldColorySites.SURROUNDINGS);
 	}
 
+	static String describe(OldLandAhead land, OldColorySites.Site site) {
+		StringBuilder text = new StringBuilder("at " + site + ", in a ferrite cave " + land.isInFerriteCave(new BlockPos(site.x(OldColorySites.DEEP / 2.0, 0), site.y() + 2, site.z(OldColorySites.DEEP / 2.0, 0))));
+
+		for (int deep = 0; deep <= OldColorySites.DEEP; deep += OldColorySites.DEEP / 2) {
+			text.append(", ground ").append(land.ground(site.x(deep, 0), site.z(deep, 0))).append(" ").append(land.biome(site.x(deep, 0), site.y(), site.z(deep, 0)).getRegisteredName());
+		}
+
+		BlockPos front = new BlockPos(site.x(OldColorySites.DEEP, 0), site.y(), site.z(OldColorySites.DEEP, 0));
+		BoundingBox dome = new BoundingBox(site.x(), site.y(), site.z(), site.x(), site.y(), site.z()).inflatedBy(ColoryModel.RADIUS);
+		return text + ", " + land.describe(dome.encapsulate(new BoundingBox(front).inflatedBy(3)));
+	}
+
 	/** Below the ground, not in the deep dark, and with nothing else in the same cave. */
 	static boolean isGood(OldLandAhead land, OldColorySites.Site site) {
 		if (site.y() > HIGHEST && !land.isInFerriteCave(new BlockPos(site.x(OldColorySites.DEEP / 2.0, 0), site.y() + 2, site.z(OldColorySites.DEEP / 2.0, 0)))) {

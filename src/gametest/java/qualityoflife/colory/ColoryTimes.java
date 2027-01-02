@@ -1,61 +1,27 @@
 package qualityoflife.colory;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
 import java.util.Map;
-import java.util.Random;
-import java.util.TreeMap;
-import java.util.function.Supplier;
-import java.util.stream.Stream;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.IntStream;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
-import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.biome.BiomeResolver;
-import net.minecraft.world.level.biome.Climate;
-import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
-import net.minecraft.world.level.levelgen.structure.StructureSet;
-import net.minecraft.world.level.levelgen.structure.StructurePiece;
-import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
-import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadType;
 
-import qualityoflife.building.BiomeFilter;
-import qualityoflife.building.BuildingSearch;
-import qualityoflife.ferrite.Ferrite;
-
-/** TEMPORARY: the old and the new search in turns. */
+/** TEMPORARY: what the old search says about the places of the new one. */
 public final class ColoryTimes {
 	private final ServerLevel level;
-	private final Map<String, List<Double>> times = new TreeMap<>();
-	private final Map<String, Integer> counts = new TreeMap<>();
-	private final Map<String, List<Integer>> heights = new TreeMap<>();
-	private boolean isCounted;
 
 	public ColoryTimes(ServerLevel level) {
 		this.level = level;
-	}
-
-	private <T> T time(String name, Supplier<T> work) {
-		long start = System.nanoTime();
-		T result = work.get();
-
-		if (isCounted) {
-			times.computeIfAbsent(name, any -> new ArrayList<>()).add((System.nanoTime() - start) / 1e6);
-		}
-
-		return result;
 	}
 
 	private Structure.GenerationContext context(NoiseBasedChunkGenerator generator, RandomState random, long seed, ChunkPos chunk) {
@@ -63,142 +29,35 @@ public final class ColoryTimes {
 				level.getStructureTemplateManager(), seed, chunk, level, level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(Colory.KEY).value().biomes()::contains);
 	}
 
-	public void run(NoiseBasedChunkGenerator generator, long seed, int places) {
+	public void judge(NoiseBasedChunkGenerator generator, long seed, int places, String name) {
 		RandomState random = RandomState.create(level.registryAccess().lookupOrThrow(Registries.NOISE), seed, generator.generatorSettings().value());
 		ChunkGeneratorStructureState state = generator.createState(level.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET), random, seed);
 		ColoryCheck.load(random, state);
 		RandomSpreadStructurePlacement placement = (RandomSpreadStructurePlacement) state.getPlacementsForStructure(level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(Colory.KEY)).getFirst();
-
-		RandomSpreadStructurePlacement oldPlacement = new RandomSpreadStructurePlacement(30, 24, RandomSpreadType.LINEAR, 1482065937);
-		int newPlaces = (int) Math.round(places * 900.0 / (placement.spacing() * placement.spacing()));
-		int oldFound = 0;
-		int newFound = 0;
-
 		ColoryStructure colory = (ColoryStructure) level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(Colory.KEY).value();
+		Map<String, Integer> counts = new ConcurrentHashMap<>();
+		IntStream.range(0, places).parallel().forEach(i -> {
+			ChunkPos chunk = placement.getPotentialStructureChunk(seed, (i % 20 - 10) * placement.spacing(), (i / 20 - 5) * placement.spacing());
+			ColoryPiece piece = colory.findValidGenerationPoint(context(generator, random, seed, chunk)).map(stub -> (ColoryPiece) stub.getPiecesBuilder().build().pieces().getFirst()).orElse(null);
 
-		// Old and new in turns, in the same number of chunks.
-		for (int i = -10; i < newPlaces; i++) {
-			isCounted = i >= 0;
-			ChunkPos chunk = place(placement, seed, i < 0 ? newPlaces - i : i);
-			StructurePiece piece = time("all new", () -> colory.findValidGenerationPoint(context(generator, random, seed, chunk)).map(stub -> stub.getPiecesBuilder().build().pieces().getFirst()).orElse(null));
-
-			if (isCounted && piece != null) {
-				newFound++;
-				BlockPos middle = ((ColoryPiece) piece).middle();
-				OldColorySites.Site site = new OldColorySites.Site(middle.getX(), middle.getY(), middle.getZ(), turn((ColoryPiece) piece), 0.0);
-				heights.computeIfAbsent("new", any -> new ArrayList<>()).add(middle.getY());
-				counts.merge(judge(context(generator, random, seed, chunk), generator, site), 1, Integer::sum);
+			if (piece == null) {
+				counts.merge("none", 1, Integer::sum);
+				return;
 			}
 
-			if (i < places) {
-				ChunkPos oldChunk = place(oldPlacement, seed, i < 0 ? places - i : i);
-				OldColoryStructure.Place old = time("all old", () -> OldColoryStructure.find(context(generator, random, seed, oldChunk), generator));
+			BlockPos middle = piece.middle();
+			int turn = IntStream.range(0, ColorySites.TURNS).filter(one -> Math.hypot(piece.way().x - ColorySites.wayX(one), piece.way().z - ColorySites.wayZ(one)) < 0.01).findFirst().orElseThrow();
+			OldColorySites.Site site = new OldColorySites.Site(middle.getX(), middle.getY(), middle.getZ(), turn, 0.0);
+			OldLandAhead land = new OldLandAhead(context(generator, random, seed, chunk), generator);
+			ColoryLand exact = land.exactly(OldColoryStructure.surroundings(new BoundingBox(new BlockPos(site.x(), site.y(), site.z())).inflatedBy(2)));
+			double score = new OldColorySites(exact, 0).measure(site).score();
+			String result = score <= 0.0 ? "WRONG wall" : !OldColorySites.isDry(exact, site) ? "WRONG wet" : !OldColoryStructure.isGood(land, site) ? "WRONG place" : "good";
+			counts.merge(result, 1, Integer::sum);
 
-				if (isCounted && old != null) {
-					oldFound++;
-					heights.computeIfAbsent("old", any -> new ArrayList<>()).add(old.site().y());
-					times.computeIfAbsent("score old", any -> new ArrayList<>()).add(old.site().score());
-				}
+			if (!result.equals("good")) {
+				System.out.println("PLAYTHROUGH measured: " + result + " in " + name + " " + seed + " from chunk " + chunk + " " + OldColoryStructure.describe(land, site));
 			}
-		}
-
-		System.out.println("PLAYTHROUGH measured: seed " + seed + ", " + places * 900 + " chunks: old " + oldFound + " at " + places + " places, one in " + side(places, 30, oldFound) + " squared, new " + newFound + " at " + newPlaces + " places, one in " + side(newPlaces, placement.spacing(), newFound) + " squared");
-	}
-
-	private static ChunkPos place(RandomSpreadStructurePlacement placement, long seed, int number) {
-		return placement.getPotentialStructureChunk(seed, (number % 20 - 10) * placement.spacing(), (number / 20 - 5) * placement.spacing());
-	}
-
-	private static int side(int places, int spacing, int found) {
-		return (int) (16 * spacing * Math.sqrt((double) places / found));
-	}
-
-	private static int turn(ColoryPiece piece) {
-		return java.util.stream.IntStream.range(0, ColorySites.TURNS).filter(turn -> Math.hypot(piece.way().x - ColorySites.wayX(turn), piece.way().z - ColorySites.wayZ(turn)) < 0.01).findFirst().orElseThrow();
-	}
-
-	/** With what the old search says about the same place. */
-	private String judge(Structure.GenerationContext context, NoiseBasedChunkGenerator generator, OldColorySites.Site site) {
-		OldLandAhead land = new OldLandAhead(context, generator);
-		ColoryLand exact = land.exactly(OldColoryStructure.surroundings(new BoundingBox(new BlockPos(site.x(), site.y(), site.z())).inflatedBy(2)));
-		double score = new OldColorySites(exact, 0).measure(site).score();
-		times.computeIfAbsent("score new", any -> new ArrayList<>()).add(score);
-		return score <= 0.0 ? "WRONG wall" : !OldColorySites.isDry(exact, site) ? "WRONG wet" : !OldColoryStructure.isGood(land, site) ? "WRONG place" : "good";
-	}
-
-	/** Whether the filter ever says no where the biome is right, and how long the command takes. */
-	public void biomes(NoiseBasedChunkGenerator generator, long seed) {
-		RandomState random = RandomState.create(level.registryAccess().lookupOrThrow(Registries.NOISE), seed, generator.generatorSettings().value());
-		Climate.Sampler climate = random.createClimateSampler(SamplerContext.EMPTY_UNCACHED);
-		BiomeResolver biomes = generator.getBiomeSource().createResolver(climate);
-
-		for (String name : List.of("ferrite_cave", "cafe", "mushroom_hut", "corn_maze")) {
-			Structure structure = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(net.minecraft.resources.ResourceKey.create(Registries.STRUCTURE, qualityoflife.QualityOfLife.id(name))).value();
-			BiomeFilter filter = new BiomeFilter(level.registryAccess(), generator.getBiomeSource(), climate, structure.biomes());
-			Random dice = new Random(5);
-			int right = 0;
-			int wrong = 0;
-			int[][] places = new int[20000][];
-			Arrays.setAll(places, i -> new int[] {dice.nextInt(-60000, 60000), dice.nextInt(-60000, 60000)});
-			boolean[] exact = new boolean[places.length];
-			long start = System.nanoTime();
-
-			for (int i = 0; i < places.length; i++) {
-				exact[i] = structure.biomes().contains(biomes.getNoiseBiome(QuartPos.fromBlock(places[i][0]), QuartPos.fromBlock(319), QuartPos.fromBlock(places[i][1])));
-			}
-
-			long middle = System.nanoTime();
-
-			for (int i = 0; i < places.length; i++) {
-				boolean isThere = filter.isThere(places[i][0], 319, places[i][1]);
-				right += exact[i] ? 1 : 0;
-				wrong += exact[i] != isThere ? 1 : 0;
-			}
-
-			long end = System.nanoTime();
-			if (name.equals("ferrite_cave") || name.equals("cafe")) {
-				for (int i = 0; i < 400000; i++) {
-					int x = dice.nextInt(-200000, 200000);
-					int z = dice.nextInt(-200000, 200000);
-
-					if (structure.biomes().contains(biomes.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(319), QuartPos.fromBlock(z))) && !filter.isThere(x, 319, z)) {
-						System.out.println("PLAYTHROUGH measured: wrong for " + name + " at " + climate.sample(QuartPos.fromBlock(x), QuartPos.fromBlock(319), QuartPos.fromBlock(z)));
-					}
-				}
-			}
-
-			System.out.println("PLAYTHROUGH measured: biomes of " + name + ": " + right + " of 20000, " + wrong + " wrong, " + filter + " " + (middle - start) / 20000 + " ns each, with the filter " + (end - middle) / 20000);
-		}
-
-		ChunkGeneratorStructureState state = generator.createState(level.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET), random, seed);
-
-		for (int i = 0; i < 12; i++) {
-			BlockPos from = new BlockPos(20000 * (i % 4) - 30000, 70, 20000 * (i / 4) - 20000);
-			String[] results = new String[2];
-
-			for (int turn = 0; turn < 2; turn++) {
-				// Each as if the world had just been opened.
-				RandomState fresh = RandomState.create(level.registryAccess().lookupOrThrow(Registries.NOISE), seed, generator.generatorSettings().value());
-				ChunkGeneratorStructureState asked = ChunkGeneratorStructureState.createForFlat(fresh, seed, ChunkPos.ZERO, generator.getBiomeSource(), state.possibleStructureSets().stream());
-				long start = System.nanoTime();
-				StructureStart cave = turn == (i & 1) ? new OldBuildingSearch(Ferrite.CAVE, level.registryAccess(), generator, asked, level.getStructureTemplateManager(), level, new WorldBorder(), chunk -> null).find(from, any -> true).start()
-						: new BuildingSearch(Ferrite.CAVE, level.registryAccess(), generator, asked, level.getStructureTemplateManager(), level, new WorldBorder(), chunk -> null).find(from, any -> true).start();
-				results[turn == (i & 1) ? 0 : 1] = (System.nanoTime() - start) / 1000000 + " ms for " + (cave == null ? "none" : cave.getChunkPos() + ", " + (int) Math.hypot(cave.getChunkPos().getMiddleBlockX() - from.getX(), cave.getChunkPos().getMiddleBlockZ() - from.getZ()) + " blocks away");
-			}
-
-			System.out.println("PLAYTHROUGH measured: the nearest ferrite cave from " + from.toShortString() + ": old " + results[0] + ", new " + results[1]);
-		}
-	}
-
-	public void print() {
-		heights.values().forEach(list -> list.sort(null));
-		counts.forEach((name, count) -> System.out.println("PLAYTHROUGH measured: count " + name + " = " + count));
-		heights.forEach((name, list) -> System.out.println("PLAYTHROUGH measured: heights " + name + " " + java.util.stream.IntStream.range(0, 11).mapToObj(i -> list.get((list.size() - 1) * i / 10)).toList()));
-		times.entrySet().stream().forEach(entry -> {
-			double[] sorted = entry.getValue().stream().mapToDouble(Double::doubleValue).sorted().toArray();
-			double sum = Arrays.stream(sorted).sum();
-			System.out.println("PLAYTHROUGH measured: time of %s: %.2f ms for each place; %d times, %.3f on average, %.3f in the middle, %.3f of 20 more, %.3f at most".formatted(entry.getKey(), sum / times.get("all old").size(), sorted.length, sum / sorted.length,
-					sorted[sorted.length / 2], sorted[sorted.length * 19 / 20], sorted[sorted.length - 1]));
 		});
+		System.out.println("PLAYTHROUGH measured: " + name + " " + seed + ": " + counts);
 	}
 }

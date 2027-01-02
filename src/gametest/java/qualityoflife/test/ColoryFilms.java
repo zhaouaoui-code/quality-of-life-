@@ -29,6 +29,8 @@ import qualityoflife.gremlin.OreJock;
 final class ColoryFilms extends CaveFilms {
 	/** So many blocks of the way to it are enough. */
 	private static final int WAY = 24;
+	/** From this height on there is no deepslate. */
+	private static final int STONE = 8;
 	private List<Scene> scenes = List.of();
 	/** What the player looks at. */
 	private Vec3 eyes;
@@ -60,7 +62,7 @@ final class ColoryFilms extends CaveFilms {
 	private void findScenes() {
 		// The film should show everything well.
 		context.runOnClient(client -> client.options.gamma().set(1.0));
-		List<ColoryPiece> colories = onServer(level -> Colories.in(Caves.world(level), 4).starts().stream().map(ColoryPiece::of).sorted(Comparator.comparingInt((ColoryPiece colory) -> colory.middle().getY()).reversed()).limit(12).toList());
+		List<ColoryPiece> colories = onServer(level -> Colories.in(Caves.world(level), 6).starts().stream().map(ColoryPiece::of).sorted(Comparator.comparingInt((ColoryPiece colory) -> colory.middle().getY()).reversed()).limit(16).toList());
 		List<Scene> found = new ArrayList<>();
 
 		for (ColoryPiece colory : colories) {
@@ -69,9 +71,13 @@ final class ColoryFilms extends CaveFilms {
 			found.add(scene);
 		}
 
-		// Those from which a hole goes straight in, and then those that one sees from furthest away.
-		scenes = found.stream().filter(scene -> scene.way.size() >= 12).sorted(Comparator.comparing((Scene scene) -> Math.abs(scene.colory.way().x * scene.colory.way().z) > 0.01).thenComparing(scene -> -scene.way.size())).toList();
+		// First those without deepslate, which is so dark that one sees little, and then those that one sees from furthest away.
+		scenes = new ArrayList<>(found.stream().filter(scene -> scene.way.size() >= 12).sorted(Comparator.comparing((Scene scene) -> scene.colory.middle().getY() < STONE).thenComparing(scene -> -scene.way.size())).toList());
 		check(scenes.size() > 3, "One sees none of them from far away");
+		// The one for the fight is one into which a hole goes straight.
+		Scene straight = scenes.stream().filter(scene -> Math.abs(scene.colory.way().x * scene.colory.way().z) < 0.01).findFirst().orElse(scenes.get(1));
+		scenes.remove(straight);
+		scenes.add(1, straight);
 	}
 
 	private static Scene findScene(ServerLevel level, ColoryPiece colory) {

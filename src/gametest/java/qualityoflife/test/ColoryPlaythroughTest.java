@@ -109,65 +109,15 @@ public class ColoryPlaythroughTest extends Playthrough {
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
 			this.world = singleplayer;
 			context.waitTicks(100);
-			step("old filter", () -> server(ColoryPlaythroughTest::tryOldFilter));
 
-			for (var kind : List.of(net.minecraft.world.level.levelgen.NoiseGeneratorSettings.AMPLIFIED, net.minecraft.world.level.levelgen.NoiseGeneratorSettings.LARGE_BIOMES)) {
-				ColoryTimes times = onServer(ColoryTimes::new);
-				System.out.println("PLAYTHROUGH measured: now " + kind.identifier());
-
-				for (long seed : new long[] {1, 42, 7}) {
-					step("times in " + seed + kind.identifier(), () -> server(level -> times.run((net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator) Structures.World.of(level, kind, Structures.World.overworld(level, seed).generator().getBiomeSource(), seed).generator(), seed, 200)));
+			for (long seed : new long[] {1, 42, 7, 2, 3, 4, 5, 6}) {
+				for (var kind : List.of(net.minecraft.world.level.levelgen.NoiseGeneratorSettings.LARGE_BIOMES, net.minecraft.world.level.levelgen.NoiseGeneratorSettings.OVERWORLD, net.minecraft.world.level.levelgen.NoiseGeneratorSettings.AMPLIFIED)) {
+					step("places in " + seed + kind.identifier(), () -> server(level -> new ColoryTimes(level).judge((net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator) Structures.World.of(level, kind, Structures.World.overworld(level, seed).generator().getBiomeSource(), seed).generator(), seed, 230, kind.identifier().getPath())));
 				}
-
-				times.print();
 			}
 		}
 
 		finish();
-	}
-
-	private static void tryOldFilter(ServerLevel level) {
-		var biomes = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.BIOME);
-		var savanna = biomes.getOrThrow(net.minecraft.world.level.biome.Biomes.SAVANNA);
-		var plains = biomes.getOrThrow(net.minecraft.world.level.biome.Biomes.PLAINS);
-		var added = biomes.getOrThrow(net.minecraft.world.level.biome.Biomes.BASALT_DELTAS);
-
-		for (var mod : List.of(added, savanna)) {
-			Structures.World world = Structures.World.overworld(level, 1L);
-			var source = world.generator().getBiomeSource();
-			BiomeMod.change(source, mod == added ? List.of(added) : List.of(), (x, y, z, biome) -> Math.floorMod((x >> 8) + 2 * (z >> 8), 4) == 0 && biome == plains ? mod : biome);
-			var climate = world.random().createClimateSampler(net.minecraft.world.level.levelgen.densityfunction.SamplerContext.EMPTY_UNCACHED);
-			var resolver = source.createResolver(climate);
-			HolderSet<net.minecraft.world.level.biome.Biome> right = HolderSet.direct(savanna, added);
-			var old = new OldBiomeFilter(level.registryAccess(), source, climate, right);
-			var now = new qualityoflife.building.BiomeFilter(level.registryAccess(), source, climate, right);
-			Random random = new Random(1L);
-			int all = 0;
-			int oldWrong = 0;
-			int nowWrong = 0;
-
-			for (int i = 0; i < 20000; i++) {
-				int x = random.nextInt(-100000, 100000);
-				int z = random.nextInt(-100000, 100000);
-				boolean isRight = right.contains(resolver.getNoiseBiome(x >> 2, 319 >> 2, z >> 2));
-				all += isRight ? 1 : 0;
-				oldWrong += old.isThere(x, 319, z) != isRight ? 1 : 0;
-				nowWrong += now.isThere(x, 319, z) != isRight ? 1 : 0;
-			}
-
-			System.out.println("PLAYTHROUGH measured: a mod puts " + (mod == added ? "a new biome" : "savannas") + " where the list has plains: right at " + all + " of 20000 places, the old filter is wrong at " + oldWrong + ", the new one at " + nowWrong);
-		}
-
-		for (int i = 0; i < 12; i++) {
-			Structures.World world = Structures.World.overworld(level, 100L + i);
-			var climate = world.random().createClimateSampler(net.minecraft.world.level.levelgen.densityfunction.SamplerContext.EMPTY_UNCACHED);
-			var groves = Structures.get(level, "ferrite_cave").value().biomes();
-			long start = System.nanoTime();
-			new qualityoflife.building.BiomeFilter(level.registryAccess(), world.generator().getBiomeSource(), climate, groves);
-			long middle = System.nanoTime();
-			new OldBiomeFilter(level.registryAccess(), world.generator().getBiomeSource(), climate, groves);
-			System.out.println("PLAYTHROUGH measured: filter for new world " + i + ": " + (middle - start) / 1000 + " microseconds, the old one " + (System.nanoTime() - middle) / 1000);
-		}
 	}
 
 	/** In new land the game asks for them by itself, without anybody having asked before. They are the ones that the search names. */

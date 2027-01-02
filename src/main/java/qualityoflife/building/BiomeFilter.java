@@ -17,6 +17,7 @@ import net.minecraft.core.HolderSet;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.biome.BiomeSource;
@@ -81,10 +82,13 @@ public final class BiomeFilter {
 
 	/** Whether the world has the biomes of its list where the list says. Other mods add some without writing them there, or put them somewhere else. */
 	private static boolean isTrue(List<Pair<Climate.ParameterPoint, Holder<Biome>>> list, BiomeSource source, Climate.Sampler climate) {
-		if (!list.stream().map(Pair::getSecond).collect(Collectors.toSet()).equals(source.possibleBiomes())) {
+		Map<Holder<Biome>, List<Climate.ParameterPoint>> climates = list.stream().collect(Collectors.groupingBy(Pair::getSecond, Collectors.mapping(Pair::getFirst, Collectors.toList())));
+
+		if (!climates.keySet().equals(source.possibleBiomes())) {
 			return false;
 		}
 
+		Climate.Parameter depths = list.stream().map(one -> one.getFirst().depth()).reduce((one, other) -> one.span(other)).orElseThrow();
 		BiomeResolver biomes = source.createResolver(climate);
 		Random random = new Random(0L);
 		return IntStream.range(0, PLACES).allMatch(i -> {
@@ -92,10 +96,9 @@ public final class BiomeFilter {
 			int y = QuartPos.fromBlock(HEIGHT);
 			int z = QuartPos.fromBlock(random.nextInt(-FAR, FAR));
 			Climate.TargetPoint here = climate.sample(x, y, z);
-			Holder<Biome> biome = biomes.getNoiseBiome(x, y, z);
-			// On the edge between two biomes both are right.
-			long nearest = list.stream().mapToLong(one -> one.getFirst().fitness(here)).min().orElseThrow();
-			return list.stream().anyMatch(one -> one.getSecond().equals(biome) && one.getFirst().fitness(here) == nearest);
+			long distance = climates.getOrDefault(biomes.getNoiseBiome(x, y, z), List.of()).stream().mapToLong(one -> one.fitness(here)).min().orElse(Long.MAX_VALUE);
+			// Only the depth is beyond the list so high up, and then no biome can be nearer. On the edge between two biomes both are right.
+			return distance <= Mth.square(depths.distance(here.depth())) || list.stream().noneMatch(one -> one.getFirst().fitness(here) < distance);
 		});
 	}
 
