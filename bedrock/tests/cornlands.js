@@ -218,15 +218,15 @@ test("no corn maze appears as long as somebody looks at its place", async (t) =>
     t.ok(maze, "no village has one");
 }, { ticks: 20 * 60 * 8, alone: true });
 
-/** From here on nobody sees a maze appear. */
-const SIGHT = 256;
+/** From here on nobody sees a maze appear, and from so far away on they grow. */
+const SIGHT = 256, NEAR = 576;
 
 test("a corn maze is there before somebody who comes there can see it", async (t) => {
     for (const [name, speed] of Object.entries(WAYS)) {
         const place = places.shift(), { what, away, ticks } = await comeTo(t, place, speed, async () => {
             const { maze } = await ask(t, "recall", { place });
             return maze?.plan ? undefined : maze;
-        });
+        }, { near: NEAR });
         t.log(name, "he is still", away, "blocks away after", ticks, "ticks:", what ? "a maze" : "none");
         t.ok(away >= SIGHT, `${name} he is only ${away} blocks away`);
     }

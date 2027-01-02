@@ -19,7 +19,7 @@ import { STARTS, isHalf, isMaze, recall, remember, unfinished, villagesAround } 
 /** @typedef {import("../lib/staying.js").Turn} Turn */
 
 /** How near somebody has to be, in blocks. Farther than most see, and on a horse it takes longer to get there than most mazes need. */
-const NEAR = 448;
+const NEAR = 576;
 /** How far from the start of a village the land is looked at. A village can't be wider. */
 const HALF = 96;
 /** When a village can be tried again after its land didn't come, or after somebody looked at it all the time. */

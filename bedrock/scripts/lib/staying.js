@@ -11,8 +11,10 @@ const WAIT = 600, SHORT = 100;
 
 /** Ticks that it waits for the land, and after how many without any new chunk it asks for it again. */
 const PATIENCE = 2400, STUCK = 200;
-/** How many pieces of land there are at the same time at most. The second one is only for what somebody needs before the first. */
+/** How many pieces of land there are at the same time: one that is worked on, and the next one, so that its land is there already. One more is only for what somebody needs before those. */
 const MOST = 2;
+/** The next one leaves room for so many chunks, for a player who waits. */
+const FREE = 64;
 /** After how many steps of a long job it looks whether anybody still needs it. */
 const OFTEN = 256;
 /** What a turn ends with that nobody needs any more. */
@@ -22,9 +24,6 @@ const OURS = "quality_of_life_", AREA = `${OURS}stays`;
 
 /** How often land was asked for. */
 let asked = 0;
-/** For the tests: which land came, and how long that took. @type {string[]} */
-const notes = [];
-
 /** Everything that is done with land right now. @type {Set<Turn>} */
 const turns = new Set();
 
@@ -45,6 +44,8 @@ export class Turn {
         this.what = what;
         /** What it keeps loaded. @type {string[]} */
         this.areas = [];
+        /** For the tests: which land came, and how long that took. @type {string[]} */
+        this.notes = [];
     }
 
     /** Keeps land loaded until this turn is over, or until it asks for another piece. Returns whether it came. @param {Place} place @param {number} half how far to each side, in blocks */
@@ -59,7 +60,7 @@ export class Turn {
                 // What was asked for before is only let go now. Land that is let go and asked for again at the same moment may never come.
                 this.areas = [name];
                 letGo();
-                if (TESTING) notes.push(`${x} ${z} +-${half} came after ${n}`);
+                if (TESTING) this.notes.push(`${x} ${z} +-${half} came after ${n}`);
                 return true;
             }
             if (count > most) [most, since] = [count, n];
@@ -68,18 +69,18 @@ export class Turn {
                 areas.removeTickingArea(name);
                 this.areas = this.areas.filter((other) => other !== name);
                 [name, most, since] = ["", -1, n + 5];
-            } else if (!name) {
+            } else if (!name && ([...turns].every(({ when }) => when >= this.when) || areas.chunkCount + chunks.length + FREE <= areas.maxChunkCount)) {
                 if (!areas.hasCapacity(area)) letGo();
                 if (!areas.hasCapacity(area)) {
                     this.areas = [];
                     letGo();
                 }
                 if (areas.hasCapacity(area)) {
-                    name = `${AREA}_${asked++}`;
+                    [name, most, since] = [`${AREA}_${asked++}`, -1, n];
                     this.areas.push(name);
                     areas.createTickingArea(name, area).catch(() => undefined);
                 } else if (turns.size === 1) return false;
-                else if (TESTING) notes.push(`no room for ${x} ${z}: ${areas.chunkCount} of ${areas.maxChunkCount} chunks`);
+                else if (TESTING) this.notes.push(`no room for ${x} ${z}: ${areas.chunkCount} of ${areas.maxChunkCount} chunks`);
             }
             await system.waitTicks(5);
         }
@@ -107,7 +108,7 @@ export class Turn {
     /** Waits until nobody looks. Returns whether nobody does now. @param {() => boolean} isWatched @param {number} [short] how long it waits while others need land too */
     async untilUnseen(isWatched, short = SHORT) {
         for (let n = 0; isWatched(); n += 10) {
-            if (n >= (queue.length ? short : WAIT)) return false;
+            if (n >= (queue.length || turns.size > 1 ? short : WAIT)) return false;
             await system.waitTicks(10);
         }
         return true;
@@ -117,7 +118,7 @@ export class Turn {
 /** What still has to be done. when: the tick in which somebody will need it. what: nothing else is done at the same time that has the same name. @type {{when: number, isNeeded: () => boolean, what?: string, job: (turn: Turn) => Promise<void>}[]} */
 const queue = [];
 
-/** What can be done now: what somebody needs first, unless something is being done that somebody needs even earlier. A player who waits never has to wait for what grows by itself. */
+/** What can be done now: what somebody needs first, if there is room for it. A player who waits never has to wait for what grows by itself. */
 function next() {
     const free = queue.filter(({ when, what }) => {
         const same = what && [...turns].find((turn) => turn.what === what);
@@ -127,7 +128,7 @@ function next() {
     });
     if (!free.length) return undefined;
     const first = free.reduce((a, b) => (b.when < a.when ? b : a)), isFirst = [...turns].every(({ when }) => first.when < when);
-    return first.when === AT_ONCE.when || !turns.size || turns.size < MOST && isFirst ? first : undefined;
+    return first.when === AT_ONCE.when || turns.size < MOST || turns.size === MOST && isFirst ? first : undefined;
 }
 
 /** @param {typeof queue[number]} first */
@@ -136,7 +137,7 @@ async function start({ when, isNeeded, what, job }) {
     turns.add(turn);
     await job(turn);
     turns.delete(turn);
-    if (TESTING) console.info(`[LAND] ${notes.splice(0).join(", ") || "nothing"}, done after ${system.currentTick - since} ticks, ${when - system.currentTick} before somebody needs it. ${queue.length} are waiting${turns.size ? ", and something else goes on" : ""}`);
+    if (TESTING) console.info(`[LAND] ${what ?? "land"}: ${turn.notes.join(", ") || "nothing"}, done after ${system.currentTick - since} ticks, ${when - system.currentTick} before somebody needs it. ${queue.length} are waiting${turns.size ? ", and something else goes on" : ""}`);
     goOn();
 }
 
