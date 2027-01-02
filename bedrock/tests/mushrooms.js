@@ -315,13 +315,15 @@ for (const ground of ["grass_block", "sand", "stone"]) {
         const all = census(t, -38, 0, -38, 38, 32, 38);
         const floor = census(t, -38, -1, -38, 38, -1, 38);
         t.log(all);
-        t.log("ground", floor, "items", t.entities("minecraft:item").map((e) => e.getComponent("minecraft:item").itemStack.typeId));
+        // A leaf that is too far from the wood withers now and then, as it does on other trees, and can leave something.
+        const items = t.entities("minecraft:item").map((e) => e.getComponent("minecraft:item").itemStack.typeId).filter((type) => !/_sapling$|:stick$|:apple$/.test(type));
+        t.log("ground", floor, "items", items);
         t.equal(Object.keys(all).filter((type) => !GROWN.test(type)).join(), "", "what else is there");
         const sum = (test) => Object.entries(all).reduce((n, [type, count]) => n + (test.test(type) ? count : 0), 0);
         t.ok(sum(/_log$/) > 40, `${sum(/_log$/)} logs of 18 trees`);
         t.ok(sum(/^(wheat|carrots|potatoes|beetroot|melon_stem|pumpkin_stem)$/) > 50, "crops");
         t.ok((floor.farmland ?? 0) > 50, "farmland");
-        t.equal(t.entities("minecraft:item").length, 0, "items that popped off");
+        t.equal(items.join(), "", "items that popped off");
     });
 }
 

@@ -324,7 +324,7 @@ test("a wave ball drenches everybody around", async (t) => {
 });
 
 test("what is thrown at somebody small bursts above the ground", async (t) => {
-    watcher(t);
+    const player = watcher(t);
     /** How high the game says that the calf was hit. @type {number[]} */
     const heights = [];
     const hits = world.afterEvents.projectileHitEntity.subscribe((event) => {
@@ -342,7 +342,9 @@ test("what is thrown at somebody small bursts above the ground", async (t) => {
         list.length = heights.length = 0;
         // As a player throws it who aims at the middle
         const { y } = t.relative(calf.getAABB().center), from = 1.62, long = Math.hypot(from - y, far);
-        t.dimension.spawnEntity(type, t.at(0.5, from, 0.5 - far)).getComponent("minecraft:projectile").shoot({ x: 0, y: 1.5 * (y - from) / long, z: 1.5 * far / long });
+        const projectile = t.dimension.spawnEntity(type, t.at(0.5, from, 0.5 - far)).getComponent("minecraft:projectile");
+        projectile.owner = player;
+        projectile.shoot({ x: 0, y: 1.5 * (y - from) / long, z: 1.5 * far / long });
         await t.wait(20);
         if (heights.length) {
             const low = `${type.slice(16)} from ${far} at ${heights[0]}`, hurt = list.filter((one) => one.who === beside.id).reduce((sum, one) => sum + one.damage, 0);
