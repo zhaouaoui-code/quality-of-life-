@@ -97,7 +97,7 @@ def read_shapes():
     for kind, head, body in re.findall(r"case (\w+) -> new Shape\(([\d, ]+), List\.of\((.*?)\)\)[;\n]", text[text.index("return switch"):], re.S):
         boxes = [tuple(map(int, numbers.split(","))) for numbers in re.findall(r"box\(([-\d, ]+)\)?", body)]
         shapes[kind.lower()] = (tuple(map(int, head.split(","))), boxes)
-    if sorted(shapes) != sorted(KINDS) or any(len(box) != 8 for _, boxes in shapes.values() for box in boxes):
+    if not set(KINDS) <= set(shapes) or any(len(box) != 8 for _, boxes in shapes.values() for box in boxes):
         raise ValueError("the Java model of the saplingers looks different now")
     return shapes
 
