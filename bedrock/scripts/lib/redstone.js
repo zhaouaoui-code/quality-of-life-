@@ -11,8 +11,8 @@ import { key } from "./vectors.js";
 const DUST = "minecraft:redstone_wire";
 /** These only give power to what is in front of them. */
 const GIVES_AHEAD = /(repeater|comparator|observer)$/;
-/** These use power or lead it past, and only the game knows whether the block beside them gets some of it. */
-const IS_UNSURE = /(redstone_wire|door|gate|lamp|piston|dispenser|dropper|hopper|golden_rail|activator_rail|tnt|noteblock|bell|bulb|crafter|command_block|structure_block|_shelf|head|skull|lightning_rod|dripleaf)$|^(?!minecraft:)/;
+/** These use power and keep it, unlike lamps and dispensers, which lead that of a lever on them through like a stone. Nobody can be sure about things of other add-ons. */
+const KEEPS = /(redstone_wire|door|gate|piston|hopper|golden_rail|activator_rail|tnt|bell|bulb|_shelf|head|skull|lightning_rod|dripleaf)$|^(?!minecraft:)/;
 
 /** @param {Block} block */
 export const hasPower = (block) => (block.getRedstonePower() ?? 0) > 0;
@@ -61,7 +61,7 @@ function isBent(dust, { other, way }) {
     // Dust a step higher or lower, if nothing is in between
     if (blockAbove(other)?.typeId === DUST) return blockAbove(dust)?.isAir || undefined;
     if (blockBelow(other)?.typeId === DUST) return other.isAir || undefined;
-    return GIVES_AHEAD.test(typeId) || IS_UNSURE.test(typeId) ? undefined : false;
+    return GIVES_AHEAD.test(typeId) || KEEPS.test(typeId) ? undefined : false;
 }
 
 /** Where dust beside us leads, or undefined if nobody can be sure. Like in the game it gives us nothing if it bends to one of the sides across. @param {Neighbor} dust */
@@ -77,7 +77,7 @@ function findEnd({ other, way }) {
 function findGiver(neighbor) {
     const { other, way } = neighbor, { typeId } = other;
     if (typeId === DUST) return findEnd(neighbor) === "here" ? other : undefined;
-    if (IS_UNSURE.test(typeId)) return undefined;
+    if (KEEPS.test(typeId)) return undefined;
     if (GIVES_AHEAD.test(typeId)) return looksAtUs(neighbor) ? other : undefined;
     // A torch gives nothing to what it stands on
     if (IS_SOURCE.test(typeId)) return way === "up" && typeId.endsWith("redstone_torch") ? undefined : other;
@@ -91,14 +91,13 @@ function findGiver(neighbor) {
 const mayGive = (neighbor) => neighbor.other.typeId === DUST || !!findGiver(neighbor);
 
 /** What gives power to the stones beside us, now or later. @param {Neighbor[]} neighbors */
-const findChargers = (neighbors) => neighbors.filter(({ other }) => !other.isAir && ![IS_UNSURE, IS_SOURCE, GIVES_AHEAD].some((kind) => kind.test(other.typeId))).flatMap((stone) => behind(stone).filter(charges)).map(({ other }) => other);
+const findChargers = (neighbors) => neighbors.filter(({ other }) => !other.isAir && ![KEEPS, IS_SOURCE, GIVES_AHEAD].some((kind) => kind.test(other.typeId))).flatMap((stone) => behind(stone).filter(charges)).map(({ other }) => other);
 
 /** Whether the power of a neighbor may be meant for us, although the game says that none arrives and it isn't sure. @param {Neighbor} neighbor */
 function mayReach(neighbor) {
     const { typeId } = neighbor.other;
     if (typeId === DUST) return findEnd(neighbor) !== "past us";
-    if (typeId.startsWith("quality_of_life:")) return GIVES_OURS.test(typeId);
-    return IS_UNSURE.test(typeId) && (!typeId.startsWith("minecraft:") || behind(neighbor).some((one) => charges(one) && hasPower(one.other)));
+    return typeId.startsWith("quality_of_life:") ? GIVES_OURS.test(typeId) : !typeId.startsWith("minecraft:");
 }
 
 const JOINS_IN = 3, WATCH_FOR = 12;

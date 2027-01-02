@@ -789,32 +789,11 @@ test("doors and trapdoors follow redstone and hands", async (t) => {
     }
 }, { ticks: 900 });
 
-test("the same things open doors, trapdoors and gates as those of the game", async (t) => {
-    const source = "redstone_block", lever = ["lever", { lever_direction: "south", open_bit: true }], top = { torch_facing_direction: "top" };
-    // Each of them stands on a stone. What is around it, and last what gives the power and comes later
-    const cases = {
-        "a block of redstone": [[0, 0, 1, source]], "a block of redstone behind a stone": [[0, 0, 1, "stone"], [0, 0, 2, source]], "a lever": [[0, 0, 1, "lever", { lever_direction: "up_north_south", open_bit: true }]],
-        "a lever behind a stone": [[0, 0, 1, "stone"], [0, 0, 2, ...lever]], "a lever behind a glass": [[0, 0, 1, "glass"], [0, 0, 2, ...lever]], "a lever behind a slab": [[0, 0, 1, "oak_slab"], [0, 0, 2, ...lever]],
-        "a torch": [[0, 0, 1, "redstone_torch", top]], "a torch below the stone under it": [[0, -2, 0, "redstone_torch", top]],
-        "dust that runs into it": [[0, 0, 1, "redstone_wire"], [0, 0, 2, source]], "dust that runs past it": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "redstone_wire"], [1, 0, 1, source]], "dust on a stone": [[0, 0, 1, "stone"], [0, 1, 1, "redstone_wire"], [0, 1, 2, source]],
-        "a repeater": [[0, 0, 1, "unpowered_repeater", { "minecraft:cardinal_direction": "south" }], [0, 0, 2, source]], "a repeater that looks past it": [[0, 0, 1, "unpowered_repeater", { "minecraft:cardinal_direction": "east" }], [1, 0, 1, source]],
-        "a repeater behind a stone": [[0, 0, 1, "stone"], [0, 0, 2, "unpowered_repeater", { "minecraft:cardinal_direction": "south" }], [0, 0, 3, source]], "a comparator": [[0, 0, 1, "unpowered_comparator", { "minecraft:cardinal_direction": "south" }], [0, 0, 2, source]],
-        "a lamp": [[0, 0, 1, "redstone_lamp"], [0, 0, 2, source]], "a bulb": [[0, 0, 1, "copper_bulb"], [0, 0, 2, source]], "a trapdoor": [[0, 0, 1, "iron_trapdoor"], [0, 0, 2, source]], "a rail": [[0, 0, 1, "golden_rail"], [0, 0, 2, source]],
-        "a piston": [[0, 0, 1, "piston", { facing_direction: 1 }], [0, 0, 2, source]], "a dispenser": [[0, 0, 1, "dispenser"], [0, 0, 2, source]], "a daylight detector": [[0, 0, 1, "daylight_detector"]],
-        "a lever on a lamp": [[0, 0, 1, "redstone_lamp"], [0, 0, 2, ...lever]], "a lever on a bulb": [[0, 0, 1, "copper_bulb"], [0, 0, 2, ...lever]], "a lever on a dispenser": [[0, 0, 1, "dispenser"], [0, 0, 2, ...lever]], "a lever on a piston": [[0, 0, 1, "piston", { facing_direction: 1 }], [0, 0, 2, ...lever]],
-        "dust that ends beside it": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "redstone_wire"], [-2, 0, 1, source]], "dust that comes around a corner": [[0, 0, 1, "redstone_wire"], [0, 0, 2, "redstone_wire"], [-1, 0, 2, "redstone_wire"], [-2, 0, 2, source]],
-        "dust that turns away": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "redstone_wire"], [0, 0, 2, source]], "dust beside a lever": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "lever", { lever_direction: "up_north_south", open_bit: true }]],
-        "dust behind a repeater": [[0, 0, 1, "redstone_wire"], [0, 0, 2, "unpowered_repeater", { "minecraft:cardinal_direction": "south" }], [0, 0, 3, source]], "dust beside a repeater": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "unpowered_repeater", { "minecraft:cardinal_direction": "east" }], [0, 0, 2, source]],
-        "dust between stones": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "stone"], [1, 0, 1, "glass"], [0, 0, 2, source]], "dust between a piston and a lamp": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "piston", { facing_direction: 1 }], [1, 0, 1, "redstone_lamp"], [0, 0, 2, source]],
-        "dust that also climbs": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "stone"], [-1, 1, 1, "redstone_wire"], [0, 0, 2, source]], "dust that also goes down": [[0, 0, 1, "redstone_wire"], [-1, -1, 1, "redstone_wire"], [0, 0, 2, source]],
-        "dust that a repeater at its side leads to": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "unpowered_repeater", { "minecraft:cardinal_direction": "west" }], [-2, 0, 1, source]], "dust beside a repeater that looks past it": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "unpowered_repeater", { "minecraft:cardinal_direction": "south" }], [0, 0, 2, source]],
-        "dust that can't climb": [[0, 0, 1, "redstone_wire"], [0, 1, 1, "stone"], [-1, 0, 1, "stone"], [-1, 1, 1, "redstone_wire"], [0, 0, 2, source]], "dust that can't go down": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "stone"], [-1, -1, 1, "redstone_wire"], [0, 0, 2, source]],
-        "a comparator behind dust": [[0, 0, 1, "redstone_wire"], [0, 0, 2, "unpowered_comparator", { "minecraft:cardinal_direction": "south" }], [0, 0, 3, source]],
-        "dust that climbs": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "stone"], [-1, 1, 1, "redstone_wire"], [-2, 1, 1, source]], "a button of coffee wood": [[0, 0, 1, `${COFFEE}button`, { "minecraft:block_face": "up", [`${Q}pressed`]: true }]],
-    };
+/** Gives a signal to doors, trapdoors and gates of the game and to ours in the same ways, and takes it away again. Each of them stands on a stone. @param {any} t @param {Record<string, any[][]>} cases what is around it, and last what gives the power and comes later */
+async function compareSignals(t, cases) {
     const kinds = ["bottom trapdoor", "closed fence_gate", "closed door"], tries = kinds.flatMap((kind) => Object.entries(cases).map(([what, blocks]) => ({ kind, what, blocks }))), result = {}, wrong = [];
-    const places = tries.map((_, i) => [(i % 8) * 8 - 32, Math.floor(i / 8) * 5 - 38]), nameOf = (type) => (type.includes(":") ? type : M + type);
-    t.fill(-36, 0, -38, 32, 1, 40, "minecraft:stone");
+    const places = tries.map((_, i) => [(i % 9) * 8 - 36, Math.floor(i / 9) * 5 - 38]), nameOf = (type) => (type.includes(":") ? type : M + type);
+    t.fill(-38, 0, -39, 33, 1, 39, "minecraft:stone");
     tries.forEach(({ kind, blocks }, i) => [0, 4].forEach((more) => {
         const [x, z] = places[i];
         setTwin(t, x + more, 2, z, kind, more > 0);
@@ -842,6 +821,36 @@ test("the same things open doors, trapdoors and gates as those of the game", asy
     t.log("open:", result);
     for (const line of wrong) t.log(line);
     t.equal(wrong.length, 0, "what opens without a signal or stays closed");
+}
+
+test("the same things open doors, trapdoors and gates as those of the game", async (t) => {
+    const source = "redstone_block", lever = ["lever", { lever_direction: "south", open_bit: true }], top = { torch_facing_direction: "top" };
+    const cases = {
+        "a block of redstone": [[0, 0, 1, source]], "a block of redstone behind a stone": [[0, 0, 1, "stone"], [0, 0, 2, source]], "a lever": [[0, 0, 1, "lever", { lever_direction: "up_north_south", open_bit: true }]],
+        "a lever behind a stone": [[0, 0, 1, "stone"], [0, 0, 2, ...lever]], "a lever behind a glass": [[0, 0, 1, "glass"], [0, 0, 2, ...lever]], "a lever behind a slab": [[0, 0, 1, "oak_slab"], [0, 0, 2, ...lever]],
+        "a torch": [[0, 0, 1, "redstone_torch", top]], "a torch below the stone under it": [[0, -2, 0, "redstone_torch", top]],
+        "dust that runs into it": [[0, 0, 1, "redstone_wire"], [0, 0, 2, source]], "dust that runs past it": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "redstone_wire"], [1, 0, 1, source]], "dust on a stone": [[0, 0, 1, "stone"], [0, 1, 1, "redstone_wire"], [0, 1, 2, source]],
+        "a repeater": [[0, 0, 1, "unpowered_repeater", { "minecraft:cardinal_direction": "south" }], [0, 0, 2, source]], "a repeater that looks past it": [[0, 0, 1, "unpowered_repeater", { "minecraft:cardinal_direction": "east" }], [1, 0, 1, source]],
+        "a repeater behind a stone": [[0, 0, 1, "stone"], [0, 0, 2, "unpowered_repeater", { "minecraft:cardinal_direction": "south" }], [0, 0, 3, source]], "a comparator": [[0, 0, 1, "unpowered_comparator", { "minecraft:cardinal_direction": "south" }], [0, 0, 2, source]],
+        "a lamp": [[0, 0, 1, "redstone_lamp"], [0, 0, 2, source]], "a bulb": [[0, 0, 1, "copper_bulb"], [0, 0, 2, source]], "a trapdoor": [[0, 0, 1, "iron_trapdoor"], [0, 0, 2, source]], "a rail": [[0, 0, 1, "golden_rail"], [0, 0, 2, source]],
+        "a piston": [[0, 0, 1, "piston", { facing_direction: 1 }], [0, 0, 2, source]], "a dispenser": [[0, 0, 1, "dispenser"], [0, 0, 2, source]], "a daylight detector": [[0, 0, 1, "daylight_detector"]],
+        "a lever on a lamp": [[0, 0, 1, "redstone_lamp"], [0, 0, 2, ...lever]], "a lever on a bulb": [[0, 0, 1, "copper_bulb"], [0, 0, 2, ...lever]], "a lever on a dispenser": [[0, 0, 1, "dispenser"], [0, 0, 2, ...lever]], "a lever on a piston": [[0, 0, 1, "piston", { facing_direction: 1 }], [0, 0, 2, ...lever]],
+        "dust that ends beside it": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "redstone_wire"], [-2, 0, 1, source]], "dust that comes around a corner": [[0, 0, 1, "redstone_wire"], [0, 0, 2, "redstone_wire"], [-1, 0, 2, "redstone_wire"], [-2, 0, 2, source]],
+        "dust that turns away": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "redstone_wire"], [0, 0, 2, source]], "dust beside a lever": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "lever", { lever_direction: "up_north_south", open_bit: true }]],
+        "dust behind a repeater": [[0, 0, 1, "redstone_wire"], [0, 0, 2, "unpowered_repeater", { "minecraft:cardinal_direction": "south" }], [0, 0, 3, source]], "dust beside a repeater": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "unpowered_repeater", { "minecraft:cardinal_direction": "east" }], [0, 0, 2, source]],
+        "dust between stones": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "stone"], [1, 0, 1, "glass"], [0, 0, 2, source]], "dust between a piston and a lamp": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "piston", { facing_direction: 1 }], [1, 0, 1, "redstone_lamp"], [0, 0, 2, source]],
+        "dust that also climbs": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "stone"], [-1, 1, 1, "redstone_wire"], [0, 0, 2, source]], "dust that also goes down": [[0, 0, 1, "redstone_wire"], [-1, -1, 1, "redstone_wire"], [0, 0, 2, source]],
+        "dust that a repeater at its side leads to": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "unpowered_repeater", { "minecraft:cardinal_direction": "west" }], [-2, 0, 1, source]], "dust beside a repeater that looks past it": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "unpowered_repeater", { "minecraft:cardinal_direction": "south" }], [0, 0, 2, source]],
+        "dust that can't climb": [[0, 0, 1, "redstone_wire"], [0, 1, 1, "stone"], [-1, 0, 1, "stone"], [-1, 1, 1, "redstone_wire"], [0, 0, 2, source]], "dust that can't go down": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "stone"], [-1, -1, 1, "redstone_wire"], [0, 0, 2, source]],
+        "a comparator behind dust": [[0, 0, 1, "redstone_wire"], [0, 0, 2, "unpowered_comparator", { "minecraft:cardinal_direction": "south" }], [0, 0, 3, source]],
+        "dust that climbs": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "stone"], [-1, 1, 1, "redstone_wire"], [-2, 1, 1, source]], "a button of coffee wood": [[0, 0, 1, `${COFFEE}button`, { "minecraft:block_face": "up", [`${Q}pressed`]: true }]],
+    };
+    await compareSignals(t, cases);
+}, { ticks: 400 });
+
+test("signals come through the same things as in the game", async (t) => {
+    const types = ["dropper", "hopper", "noteblock", "crafter", "command_block", "structure_block", "oak_shelf", "iron_trapdoor", "sticky_piston", "waxed_copper_bulb", "lit_redstone_lamp", "target", "barrel", "slime"];
+    await compareSignals(t, Object.fromEntries(types.map((type) => [`a repeater behind ${type}`, [[0, 0, 1, type], [0, 0, 2, "unpowered_repeater", { "minecraft:cardinal_direction": "south" }], [0, 0, 3, "redstone_block"]]])));
 }, { ticks: 400 });
 
 test("no quick signal is missed", async (t) => {
