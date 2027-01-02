@@ -33,8 +33,10 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.ShelfBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.ShelfBlockEntity;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -437,6 +439,10 @@ public class MushroomHutPlaythroughTest extends Playthrough {
 		watchFrom(at(7.0, 0.5, 1.6), at(-6.0, 0.0, 2.2));
 		photograph("shroom-hut-inside-at-night");
 		command("time set noon");
+		BlockPos shelf = onServer(level -> BlockPos.betweenClosedStream(middle.offset(-9, 0, -9), middle.offset(9, 8, 9)).filter(pos -> level.getBlockEntity(pos) instanceof ShelfBlockEntity).findFirst().orElseThrow().immutable());
+		Direction front = onServer(level -> level.getBlockState(shelf).getValue(ShelfBlock.FACING));
+		watchFrom(Vec3.atCenterOf(shelf).add(front.getStepX() * 1.4, 0.3, front.getStepZ() * 1.4), Vec3.atCenterOf(shelf));
+		photograph("shroom-hut-shelf");
 	}
 
 	private void openChest() {
