@@ -40,7 +40,7 @@ let ready = 0;
 // One of twenty is a young one in the game, which is hit at other places. Tests that want one say so.
 const ADULT = {
     zombie: { spawnEvent: "minecraft:as_adult" }, husk: { spawnEvent: "minecraft:as_adult" },
-    zombie_pigman: { spawnEvent: "spawn_adult" }, piglin: { spawnEvent: "spawn_adult" }, hoglin: { spawnEvent: "spawn_adult" }, zoglin: { spawnEvent: "spawn_adult" },
+    zombie_pigman: { spawnEvent: "spawn_adult" }, piglin: { spawnEvent: "spawn_adult" }, hoglin: { spawnEvent: "spawn_adult" }, zoglin: { spawnEvent: "minecraft:as_adult" },
 };
 
 export class Test {
