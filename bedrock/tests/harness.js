@@ -174,7 +174,9 @@ export class Test {
     async together() {
         this.entry.isReady = true;
         ready++;
+        this.isWaiting = true;
         while (ready < tests.filter((entry) => entry.after).length) await system.waitTicks(1);
+        this.isWaiting = false;
     }
 
     /** Until this test is over the add-on may work so many milliseconds in a tick on things that take long. Only for tests that don't ask how long something takes. */
@@ -238,7 +240,8 @@ async function runOne(entry, index, saved) {
         if (!saved) await t.prepare();
         else t.area = `test${index}`;
         await Promise.race([(async () => { result = await (saved ? entry.after(t, saved.data) : entry.body(t)); })(), (async () => {
-            for (let i = 0; i < entry.ticks && !over; i += 5) await system.waitTicks(5);
+            // How long the others take until they are ready doesn't count. Each of them has its own limit
+            for (let i = 0; i < entry.ticks && !over; i += t.isWaiting ? 0 : 5) await system.waitTicks(5);
             if (!over) throw new Error(`took longer than ${entry.ticks} ticks`);
         })()]);
         over = true;
