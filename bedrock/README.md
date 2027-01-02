@@ -28,6 +28,7 @@ Mushroom huts, coffee trees, cafés, ferrite caves, Colories and corn mazes only
 | To the mushroom hut | `/teleport mushroom_hut` | `/mushroom_hut` |
 | To the café | `/teleport cafe` | `/cafe` |
 | To the ferrite cave | `/teleport ferrite_cave` | `/ferritecave` |
+| To the Colory | `/teleport colory` | `/colory` |
 | To the corn maze | `/teleport corn_maze` | `/cornmaze` |
 | A barista in a bucket | With the mod Villagers and Buckets | Use an empty bucket on the barista |
 
