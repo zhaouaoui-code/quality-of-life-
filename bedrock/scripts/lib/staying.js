@@ -87,10 +87,10 @@ export const inTurn = (job, soon = 0, isNeeded = () => true) => new Promise((don
     goOn();
 });
 
-/** Waits until nobody looks. Returns whether nobody does now. @param {() => boolean} isWatched */
-export async function untilUnseen(isWatched) {
+/** Waits until nobody looks. Returns whether nobody does now. @param {() => boolean} isWatched @param {number} [short] how long it waits while others need land too */
+export async function untilUnseen(isWatched, short = SHORT) {
     for (let n = 0; isWatched(); n += 10) {
-        if (n >= (queue.length ? SHORT : WAIT)) return false;
+        if (n >= (queue.length ? short : WAIT)) return false;
         await system.waitTicks(10);
     }
     return true;

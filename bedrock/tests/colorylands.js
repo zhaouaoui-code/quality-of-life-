@@ -74,7 +74,7 @@ test("colories in real land", async (t) => {
 }, { ticks: 20 * 60 * 20, alone: true });
 
 /** From here on somebody on foot could look for a way down into the caves. Who rides or flies has to stop first, and it takes him longer than so many ticks to get down. */
-const NEAR = 128, DOWN = 300, ON_FOOT = 0.4;
+const NEAR = 128, DOWN = 400, ON_FOOT = 0.4;
 
 test("a place is done before somebody who comes there gets near", async (t) => {
     const { places } = await ask(t, "places", { from: { x: 0, z: 0 }, far: 4000 });

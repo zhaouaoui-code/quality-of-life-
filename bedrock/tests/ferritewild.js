@@ -63,6 +63,13 @@ test("a cave is there before somebody who comes there can see it", async (t) => 
     }
 }, { ticks: 20 * 60 * 6, alone: true });
 
+/** Whether somebody sees a place who looks at another one, but only to that side and neither up nor down. @param {import("@minecraft/server").Vector3} eyes */
+function shows(dimension, eyes, looks, place) {
+    const way = { x: place.x - eyes.x, y: place.y - eyes.y, z: place.z - eyes.z }, ahead = { x: looks.x - eyes.x, z: looks.z - eyes.z }, far = Math.hypot(way.x, way.y, way.z);
+    const isAhead = (way.x * ahead.x + way.z * ahead.z) / Math.hypot(ahead.x, ahead.z) > 0.25 * far;
+    return isAhead && !dimension.getBlockFromRay(eyes, { x: way.x / far, y: way.y / far, z: way.z / far }, { maxDistance: Math.abs(way.x) + Math.abs(way.y) + Math.abs(way.z) - 3, includePassableBlocks: false });
+}
+
 test("nobody sees a cave appear who looks there all the time", async (t) => {
     for (let n = 0; n < 8; n++) {
         const place = await findNew(t);
@@ -77,6 +84,8 @@ test("nobody sees a cave appear who looks there all the time", async (t) => {
             t.log(place, "after 300 ticks", before === "half" ? "it isn't there yet" : before?.sign ?? "nothing shows", "and", system.currentTick - start, "ticks after he looked away", cave?.sign);
             somebody.leave();
             sign = cave?.sign;
+            // It may grow if its sign is behind him, or behind a hill or the trees
+            if (sign && before !== "half" && !shows(dimension, { ...at, y: at.y + 1.62 }, ground, { ...cave.at, y: cave.at.y + 1.5 })) sign = undefined;
             if (sign) t.equal(before, "half", "the cave while somebody looked there");
         });
         if (sign) return;
