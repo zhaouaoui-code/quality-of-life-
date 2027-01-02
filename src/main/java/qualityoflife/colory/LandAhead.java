@@ -1,12 +1,10 @@
 package qualityoflife.colory;
 
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Predicate;
 import java.util.stream.Stream;
 
+import com.google.common.collect.MapMaker;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
@@ -25,48 +23,81 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseChunk;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
+import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.blending.Blender;
 import net.minecraft.world.level.levelgen.densityfunction.DensityBuffer;
+import net.minecraft.world.level.levelgen.densityfunction.DensityBufferPool;
+import net.minecraft.world.level.levelgen.densityfunction.DensityFunction;
+import net.minecraft.world.level.levelgen.densityfunction.DensityFunctions;
+import net.minecraft.world.level.levelgen.densityfunction.DensitySampler;
 import net.minecraft.world.level.levelgen.densityfunction.DensityVolume;
+import net.minecraft.world.level.levelgen.densityfunction.DfRewriteRule;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
+import net.minecraft.world.level.levelgen.densityfunction.op.InterpolatedFunction;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
-import net.minecraft.world.level.levelgen.structure.TerrainAdjustment;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
-import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement;
 
+import qualityoflife.building.BiomeFilter;
 import qualityoflife.ferrite.FerriteCavePiece;
 import qualityoflife.ferrite.FerriteCaveStructure;
 import qualityoflife.ferrite.FerriteLand;
 
 /** The land around a chunk, as the generator will build it. Nothing here loads or needs a chunk. */
-final class LandAhead {
+final class LandAhead implements AutoCloseable {
 	/** Below this all caves are full of lava. */
 	private static final int LAVA = -54;
-	/** So many chunks away a structure can begin that comes here. */
+	/** So many chunks away a ferrite cave can begin that comes here. */
 	static final int RANGE = 12;
-	/** So far around a structure there is none. Some of them also change the land around them. */
-	private static final int DISTANCE = 4;
-	private static final int DISTANCE_TO_CHANGES = 26;
+	/** As open as land can be, so that no rock stays between two lakes. */
+	private static final double OPEN = -100.0;
+
+	/** The land without the interpolation between the corners of the cells. Both are weak, because the world itself keeps it. */
+	private static final Map<RandomState, DensitySampler> CORNERS = new MapMaker().weakKeys().weakValues().makeMap();
 
 	private final Structure.GenerationContext context;
 	private final NoiseBasedChunkGenerator generator;
 	private final NoiseGeneratorSettings settings;
 	private final Climate.Sampler climate;
 	private final BiomeResolver biomes;
-	private final Map<ChunkPos, CarvedCaves> carved = new HashMap<>();
+	private final Carvers carvers;
+	private final OtherStructures others;
 	private final List<StructureStart> ferriteCaves;
-	private List<BoundingBox> structures;
+	private final BoundingBox middles;
+	private final DensityBufferPool buffers;
+	/** Knows where water and lava are. */
+	private final NoiseChunk noise;
 
-	LandAhead(Structure.GenerationContext context, NoiseBasedChunkGenerator generator) {
+	/** @param middles where somebody looks for a place. It goes up as high as the ferrite caves there. */
+	LandAhead(Structure.GenerationContext context, NoiseBasedChunkGenerator generator, BoundingBox middles) {
 		this.context = context;
 		this.generator = generator;
 		settings = generator.generatorSettings().value();
 		// Those of the context are made for the surroundings of a single chunk.
 		climate = context.randomState().createClimateSampler(SamplerContext.EMPTY_UNCACHED);
 		biomes = context.biomeSource().createResolver(climate);
-		ferriteCaves = findStructures(FerriteCaveStructure.class::isInstance);
+		carvers = new Carvers(generator, biomes, context.heightAccessor(), context.seed());
+		others = new OtherStructures(context, climate, biomes);
+		ferriteCaves = Clock.time("new 1 ferrite caves", this::findFerriteCaves);
+		int highest = ferriteCaves.stream().map(cave -> FerriteCavePiece.of(cave).cave()).filter(cave -> cave.intersects(middles.minX(), middles.minZ(), middles.maxX(), middles.maxZ()))
+				.mapToInt(BoundingBox::maxY).reduce(middles.maxY(), Math::max);
+		this.middles = middles.encapsulate(new BlockPos(middles.minX(), highest, middles.minZ()));
+		buffers = context.randomState().acquireDensityBufferPool();
+		int sea = settings.seaLevel();
+		Aquifer.FluidStatus lava = new Aquifer.FluidStatus(Math.min(LAVA, sea), Blocks.LAVA.defaultBlockState());
+		Aquifer.FluidStatus water = new Aquifer.FluidStatus(sea, settings.defaultFluid());
+		noise = Clock.time("new 2 noise", () -> new NoiseChunk(context.randomState(), Beardifier.EMPTY, settings, (x, y, z) -> y < lava.fluidLevel() ? lava : water, Blender.empty(), volume(ColorySites.around(this.middles, 2 * ColorySites.BLUR))));
+	}
+
+	@Override
+	public void close() {
+		noise.close();
+		context.randomState().releaseDensityBufferPool(buffers);
+	}
+
+	BoundingBox middles() {
+		return middles;
 	}
 
 	Holder<Biome> biome(int x, int y, int z) {
@@ -78,147 +109,126 @@ final class LandAhead {
 		return generator.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, context.heightAccessor(), context.randomState()) - 1;
 	}
 
-	/** How high the ferrite caves go that come into these columns, or this height if there are none. */
-	int highestFerriteCave(BoundingBox columns, int height) {
-		return ferriteCaves.stream().map(cave -> FerriteCavePiece.of(cave).cave()).filter(cave -> cave.intersects(columns.minX(), columns.minZ(), columns.maxX(), columns.maxZ()))
-				.mapToInt(BoundingBox::maxY).reduce(height, Math::max);
+	boolean hasStructure(BoundingBox box) {
+		return others.isNear(box);
+	}
+
+	boolean hasFerriteCave() {
+		return !ferriteCaves.isEmpty();
 	}
 
 	boolean isInFerriteCave(BlockPos pos) {
 		return ferriteCaves.stream().anyMatch(cave -> FerriteCavePiece.of(cave).isHollow(pos));
 	}
 
-	/** Fast, but it knows nothing about tunnels, water and lava. */
-	ColoryLand roughly(BoundingBox box) {
-		Box land = new Box(box);
-		DensityBuffer density = land.density();
-
-		for (int i = 0; i < land.cells.length; i++) {
-			land.cells[i] = density.get(i) > 0.0F ? ColoryLand.ROCK : ColoryLand.AIR;
-		}
-
-		return withFerriteCaves(land);
+	private List<StructureStart> findFerriteCaves() {
+		ChunkPos here = context.chunkPos();
+		return context.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).listElements().filter(set -> set.value().placement() instanceof RandomSpreadStructurePlacement)
+				.flatMap(set -> set.value().structures().stream().map(entry -> entry.structure()).filter(structure -> structure.value() instanceof FerriteCaveStructure).flatMap(structure -> {
+					FerriteCaveStructure caves = (FerriteCaveStructure) structure.value();
+					BiomeFilter groves = new BiomeFilter(context.registryAccess(), context.biomeSource(), climate, caves.biomes());
+					int height = caves.biomeHeight(generator, context.heightAccessor());
+					// To ask for a cave takes long, and nearly everywhere there is no cherry grove.
+					return OtherStructures.findStarts(context, set.value().placement(), new ChunkPos(here.x() - RANGE, here.z() - RANGE), new ChunkPos(here.x() + RANGE, here.z() + RANGE))
+							.filter(start -> caves.isPossible(start, ((RandomSpreadStructurePlacement) set.value().placement()).spacing(), chunk -> groves.isThere(chunk.getMiddleBlockX(), height, chunk.getMiddleBlockZ())))
+							.map(start -> caves.generate(structure, Level.OVERWORLD, context.registryAccess(), generator, context.biomeSource(), climate, context.randomState(), context.structureTemplateManager(), context.seed(), start, 0, context.heightAccessor(), caves.biomes()::contains));
+				})).filter(StructureStart::isValid).toList();
 	}
 
-	ColoryLand exactly(BoundingBox box) {
-		Box land = new Box(box);
-		DensityBuffer density = land.density();
-		int sea = settings.seaLevel();
-		Aquifer.FluidStatus lava = new Aquifer.FluidStatus(Math.min(LAVA, sea), Blocks.LAVA.defaultBlockState());
-		Aquifer.FluidStatus water = new Aquifer.FluidStatus(sea, settings.defaultFluid());
+	/** What there is at a block that the land leaves open. */
+	byte fluid(int x, int y, int z) {
+		return kind(noise.aquifer().computeSubstance(x, y, z, OPEN));
+	}
 
-		try (NoiseChunk noise = new NoiseChunk(context.randomState(), Beardifier.EMPTY, settings, (x, y, z) -> y < lava.fluidLevel() ? lava : water, Blender.empty(), land.volume)) {
-			for (int x = box.minX(); x <= box.maxX(); x++) {
-				for (int z = box.minZ(); z <= box.maxZ(); z++) {
-					CarvedCaves caves = carved.computeIfAbsent(new ChunkPos(x >> 4, z >> 4), chunk -> new CarvedCaves(chunk, generator, biomes, context.heightAccessor(), context.seed()));
+	private static byte kind(BlockState state) {
+		return state == null ? ColoryLand.ROCK : state.getFluidState().is(FluidTags.WATER) || state.getFluidState().is(FluidTags.LAVA) ? ColoryLand.FLUID : ColoryLand.AIR;
+	}
 
-					for (int y = land.volume.minBlockY(); y <= land.volume.maxBlockY(); y++) {
-						int index = land.index(x, y, z);
-						BlockState state = noise.aquifer().computeSubstance(x, y, z, density.get(index));
+	/** @param kind what is there without the ferrite caves */
+	byte withFerriteCaves(int x, int y, int z, byte kind) {
+		for (StructureStart cave : ferriteCaves) {
+			kind = FerriteLand.change(cave, x, y, z, kind);
+		}
 
-						// Between a tunnel and water there always stays some rock.
-						if (state == null && caves.isHole(x, y, z)) {
-							state = noise.aquifer().computeSubstance(x, y, z, 0.0);
+		return kind;
+	}
+
+	/**
+	 * How dense the land is at a few places, without any of the land in between. This is right at the corners of the cells in which the game
+	 * works it out, and elsewhere it is a little different.
+	 */
+	DensityBuffer corners(DensityVolume volume) {
+		return sample(CORNERS.computeIfAbsent(context.randomState(), random -> random.getSampler(withoutInterpolation(settings.noiseRouter().finalDensity()))), volume);
+	}
+
+	private static DensityFunction withoutInterpolation(DensityFunction land) {
+		return new DfRewriteRule() {
+			@Override
+			public DensityFunction rewrite(DensityFunction part) {
+				return part instanceof InterpolatedFunction interpolated ? rewrite(interpolated.input()) : part instanceof DensityFunctions.HolderHolder holder ? rewrite(holder.function().value()) : part.rewriteChildren(this);
+			}
+		}.rewrite(land);
+	}
+
+	/** With the caches of the game this takes half of the time. */
+	private DensityBuffer sample(DensitySampler sampler, DensityVolume volume) {
+		DensityBuffer density = DensityBuffer.createUnpooled(volume.size());
+		sampler.sampleVolume(SamplerContext.builder().useBufferArena(buffers).enableCaches().build(), density, volume);
+		return density;
+	}
+
+	private DensityVolume volume(BoundingBox box) {
+		int bottom = Math.max(box.minY(), context.heightAccessor().getMinY());
+		return new DensityVolume(box.getXSpan(), Math.min(box.maxY(), context.heightAccessor().getMaxY()) - bottom + 1, box.getZSpan(), box.minX(), bottom, box.minZ(), 1, 1, 1);
+	}
+
+	/** Each block of a small part of it. Outside of that everything counts as rock. */
+	final class Box implements ColoryLand {
+		private final DensityVolume volume;
+		private final DensityBuffer density;
+		private final byte[] cells;
+
+		/** At first it knows nothing about tunnels, water and lava. */
+		Box(BoundingBox box) {
+			volume = volume(box);
+			density = sample(context.randomState().getSampler(settings.noiseRouter().finalDensity()), volume);
+			cells = new byte[volume.size()];
+
+			for (int i = 0; i < cells.length; i++) {
+				cells[i] = density.get(i) > 0.0F ? ROCK : AIR;
+			}
+		}
+
+		/** Adds water and lava. */
+		void flood() {
+			for (int x = volume.minBlockX(); x <= volume.maxBlockX(); x++) {
+				for (int z = volume.minBlockZ(); z <= volume.maxBlockZ(); z++) {
+					for (int y = volume.minBlockY(); y <= volume.maxBlockY(); y++) {
+						int index = index(x, y, z);
+
+						if (cells[index] == AIR) {
+							cells[index] = kind(noise.aquifer().computeSubstance(x, y, z, density.get(index)));
 						}
-
-						land.cells[index] = state == null ? ColoryLand.ROCK : state.getFluidState().is(FluidTags.WATER) || state.getFluidState().is(FluidTags.LAVA) ? ColoryLand.FLUID : ColoryLand.AIR;
 					}
 				}
 			}
 		}
 
-		return withFerriteCaves(land);
-	}
+		/** Adds tunnels and ravines. Between them and water there always stays some rock. */
+		void carve() {
+			for (int x = volume.minBlockX(); x <= volume.maxBlockX(); x++) {
+				for (int z = volume.minBlockZ(); z <= volume.maxBlockZ(); z++) {
+					CarvedCaves caves = carvers.at(x, z);
 
-	private ColoryLand withFerriteCaves(ColoryLand land) {
-		return ferriteCaves.isEmpty() ? land : (x, y, z) -> {
-			byte kind = land.at(x, y, z);
+					for (int y = volume.minBlockY(); y <= volume.maxBlockY(); y++) {
+						int index = index(x, y, z);
 
-			for (StructureStart cave : ferriteCaves) {
-				kind = FerriteLand.change(cave, x, y, z, kind);
-			}
-
-			return kind;
-		};
-	}
-
-	/** Whether a structure of any other kind comes near this box. */
-	boolean hasStructure(BoundingBox box) {
-		if (structures == null) {
-			structures = findStructures(LandAhead::isOther).stream().flatMap(start -> {
-				int distance = start.getStructure().terrainAdaptation() == TerrainAdjustment.NONE ? DISTANCE : DISTANCE_TO_CHANGES;
-				return start.getPieces().stream().map(piece -> piece.getBoundingBox().inflatedBy(distance));
-			}).toList();
-		}
-
-		return structures.stream().anyMatch(box::intersects);
-	}
-
-	/** In ferrite caves there may be one, and another Colory is never near. */
-	static boolean isOther(Structure structure) {
-		return !(structure instanceof FerriteCaveStructure || structure instanceof ColoryStructure);
-	}
-
-	private List<StructureStart> findStructures(Predicate<Structure> which) {
-		List<StructureStart> found = new ArrayList<>();
-		context.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).listElements().forEach(set -> set.value().structures().stream().map(entry -> entry.structure()).filter(other -> which.test(other.value())).forEach(other -> {
-			findStarts(set.value().placement()).filter(start -> isPossible(other.value(), set.value().placement(), start)).forEach(start -> {
-				StructureStart structure = other.value().generate(other, Level.OVERWORLD, context.registryAccess(), generator, context.biomeSource(), climate, context.randomState(),
-						context.structureTemplateManager(), context.seed(), start, 0, context.heightAccessor(), other.value().biomes()::contains);
-
-				if (structure.isValid()) {
-					found.add(structure);
-				}
-			});
-		}));
-		return found;
-	}
-
-	/** To ask for a ferrite cave takes long, and nearly everywhere there is no cherry grove. */
-	private boolean isPossible(Structure structure, StructurePlacement placement, ChunkPos start) {
-		return !(structure instanceof FerriteCaveStructure caves && placement instanceof RandomSpreadStructurePlacement spread)
-				|| caves.isPossible(start, spread.spacing(), chunk -> caves.biomes().contains(biome(chunk.getMiddleBlockX(), caves.biomeHeight(generator, context.heightAccessor()), chunk.getMiddleBlockZ())));
-	}
-
-	/** The chunks around here in which the game asks for a structure. */
-	private Stream<ChunkPos> findStarts(StructurePlacement placement) {
-		ChunkPos here = context.chunkPos();
-
-		if (!(placement instanceof RandomSpreadStructurePlacement spread)) {
-			return Colory.stateOf(context.randomState()).stream().flatMap(state -> ChunkPos.rangeClosed(here, RANGE).filter(chunk -> placement.isStructureChunk(state, chunk.x(), chunk.z())));
-		}
-
-		List<ChunkPos> starts = new ArrayList<>();
-		int spacing = spread.spacing();
-
-		for (int x = Math.floorDiv(here.x() - RANGE, spacing); x <= Math.floorDiv(here.x() + RANGE, spacing); x++) {
-			for (int z = Math.floorDiv(here.z() - RANGE, spacing); z <= Math.floorDiv(here.z() + RANGE, spacing); z++) {
-				ChunkPos start = spread.getPotentialStructureChunk(context.seed(), x * spacing, z * spacing);
-
-				if (start.getChessboardDistance(here) <= RANGE && spread.applyAdditionalChunkRestrictions(start.x(), start.z(), context.seed())) {
-					starts.add(start);
+						if (cells[index] == ROCK && caves.isHole(x, y, z)) {
+							cells[index] = kind(noise.aquifer().computeSubstance(x, y, z, 0.0));
+						}
+					}
 				}
 			}
-		}
-
-		return starts.stream();
-	}
-
-	/** Outside of the box everything counts as rock. */
-	private final class Box implements ColoryLand {
-		private final DensityVolume volume;
-		private final byte[] cells;
-
-		private Box(BoundingBox box) {
-			int bottom = Math.max(box.minY(), context.heightAccessor().getMinY());
-			volume = new DensityVolume(box.getXSpan(), Math.min(box.maxY(), context.heightAccessor().getMaxY()) - bottom + 1, box.getZSpan(), box.minX(), bottom, box.minZ(), 1, 1, 1);
-			cells = new byte[volume.size()];
-		}
-
-		private DensityBuffer density() {
-			DensityBuffer density = DensityBuffer.createUnpooled(volume.size());
-			context.randomState().getSampler(settings.noiseRouter().finalDensity()).sampleVolume(SamplerContext.EMPTY_UNCACHED, density, volume);
-			return density;
 		}
 
 		private int index(int x, int y, int z) {
@@ -227,7 +237,7 @@ final class LandAhead {
 
 		@Override
 		public byte at(int x, int y, int z) {
-			return x < volume.minBlockX() || x > volume.maxBlockX() || y < volume.minBlockY() || y > volume.maxBlockY() || z < volume.minBlockZ() || z > volume.maxBlockZ() ? ROCK : cells[index(x, y, z)];
+			return withFerriteCaves(x, y, z, x < volume.minBlockX() || x > volume.maxBlockX() || y < volume.minBlockY() || y > volume.maxBlockY() || z < volume.minBlockZ() || z > volume.maxBlockZ() ? ROCK : cells[index(x, y, z)]);
 		}
 	}
 }

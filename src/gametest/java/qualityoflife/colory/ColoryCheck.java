@@ -37,13 +37,14 @@ public final class ColoryCheck {
 	public static List<String> findUnnoticed(ServerLevel level, ChunkPos chunk, Map<String, Integer> known) {
 		NoiseBasedChunkGenerator generator = (NoiseBasedChunkGenerator) level.getChunkSource().getGenerator();
 		RandomState random = level.getChunkSource().randomState();
-		LandAhead land = new LandAhead(new Structure.GenerationContext(level.registryAccess(), generator, generator.getBiomeSource(), random.createClimateSampler(SamplerContext.EMPTY_UNCACHED), random,
-				level.getStructureTemplateManager(), level.getSeed(), chunk, level, biome -> true), generator);
+		Structure.GenerationContext context = new Structure.GenerationContext(level.registryAccess(), generator, generator.getBiomeSource(), random.createClimateSampler(SamplerContext.EMPTY_UNCACHED), random,
+				level.getStructureTemplateManager(), level.getSeed(), chunk, level, biome -> true);
+		OtherStructures others = new OtherStructures(context, context.climateSampler(), context.biomeResolver());
 		Stream<StructureStart> starts = ChunkPos.rangeClosed(chunk, LandAhead.RANGE).flatMap(pos -> level.getChunk(pos.x(), pos.z(), ChunkStatus.STRUCTURE_STARTS).getAllStarts().values().stream())
-				.filter(start -> start.isValid() && LandAhead.isOther(start.getStructure()));
+				.filter(start -> start.isValid() && OtherStructures.isOther(start.getStructure()));
 		return starts.flatMap(start -> start.getPieces().stream().map(piece -> {
 			known.merge(name(level, start), 1, Integer::sum);
-			return land.hasStructure(piece.getBoundingBox()) ? null : name(level, start) + " at " + piece.getBoundingBox();
+			return others.isNear(piece.getBoundingBox()) ? null : name(level, start) + " at " + piece.getBoundingBox();
 		})).filter(Objects::nonNull).toList();
 	}
 
@@ -54,7 +55,7 @@ public final class ColoryCheck {
 		ChunkPos.rangeClosed(new ChunkPos(around.minX() >> 4, around.minZ() >> 4), new ChunkPos(around.maxX() >> 4, around.maxZ() >> 4)).forEach(chunk -> {
 			level.getChunk(chunk.x(), chunk.z(), ChunkStatus.STRUCTURE_REFERENCES);
 
-			for (StructureStart start : level.structureManager().startsForStructure(chunk.x(), chunk.z(), LandAhead::isOther)) {
+			for (StructureStart start : level.structureManager().startsForStructure(chunk.x(), chunk.z(), OtherStructures::isOther)) {
 				start.getPieces().stream().map(piece -> distance(box, piece.getBoundingBox())).filter(distance -> distance <= radius).forEach(distance -> distances.merge(name(level, start), distance, Math::min));
 			}
 		});

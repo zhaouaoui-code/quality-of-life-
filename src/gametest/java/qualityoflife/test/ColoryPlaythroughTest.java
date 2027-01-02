@@ -118,8 +118,11 @@ public class ColoryPlaythroughTest extends Playthrough {
 			ColoryTimes times = onServer(ColoryTimes::new);
 
 			for (long seed : new long[] {1, 42, 1111112}) {
-				step("times in " + seed, () -> server(level -> times.run((NoiseBasedChunkGenerator) Structures.World.overworld(level, seed).generator(), seed, 30)));
+				step("times in " + seed, () -> server(level -> times.run((NoiseBasedChunkGenerator) Structures.World.overworld(level, seed).generator(), seed, 70)));
 			}
+
+			step("biomes", () -> server(level -> times.biomes((NoiseBasedChunkGenerator) Structures.World.overworld(level, 42).generator(), 42)));
+			step("pieces", () -> server(level -> times.pieces((NoiseBasedChunkGenerator) Structures.World.overworld(level, 42).generator(), 42)));
 
 			times.print();
 		}

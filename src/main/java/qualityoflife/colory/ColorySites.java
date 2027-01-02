@@ -4,21 +4,25 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Random;
-import java.util.Set;
+
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /** Looks for the walls of large caves with a floor on which one can walk up to them. */
 final class ColorySites {
 	/** The ways in which a Colory can look, as on a compass. */
 	static final int TURNS = 16;
 	/** How much of the land around a place it looks at, to each side, downwards and upwards. */
-	static final int SURROUNDINGS = 25;
-	static final int BELOW = 6;
-	static final int ABOVE = 14;
+	private static final int SURROUNDINGS = 25;
+	private static final int BELOW = 6;
+	private static final int ABOVE = 14;
+	/** So far beside its real place there may be one that was only seen from afar. */
+	static final int BLUR = 4;
+	/** And so much higher or lower. */
+	private static final int BLUR_Y = 5;
+	static final int NO_FLOOR = Integer.MIN_VALUE;
 	/** The room in front of the dome, in blocks: at least so wide to each side, so high, and so deep from its middle. */
 	private static final int ASIDE = 7;
 	private static final int HIGH = 8;
@@ -38,12 +42,12 @@ final class ColorySites {
 	private static final double MIN_LEVEL = 0.75;
 	/** From so many places on that floor one can walk up to it. */
 	private static final int MIN_WALK = 110;
-	/** How far apart the places are at which it looks first, and how many of the best it looks at closely. */
 	private static final int STEP = 2;
-	private static final int MAX_LOOKS = 48;
+	/** How many of the places that it has looked at it measures, and how many it gives back at most. */
+	private static final int MAX_LOOKS = 3;
 	private static final int MAX_SITES = 12;
 	/** So far around it there is no water or lava. */
-	private static final int DRY = 11;
+	static final int DRY = 11;
 	/** So far apart they are. */
 	private static final int DISTANCE = 16;
 
@@ -82,12 +86,9 @@ final class ColorySites {
 	}
 
 	private final ColoryLand land;
-	private final Random random;
 
-	/** @param seed for what is not decided by the land, such as which of two equal caves is better */
-	ColorySites(ColoryLand land, long seed) {
+	ColorySites(ColoryLand land) {
 		this.land = land;
-		random = new Random(seed);
 	}
 
 	static double wayX(int turn) {
@@ -98,45 +99,37 @@ final class ColorySites {
 		return WAYS_Z[turn];
 	}
 
-	/** Good places whose middle is in this box, the best first, and none near a better one. */
-	List<Site> find(int fromX, int fromY, int fromZ, int toX, int toY, int toZ) {
-		List<Site> rough = new ArrayList<>();
+	/** What one has to know about the land to judge places in this box, and others so many blocks beside them. */
+	static BoundingBox around(BoundingBox middles, int blur) {
+		return new BoundingBox(middles.minX() - SURROUNDINGS, middles.minY() - BELOW, middles.minZ() - SURROUNDINGS, middles.maxX() + SURROUNDINGS, middles.maxY() + ABOVE, middles.maxZ() + SURROUNDINGS).inflatedBy(blur);
+	}
 
-		for (int x = fromX; x <= toX; x += STEP) {
-			for (int z = fromZ; z <= toZ; z += STEP) {
-				for (int y = fromY; y <= toY; y++) {
-					// The middle is where the rock begins.
-					if (!land.isRock(x, y + 2, z) || !land.isRock(x, y - 2, z)) {
-						continue;
-					}
+	/** The best of them first, and none near a better one. */
+	static List<Site> best(List<Site> sites) {
+		List<Site> best = new ArrayList<>();
+		sites.stream().sorted(Comparator.comparingDouble(site -> -site.score)).filter(site -> best.stream().noneMatch(site::isNear)).limit(MAX_SITES).forEach(best::add);
+		return best;
+	}
 
-					for (int turn = 0; turn < TURNS; turn += 2) {
-						double score = lookAt(x, y, z, turn);
+	/** The real place of one that was only seen from afar. */
+	Optional<Site> find(Site far) {
+		List<Site> around = new ArrayList<>();
 
-						if (score > 0.0) {
-							rough.add(new Site(x, y, z, turn, score + 0.2 * random.nextDouble()));
-						}
+		for (int x = far.x - BLUR; x <= far.x + BLUR; x += STEP) {
+			for (int z = far.z - BLUR; z <= far.z + BLUR; z += STEP) {
+				for (int turn = far.turn - 1; turn <= far.turn + 1; turn++) {
+					int way = Math.floorMod(turn, TURNS);
+					int y = floor(x, far.y, z, way, AHEAD / 2);
+					double score = y == NO_FLOOR ? 0.0 : lookAt(x, y, z, way);
+
+					if (score > 0.0) {
+						around.add(new Site(x, y, z, way, score));
 					}
 				}
 			}
 		}
 
-		rough.sort(Comparator.comparingDouble(site -> -site.score));
-		List<Site> sites = new ArrayList<>();
-		Set<List<Integer>> known = new HashSet<>();
-
-		for (Site site : rough) {
-			if (sites.size() >= MAX_SITES || known.size() >= MAX_LOOKS) {
-				break;
-			}
-
-			if (sites.stream().noneMatch(site::isNear) && known.add(List.of(site.x / 6, site.y / 6, site.z / 6))) {
-				lookAround(site).ifPresent(sites::add);
-			}
-		}
-
-		sites.sort(Comparator.comparingDouble(site -> -site.score));
-		return sites;
+		return around.stream().sorted(Comparator.comparingDouble(site -> -site.score)).limit(MAX_LOOKS).flatMap(site -> lookAround(site).stream()).max(Comparator.comparingDouble(Site::score));
 	}
 
 	/** The best place right around this one. */
@@ -161,7 +154,7 @@ final class ColorySites {
 	}
 
 	/** Only at a few blocks here and there. Nearly everywhere the first of them already say no. */
-	private double lookAt(int x, int y, int z, int turn) {
+	double lookAt(int x, int y, int z, int turn) {
 		int closed = 0;
 
 		for (int deep = 7; deep <= 13; deep += 3) {
@@ -276,12 +269,32 @@ final class ColorySites {
 	/** The lowest air above the floor there, or something far away if there is no floor near this height. */
 	private int floor(int x, int y, int z) {
 		for (int up = 3; up >= -3; up--) {
-			if (!land.isRock(x, y + up, z) && !land.isRock(x, y + up + 1, z) && land.isRock(x, y + up - 1, z)) {
+			if (isFloor(x, y + up, z)) {
 				return y + up;
 			}
 		}
 
 		return y - 100;
+	}
+
+	private boolean isFloor(int x, int y, int z) {
+		return !land.isRock(x, y, z) && !land.isRock(x, y + 1, z) && land.isRock(x, y - 1, z);
+	}
+
+	/** The floor in front of a place, the nearest one to this height. */
+	int floor(int x, int y, int z, int turn, double deep) {
+		int frontX = (int) Math.round(x + deep * WAYS_X[turn]);
+		int frontZ = (int) Math.round(z + deep * WAYS_Z[turn]);
+
+		for (int i = 0; i <= 2 * BLUR_Y; i++) {
+			int floor = y + (i % 2 == 0 ? i / 2 : -i / 2 - 1);
+
+			if (isFloor(frontX, floor, frontZ)) {
+				return floor;
+			}
+		}
+
+		return NO_FLOOR;
 	}
 
 	/** On how many blocks of the floor one can stand from which there is a way up to it. */

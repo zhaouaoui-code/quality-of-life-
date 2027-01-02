@@ -3,10 +3,8 @@ package qualityoflife.colory;
 import java.util.BitSet;
 
 import net.minecraft.core.Holder;
-import net.minecraft.core.QuartPos;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
-import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.chunk.CarverOutput;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.LegacyRandomSource;
@@ -23,7 +21,7 @@ public final class CarvedCaves implements CarverOutput {
 	private final int maxY;
 	private final BitSet holes = new BitSet();
 
-	public CarvedCaves(ChunkPos chunk, ChunkGenerator generator, BiomeResolver biomes, LevelHeightAccessor height, long seed) {
+	CarvedCaves(ChunkPos chunk, Carvers carvers, ChunkGenerator generator, LevelHeightAccessor height, long seed) {
 		minY = height.getMinY();
 		maxY = height.getMaxY();
 		WorldGenerationContext context = new WorldGenerationContext(generator, height);
@@ -34,7 +32,7 @@ public final class CarvedCaves implements CarverOutput {
 				ChunkPos start = new ChunkPos(chunk.x() + x, chunk.z() + z);
 				int number = 0;
 
-				for (Holder<WorldCarver> carver : generator.getBiomeGenerationSettings(biomes.getNoiseBiome(QuartPos.fromBlock(start.getMinBlockX()), 0, QuartPos.fromBlock(start.getMinBlockZ()))).getCarvers()) {
+				for (Holder<WorldCarver> carver : carvers.startingIn(start)) {
 					random.setLargeFeatureSeed(seed + number++, start.x(), start.z());
 
 					if (carver.value().isStartChunk(random)) {

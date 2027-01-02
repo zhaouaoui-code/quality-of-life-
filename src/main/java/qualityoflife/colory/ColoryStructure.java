@@ -1,5 +1,6 @@
 package qualityoflife.colory;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
@@ -53,8 +54,8 @@ public class ColoryStructure extends Structure implements Findable {
 	private final Map<RandomState, Cache<ChunkPos, Optional<Place>>> known = new MapMaker().weakKeys().makeMap();
 
 	/** One that fits into the land. */
-	private record Place(ColorySites.Site site, ColoryModel model, long seed) {
-		private BlockPos middle() {
+	record Place(ColorySites.Site site, ColoryModel model, long seed) {
+		BlockPos middle() {
 			return new BlockPos(site.x(), site.y(), site.z());
 		}
 	}
@@ -104,53 +105,110 @@ public class ColoryStructure extends Structure implements Findable {
 		}
 	}
 
-	private static @Nullable Place find(GenerationContext context, NoiseBasedChunkGenerator generator) {
+	static @Nullable Place find(GenerationContext context, NoiseBasedChunkGenerator generator) {
 		long seed = context.random().nextLong();
 		ChunkPos chunk = context.chunkPos();
-		LandAhead land = new LandAhead(context, generator);
-		BoundingBox low = new BoundingBox(chunk.getMiddleBlockX() - REACH, LOWEST, chunk.getMiddleBlockZ() - REACH, chunk.getMiddleBlockX() + REACH, HIGHEST, chunk.getMiddleBlockZ() + REACH);
-		BoundingBox middles = low.encapsulate(new BlockPos(low.minX(), land.highestFerriteCave(low, HIGHEST), low.minZ()));
-		ColoryLand around = land.roughly(surroundings(middles));
 
-		for (ColorySites.Site rough : new ColorySites(around, seed).find(middles.minX(), middles.minY(), middles.minZ(), middles.maxX(), middles.maxY(), middles.maxZ())) {
-			ColoryLand exact = land.exactly(surroundings(new BoundingBox(new BlockPos(rough.x(), rough.y(), rough.z())).inflatedBy(2)));
-			ColorySites.Site site = ColorySites.isDry(exact, rough) ? new ColorySites(exact, seed).again(rough).orElse(null) : null;
+		try (LandAhead land = new LandAhead(context, generator, new BoundingBox(chunk.getMiddleBlockX() - REACH, LOWEST, chunk.getMiddleBlockZ() - REACH, chunk.getMiddleBlockX() + REACH, HIGHEST, chunk.getMiddleBlockZ() + REACH))) {
+			Rooms rooms = new Rooms(land);
+			int number = 0;
+			List<ColorySites.Site> sites = Clock.time("new 5 sites far", () -> rooms.findSites(seed));
+			Clock.count("sites best", sites.size());
+			for (ColorySites.Site far : sites) {
+				number++;
+				Clock.count("looked at " + (number < 10 ? "0" : "") + number, 1);
+				Place place = look(land, rooms, far, seed);
 
-			if (site == null || !ColorySites.isDry(exact, site) || !isGood(land, site)) {
-				continue;
-			}
-
-			ColoryModel model = ColoryModel.make(seed, (x, y, z) -> exact.at(site.x() + x, site.y() + y, site.z() + z), site.wayX(), site.wayZ());
-
-			if (model != null) {
-				return new Place(site, model, seed);
+				if (place != null) {
+					Clock.count("found at " + (number < 10 ? "0" : "") + number, 1);
+					return place;
+				}
 			}
 		}
 
 		return null;
 	}
 
-	/** What one has to know about the land to judge the places in this box. */
-	private static BoundingBox surroundings(BoundingBox middles) {
-		return new BoundingBox(middles.minX() - ColorySites.SURROUNDINGS, middles.minY() - ColorySites.BELOW, middles.minZ() - ColorySites.SURROUNDINGS,
-				middles.maxX() + ColorySites.SURROUNDINGS, middles.maxY() + ColorySites.ABOVE, middles.maxZ() + ColorySites.SURROUNDINGS);
+	/** Asks what is quickly known first. */
+	private static @Nullable Place look(LandAhead land, Rooms rooms, ColorySites.Site far, long seed) {
+		if (!Clock.time("new 6 dry far", () -> rooms.isDry(far))) {
+			Clock.count("no 1: wet far", 1);
+			return null;
+		}
+		if (!Clock.time("new 7 ground far", () -> isBelowGround(land, far))) {
+			Clock.count("no 2: ground far", 1);
+			return null;
+		}
+
+		LandAhead.Box box = Clock.time("new 8 box", () -> land.new Box(ColorySites.around(new BoundingBox(new BlockPos(far.x(), far.y(), far.z())), 2 * ColorySites.BLUR)));
+		ColorySites sites = new ColorySites(box);
+		ColorySites.Site near = Clock.time("new 9 near", () -> sites.find(far).orElse(null));
+
+		if (near == null) {
+			Clock.count("no 3: near", 1);
+			return null;
+		}
+		Clock.count("moved by " + (Math.abs(near.x() - far.x()) + Math.abs(near.z() - far.z())) / 2, 1);
+		Clock.count("moved up by " + Math.abs(near.y() - far.y()), 1);
+
+		Clock.time("new 91 flood", () -> {
+			box.flood();
+			return null;
+		});
+		if (!ColorySites.isDry(box, near)) {
+			Clock.count("no 4: wet", 1);
+			return null;
+		}
+
+		if (Clock.time("new 92 structures", () -> hasStructure(land, near))) {
+			Clock.count("no 5: structure", 1);
+			return null;
+		}
+
+		Clock.time("new 93 carve", () -> {
+			box.carve();
+			return null;
+		});
+		ColorySites.Site site = Clock.time("new 94 again", () -> sites.again(near).orElse(null));
+
+		if (site == null || !ColorySites.isDry(box, site)) {
+			Clock.count("no 6: tunnels", 1);
+			return null;
+		}
+		if (!Clock.time("new 95 ground", () -> isBelowGround(land, site))) {
+			Clock.count("no 7: ground", 1);
+			return null;
+		}
+		if (hasStructure(land, site)) {
+			Clock.count("no 8: structure", 1);
+			return null;
+		}
+
+		ColoryModel model = Clock.time("new 96 model", () -> ColoryModel.make(seed, (x, y, z) -> box.at(site.x() + x, site.y() + y, site.z() + z), site.wayX(), site.wayZ()));
+		Clock.count("no 9: model", model == null ? 1 : 0);
+		return model == null ? null : new Place(site, model, seed);
 	}
 
-	/** Below the ground, not in the deep dark, and with nothing else in the same cave. */
-	private static boolean isGood(LandAhead land, ColorySites.Site site) {
+	/** Deep enough, and not in the deep dark. */
+	private static boolean isBelowGround(LandAhead land, ColorySites.Site site) {
 		if (site.y() > HIGHEST && !land.isInFerriteCave(new BlockPos(site.x(ColorySites.DEEP / 2.0, 0), site.y() + 2, site.z(ColorySites.DEEP / 2.0, 0)))) {
 			return false;
 		}
 
 		for (int deep = 0; deep <= ColorySites.DEEP; deep += ColorySites.DEEP / 2) {
-			if (land.ground(site.x(deep, 0), site.z(deep, 0)) < site.y() + ROOF || land.biome(site.x(deep, 0), site.y(), site.z(deep, 0)).is(Biomes.DEEP_DARK)) {
+			if (land.biome(site.x(deep, 0), site.y(), site.z(deep, 0)).is(Biomes.DEEP_DARK) || land.ground(site.x(deep, 0), site.z(deep, 0)) < site.y() + ROOF) {
 				return false;
 			}
 		}
 
+		return true;
+	}
+
+	/** Whether there is something else in the same cave. */
+	private static boolean hasStructure(LandAhead land, ColorySites.Site site) {
 		BlockPos front = new BlockPos(site.x(ColorySites.DEEP, 0), site.y(), site.z(ColorySites.DEEP, 0));
 		BoundingBox dome = new BoundingBox(site.x(), site.y(), site.z(), site.x(), site.y(), site.z()).inflatedBy(ColoryModel.RADIUS);
-		return !land.hasStructure(dome.encapsulate(new BoundingBox(front).inflatedBy(3)));
+		return land.hasStructure(dome.encapsulate(new BoundingBox(front).inflatedBy(3)));
 	}
 
 	/** Its neighbors have to know about it, see {@link #isNear}. And whatever grows there in the end, each of them puts right what it did to the wall. */

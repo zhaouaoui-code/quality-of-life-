@@ -4,14 +4,12 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
-import java.util.OptionalLong;
 import java.util.PriorityQueue;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.QuartPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -24,10 +22,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
-import net.minecraft.world.level.biome.BiomeResolver;
-import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.biome.Climate;
-import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
@@ -58,8 +53,6 @@ public final class BuildingSearch {
 	/** So many places of slow ones are worked out in any case. Wherever one is, the nearest Colory is among the first 15. */
 	private static final int MIN_SLOW_PLACES = 24;
 	private static final int AT_ONCE = 4;
-	/** How far beyond the edge of the right biomes the biome is looked up as well, in the numbers of {@link Climate}. */
-	private static final long MARGIN = 500L;
 
 	private final RegistryAccess registries;
 	private final ChunkGenerator generator;
@@ -72,9 +65,7 @@ public final class BuildingSearch {
 	private final Holder<Structure> building;
 	private final @Nullable RandomSpreadStructurePlacement placement;
 	private final Climate.Sampler climate;
-	private final BiomeResolver biomes;
-	/** The right biomes are nowhere where the continentalness is higher than this. */
-	private final long coast;
+	private final BiomeFilter biomes;
 
 	/**
 	 * What a search found.
@@ -99,8 +90,7 @@ public final class BuildingSearch {
 		placement = state.getPlacementsForStructure(building).stream().filter(RandomSpreadStructurePlacement.class::isInstance)
 				.map(RandomSpreadStructurePlacement.class::cast).findFirst().orElse(null);
 		climate = state.randomState().createClimateSampler(SamplerContext.EMPTY_UNCACHED);
-		biomes = generator.getBiomeSource().createResolver(climate);
-		coast = findCoast(generator.getBiomeSource()).orElse(Long.MAX_VALUE);
+		biomes = new BiomeFilter(registries, generator.getBiomeSource(), climate, building.value().biomes());
 	}
 
 	public static BuildingSearch in(ServerLevel level, ResourceKey<Structure> key) {
@@ -235,29 +225,6 @@ public final class BuildingSearch {
 
 	/** The first question that {@link BuildingStructure} asks as well. Nearly everywhere the answer is no. */
 	private boolean hasRightBiome(ChunkPos chunk) {
-		int x = chunk.getMiddleBlockX();
-		int y = structure().biomeHeight(generator, height);
-		int z = chunk.getMiddleBlockZ();
-
-		if (coast != Long.MAX_VALUE && Climate.quantizeCoord(climate.continentalness().sampleValue(x, QuartPos.toBlock(QuartPos.fromBlock(y)), z)) > coast) {
-			return false;
-		}
-
-		return building.value().biomes().contains(biomes.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(y), QuartPos.fromBlock(z)));
-	}
-
-	/**
-	 * Mushroom islands lie where the continentalness is lowest. To ask for this number alone is several times faster than to
-	 * ask for the biome. Other biomes are nearly everywhere, and then it doesn't matter. Empty if the biomes of this world are not those of a list that the game knows.
-	 */
-	private OptionalLong findCoast(BiomeSource source) {
-		if (!(source instanceof MultiNoiseBiomeSource noise)) {
-			return OptionalLong.empty();
-		}
-
-		OptionalLong highest = registries.lookupOrThrow(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST).listElements().filter(list -> noise.stable(list.key()))
-				.flatMap(list -> list.value().parameters().values().stream()).filter(place -> building.value().biomes().contains(place.getSecond()))
-				.mapToLong(place -> place.getFirst().continentalness().max()).max();
-		return highest.isPresent() ? OptionalLong.of(highest.getAsLong() + MARGIN) : highest;
+		return biomes.isThere(chunk.getMiddleBlockX(), structure().biomeHeight(generator, height), chunk.getMiddleBlockZ());
 	}
 }

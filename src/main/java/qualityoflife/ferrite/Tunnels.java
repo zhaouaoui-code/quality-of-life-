@@ -1,12 +1,6 @@
 package qualityoflife.ferrite;
 
-import java.util.HashMap;
-import java.util.Map;
-
-import net.minecraft.core.Holder;
 import net.minecraft.tags.FluidTags;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -20,6 +14,7 @@ import net.minecraft.world.level.levelgen.densityfunction.DensityVolume;
 import net.minecraft.world.level.levelgen.structure.Structure;
 
 import qualityoflife.colory.CarvedCaves;
+import qualityoflife.colory.Carvers;
 
 /** The tunnels and ravines of the land. The game cuts them out of it later, so its own columns don't have them yet, but many groves have no other caves below them. */
 final class Tunnels {
@@ -27,14 +22,11 @@ final class Tunnels {
 	private static final int LAVA = -54;
 
 	private final Structure.GenerationContext context;
-	private final BiomeResolver biomes;
-	private final Map<ChunkPos, CarvedCaves> carved = new HashMap<>();
-	/** The biome in which the tunnels of a chunk begin, because each of them is asked for again and again. */
-	private final Map<ChunkPos, Holder<Biome>> starts = new HashMap<>();
+	private final Carvers carvers;
 
 	Tunnels(Structure.GenerationContext context, BiomeResolver biomes) {
 		this.context = context;
-		this.biomes = (x, y, z) -> starts.computeIfAbsent(new ChunkPos(x >> 2, z >> 2), chunk -> biomes.getNoiseBiome(x, y, z));
+		carvers = new Carvers(context.chunkGenerator(), biomes, context.heightAccessor(), context.seed());
 	}
 
 	/** Cuts them out of a column of {@link CaveLand}. Between a tunnel and water there always stays some rock. */
@@ -43,7 +35,7 @@ final class Tunnels {
 			return;
 		}
 
-		CarvedCaves holes = carved.computeIfAbsent(new ChunkPos(x >> 4, z >> 4), chunk -> new CarvedCaves(chunk, generator, biomes, context.heightAccessor(), context.seed()));
+		CarvedCaves holes = carvers.at(x, z);
 		int lowest = 0;
 		int highest = column.length - 1;
 

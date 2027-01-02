@@ -4,8 +4,12 @@ import java.util.Arrays;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
 import java.util.function.Predicate;
 
+import com.google.common.cache.Cache;
+import com.google.common.cache.CacheBuilder;
 import com.google.common.collect.MapMaker;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
@@ -50,8 +54,13 @@ public class FerriteCaveStructure extends Structure implements Findable {
 	private static final int VILLAGE_DISTANCE = 9;
 	private static final int OTHER_DISTANCE = 6;
 
+	/** To dig a cave takes up to half a second, and each Colory near it asks for it again. */
+	private static final int MAX_KNOWN = 32;
+
 	/** What is known about each world. The keys are weak, so that closed worlds are forgotten. */
 	private final Map<RandomState, CaveSites> sites = new MapMaker().weakKeys().makeMap();
+	/** The caves that start in some chunks, or nothing where there isn't enough room for one. */
+	private final Map<RandomState, Cache<ChunkPos, Optional<FerriteCavePiece>>> caves = new MapMaker().weakKeys().makeMap();
 
 	public FerriteCaveStructure(StructureSettings settings) {
 		super(settings);
@@ -94,23 +103,28 @@ public class FerriteCaveStructure extends Structure implements Findable {
 
 		BlockPos middle = new BlockPos(site.chunkX() * 16 + 8, biomeHeight(context.chunkGenerator(), context.heightAccessor()), site.chunkZ() * 16 + 8);
 		return Optional.of(new GenerationStub(middle, pieces -> {
-			FerriteCavePiece cave = dig(land, context.random().nextLong(), middle, site);
-
-			if (cave != null) {
-				pieces.addPiece(cave);
-			}
+			long seed = context.random().nextLong();
+			(placement == null ? dig(land, seed, middle, site) : digOnce(context, () -> dig(land, seed, middle, site))).ifPresent(pieces::addPiece);
 		}));
 	}
 
+	private Optional<FerriteCavePiece> digOnce(GenerationContext context, Callable<Optional<FerriteCavePiece>> work) {
+		try {
+			return caves.computeIfAbsent(context.randomState(), world -> CacheBuilder.newBuilder().maximumSize(MAX_KNOWN).build()).get(context.chunkPos(), work);
+		} catch (ExecutionException problem) {
+			throw new IllegalStateException(problem);
+		}
+	}
+
 	/** Small ones more often than large ones, and large ones only below large groves. */
-	private static @Nullable FerriteCavePiece dig(Land land, long seed, BlockPos middle, CaveSites.Site site) {
+	private static Optional<FerriteCavePiece> dig(Land land, long seed, BlockPos middle, CaveSites.Site site) {
 		Random random = new Random(seed);
 		double largest = Math.min(LARGEST, 10 + 13 * site.inland());
 		double reach = SMALLEST + (largest - SMALLEST) * Math.pow(random.nextDouble(), 1.4);
 		double dice = random.nextDouble();
 		CaveLook look = dice < 0.26 ? CaveLook.OPENING : dice < 0.77 ? CaveLook.SPIKE : CaveLook.HIDDEN;
 		CavePlan plan = CavePlan.make(land, seed, middle.getX(), middle.getZ(), reach, FURTHEST - 16 * site.distanceToStart(), look);
-		return plan == null ? null : new FerriteCavePiece(plan, seed, CaveLand.BOTTOM + land.column(plan.showX(), plan.showZ()).length);
+		return Optional.ofNullable(plan).map(cave -> new FerriteCavePiece(cave, seed, CaveLand.BOTTOM + land.column(cave.showX(), cave.showZ()).length));
 	}
 
 	/** The place command allows every biome. Then the cave has to be right here. */
