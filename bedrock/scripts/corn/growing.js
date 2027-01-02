@@ -103,7 +103,9 @@ async function look() {
         for (const village of await slowly(villagesAround(player.location, NEAR))) {
             const key = `${village.x} ${village.z}`, known = recall(village);
             if (known === null || isMaze(known) || system.currentTick - (failed.get(key) ?? -Infinity) < LATER) continue;
-            if (await visited(village) === undefined) failed.set(key, system.currentTick);
+            const start = system.currentTick, result = await visited(village);
+            console.info(`[LOST] village ${key} took ${system.currentTick - start} until ${system.currentTick}: ${result && "maze"} ${result === undefined}`);
+            if (result === undefined) failed.set(key, system.currentTick);
         }
     }
 }

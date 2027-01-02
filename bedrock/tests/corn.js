@@ -915,15 +915,3 @@ test("nobody who was lost in a corn maze comes out in a wall, in lava or in fron
         t.equal(wrong.join("; "), "", "what is wrong");
     });
 }, { ticks: 9000, alone: true });
-
-test("PROBE volume", async (t) => {
-    const found = {};
-    for (const x of [-0.5, 0.2, 23.9, 24.2, 24.6, 25.2, 25.6]) {
-        const one = t.dimension.spawnEntity("minecraft:armor_stand", t.at(x, 0, 0.5));
-        await t.wait(2);
-        found[x] = t.dimension.getEntities({ type: "minecraft:armor_stand", location: t.at(0, -8, 0), volume: { x: 24, y: 16, z: 24 } }).map((one) => +t.relative(one.location).x.toFixed(2));
-        one.remove();
-        await t.wait(2);
-    }
-    t.log("volume of 24 finds", found);
-});

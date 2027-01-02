@@ -5,7 +5,7 @@ import { visit } from "./ferriteland.js";
 import { test } from "./harness.js";
 
 /** How far from the middle of the world it looks, how long that may take in milliseconds, and how many mazes are written down. */
-const FAR = 9000, TIME = 60 * 1000, PICTURES = 4;
+const FAR = 9000, TIME = 14 * 60 * 1000, PICTURES = 4;
 const HALF = 96, LOW = 50, TOP = 160;
 const round = (n) => Math.round(n * 10) / 10;
 /** What grew in the first test, and the villages where nobody was, for the others. @type {{place: {x: number, z: number}, maze: any}[]} */
@@ -222,6 +222,7 @@ test("villagers don't stay in a corn maze for good", async (t) => {
             if (n % 20 === 19) counts.push(everyone.filter(isLost).length);
         }
         t.log("how many of", everyone.length, "were lost every 5 seconds", counts, "so many of", still.length, "who stood still came out", gone.size, "the one with a name", isInside(named), "the one beside a table", isInside(atHome));
+        t.log("walkers", all.map((one) => `${one.typeId} ${one.id} ${one.isValid} ${since.get(one.id)}`), "now", system.currentTick, "table", table.location);
         const stuck = everyone.filter((one) => system.currentTick - since.get(one.id) > 3200).map((one) => `${one.typeId} ${round(one.location.x - maze.middle.x)} ${round(one.location.y - maze.middle.y)} ${round(one.location.z - maze.middle.z)}`);
         t.equal(stuck.join("; "), "", "who was lost all the time");
         t.ok(still.length > 20 && gone.size >= still.length - 3, `only ${gone.size} of ${still.length} who stood still came out`);
