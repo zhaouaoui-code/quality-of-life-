@@ -33,13 +33,14 @@ function placeIn(x, z) {
 }
 
 /** All places that are at most so many blocks away, the nearest first. @param {Place} from @param {number} far @param {number} [notNearer] */
-export function placesAround(from, far, notNearer = 0) {
+export function* placesAround(from, far, notNearer = 0) {
     const found = [], [west, east, north, south] = [from.x - far, from.x + far, from.z - far, from.z + far].map((n, i) => Math.floor((n + (i % 2 ? WIDE : -WIDE)) / SQUARE));
     for (let x = west; x <= east; x++) {
         for (let z = north; z <= south; z++) {
             const place = placeIn(x, z), away = Math.hypot(place.x - from.x, place.z - from.z);
             if (away <= far && away >= notNearer) found.push({ ...place, away });
         }
+        yield;
     }
     return found.sort((a, b) => a.away - b.away);
 }

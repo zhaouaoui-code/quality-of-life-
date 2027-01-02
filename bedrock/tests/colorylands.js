@@ -8,8 +8,13 @@ import { test } from "./harness.js";
 const SQUARE = 19 * 16;
 const round = (n) => Math.round(n * 10) / 10;
 /** How long it may take to look for them, in milliseconds. */
-const TIME = 13 * 60 * 1000;
+const TIME = 4 * 60 * 1000;
 const PICTURES = 5;
+
+test("bench", async (t) => {
+    const { places } = await ask(t, "places", { from: { x: 0, z: 0 }, far: 2400 });
+    for (const [x, z] of places.slice(0, 14)) await ask(t, "bench", { place: { x, z } });
+}, { ticks: 20 * 60 * 20, alone: true });
 
 test("colories in real land", async (t) => {
     t.log("seed", world.seed);

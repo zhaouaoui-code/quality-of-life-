@@ -3,11 +3,12 @@
  * On top of mountains and mesas they come out into the open.
  * All of this is done in small steps, each up to a "yield", so that the game never has to wait.
  */
-import { Difficulty, GameMode, LocationInUnloadedChunkError, system, world } from "@minecraft/server";
+import { Difficulty, GameMode, LocationInUnloadedChunkError, world } from "@minecraft/server";
 import { isGuest } from "../colory/guests.js";
 import { isInside } from "../colory/places.js";
 import { isInCave } from "../ferrite/inside.js";
 import { blockAt } from "../lib/places.js";
+import { begin } from "../lib/slowly.js";
 import { everyPlayer } from "../lib/ticks.js";
 import { distance, floor } from "../lib/vectors.js";
 import { CAVE_GROUND, FERRITE_CAVE_GROUND, GEODE_GROUND, NETHER_GROUND, STRUCTURE_GROUND, TOP_GROUND, isRock, known } from "./grounds.js";
@@ -250,5 +251,5 @@ function* spawnFor(id, dimension, center) {
 }
 
 everyPlayer(INTERVAL, (player) => {
-    if (world.gameRules.doMobSpawning && player.getGameMode() !== GameMode.Spectator && !busy.has(player.id)) system.runJob(spawnFor(player.id, player.dimension, floor(player.location)));
+    if (world.gameRules.doMobSpawning && player.getGameMode() !== GameMode.Spectator && !busy.has(player.id)) begin(spawnFor(player.id, player.dimension, floor(player.location)));
 });

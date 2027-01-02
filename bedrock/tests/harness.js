@@ -229,6 +229,8 @@ async function runOne(entry, index, saved) {
         console.info(`[TEST] FAIL ${entry.name}: ${error?.message ?? error} ${String(error?.stack ?? "").split("\n").slice(0, 3).join(" | ")}`);
     }
     over = true;
+    // How long the add-on worked on things that take long, and their longest steps
+    system.sendScriptEvent("quality_of_life:slowly_ask", "");
     // The others don't have to wait for this one
     if (entry.after && !saved && !entry.isReady) ready++;
     try { await t.finish(); } catch (error) { console.info(`[TEST] note ${entry.name}: cleaning up: ${error}`); }

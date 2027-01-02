@@ -1,7 +1,8 @@
 /** Lets the tests ask where corn mazes are, and have them grow. */
 import { system, world } from "@minecraft/server";
 import { Dice } from "../ferrite/dice.js";
-import { slowly, stayAt } from "../ferrite/growing.js";
+import { slowly } from "../lib/slowly.js";
+import { stayAt } from "../lib/staying.js";
 import { TESTING } from "../lib/testing.js";
 import { build, clear } from "./building.js";
 import { Ground } from "./ground.js";

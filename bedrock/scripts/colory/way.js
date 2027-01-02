@@ -1,10 +1,11 @@
 // The command /quality_of_life:colory brings a player into the cave in front of the nearest Colory, and lets him see in the dark for a while.
 import { system, world } from "@minecraft/server";
-import { stayAt } from "../ferrite/growing.js";
 import { showMessage } from "../lib/bar.js";
 import { addWay } from "../lib/buildings.js";
 import { sees } from "../lib/places.js";
 import { canStandAt, findGround, standing } from "../lib/room.js";
+import { slowly } from "../lib/slowly.js";
+import { stayAt } from "../lib/staying.js";
 import { add } from "../lib/vectors.js";
 import { visited } from "./growing.js";
 import { isStanding } from "./guests.js";
@@ -73,9 +74,7 @@ async function bring(player, others) {
         const scale = player.dimension.id === "minecraft:nether" ? 8 : 1, from = { x: player.location.x * scale, z: player.location.z * scale }, start = system.currentTick;
         let flat = 0;
         for (let far = RING; far <= RADIUS; far += RING) {
-            // To work out the places of a wide ring takes a moment
-            await system.waitTicks(1);
-            for (const place of placesAround(from, far, far - RING)) {
+            for (const place of await slowly(placesAround(from, far, far - RING))) {
                 if (system.currentTick - start > PATIENCE) return say("not_yet", Math.floor(place.away));
                 const dome = await visited(place);
                 if (dome) await bringTo(dome);

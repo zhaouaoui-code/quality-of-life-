@@ -3,6 +3,7 @@ import { BlockVolume, CommandPermissionLevel, CustomCommandStatus, Player, syste
 import { showMessage } from "./bar.js";
 import { blockAt, sees } from "./places.js";
 import { isSafe, isWeak, standing, topOf } from "./room.js";
+import { hurried, slowly } from "./slowly.js";
 import { add } from "./vectors.js";
 
 /** @typedef {import("@minecraft/server").Dimension} Dimension */
@@ -26,8 +27,6 @@ import { add } from "./vectors.js";
 
 /** How far it looks, and how big the squares are in which it looks for the right land one after the other. */
 const RADIUS = 16384, SQUARE = 2048;
-/** How long it may look for land in one tick, in milliseconds. */
-const BUSY = 15;
 /** Ticks that it waits for the land of a building. */
 const PATIENCE = 400;
 /** How much higher or lower than the floor of the building somebody can arrive. */
@@ -95,35 +94,32 @@ export function isNearLand({ biomes }, dimension, place, size = 128, far = Infin
     });
 }
 
-/** The nearest building that was really built, or undefined. @param {Kind} kind @param {Dimension} dimension @param {Place} from */
-async function find(kind, dimension, from) {
-    const seed = BigInt(world.seed);
-    let start = Date.now();
-    const rest = async () => {
-        if (Date.now() - start < BUSY) return;
-        await system.waitTicks(1);
-        start = Date.now();
-    };
-    for (let ring = 0; ring * SQUARE <= RADIUS; ring++) {
-        const places = [];
-        for (let x = -ring; x <= ring; x++) {
-            for (let z = -ring; z <= ring; z++) {
-                if (Math.max(Math.abs(x), Math.abs(z)) !== ring) continue;
-                const middle = { x: from.x + x * SQUARE, z: from.z + z * SQUARE };
-                await rest();
-                if (!isNearLand(kind, dimension, middle, SQUARE)) continue;
-                const [west, east, north, south] = [middle.x - SQUARE / 2, middle.x + SQUARE / 2, middle.z - SQUARE / 2, middle.z + SQUARE / 2].map((n) => Math.floor(n / 16 / kind.placement.spacing));
-                for (let a = west; a <= east; a++) {
-                    for (let b = north; b <= south; b++) {
-                        const place = planned(kind, startIn(kind, a, b, seed), seed);
-                        await rest();
-                        if (isNearLand(kind, dimension, place)) places.push(place);
-                    }
+/** All places for a building in a ring of squares around a place, the nearest first. @param {Kind} kind @param {Dimension} dimension @param {Place} from @param {number} ring */
+function* placesIn(kind, dimension, from, ring) {
+    const seed = BigInt(world.seed), places = [];
+    for (let x = -ring; x <= ring; x++) {
+        for (let z = -ring; z <= ring; z++) {
+            if (Math.max(Math.abs(x), Math.abs(z)) !== ring) continue;
+            const middle = { x: from.x + x * SQUARE, z: from.z + z * SQUARE }, isThere = isNearLand(kind, dimension, middle, SQUARE);
+            yield;
+            if (!isThere) continue;
+            const [west, east, north, south] = [middle.x - SQUARE / 2, middle.x + SQUARE / 2, middle.z - SQUARE / 2, middle.z + SQUARE / 2].map((n) => Math.floor(n / 16 / kind.placement.spacing));
+            for (let a = west; a <= east; a++) {
+                for (let b = north; b <= south; b++) {
+                    const place = planned(kind, startIn(kind, a, b, seed), seed);
+                    if (isNearLand(kind, dimension, place)) places.push(place);
+                    yield;
                 }
             }
         }
-        places.sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z));
-        for (const place of places) {
+    }
+    return places.sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z));
+}
+
+/** The nearest building that was really built, or undefined. @param {Kind} kind @param {Dimension} dimension @param {Place} from */
+async function find(kind, dimension, from) {
+    for (let ring = 0; ring * SQUARE <= RADIUS; ring++) {
+        for (const place of await slowly(placesIn(kind, dimension, from, ring))) {
             const building = known.get(place.key) ?? await visit(kind, dimension, place);
             if (building) return building;
         }
@@ -264,7 +260,7 @@ export function addWay(name, bringThere) {
             const { id } = sourceEntity;
             waiting.add(id);
             system.run(() => {
-                last = bringThere(sourceEntity, last).catch((error) => console.error(`${name}: ${error}`)).finally(() => waiting.delete(id));
+                last = hurried(() => bringThere(sourceEntity, last)).catch((error) => console.error(`${name}: ${error}`)).finally(() => waiting.delete(id));
             });
             return { status: CustomCommandStatus.Success };
         });

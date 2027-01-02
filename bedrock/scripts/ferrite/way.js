@@ -3,8 +3,10 @@ import { BlockVolume, system, world } from "@minecraft/server";
 import { showMessage } from "../lib/bar.js";
 import { addWay, findGround } from "../lib/buildings.js";
 import { blockAt, sees } from "../lib/places.js";
+import { slowly } from "../lib/slowly.js";
+import { stayAt } from "../lib/staying.js";
 import { add, floor as blockOf, middle, minus, normalize, times } from "../lib/vectors.js";
-import { slowly, stayAt, visited } from "./growing.js";
+import { visited } from "./growing.js";
 import { isCave, placesAround, recall } from "./places.js";
 import { THERMITE } from "./thermite.js";
 

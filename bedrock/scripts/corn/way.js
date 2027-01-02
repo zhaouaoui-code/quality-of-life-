@@ -1,8 +1,9 @@
 // The command /quality_of_life:cornmaze brings a player to the nearest corn maze, in front of its entrance.
 import { system, world } from "@minecraft/server";
-import { slowly, stayAt } from "../ferrite/growing.js";
 import { showMessage } from "../lib/bar.js";
 import { addWay, findGround } from "../lib/buildings.js";
+import { slowly } from "../lib/slowly.js";
+import { stayAt } from "../lib/staying.js";
 import { visited } from "./growing.js";
 import { isFree } from "./lost.js";
 import { isMaze, recall, villagesAround } from "./villages.js";

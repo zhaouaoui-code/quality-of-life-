@@ -1,6 +1,7 @@
 // Reads a piece of the world into plain numbers, and writes a cave back into it.
 import { BlockVolume, ListBlockVolume } from "@minecraft/server";
 import { known } from "../gremlins/grounds.js";
+import { add, middle } from "../lib/vectors.js";
 import { AIR, BUILT, CAVE, COBBLE, DECOR, FERRITE, GRASS, IRON, LAID, LAVA, LEAVES, LOG, Land, MOSS, MOSSY, ORE, ORES, PETALS, PLANT, POOL, ROCK, SOFT, SOIL, STRANGE, THERMITE, VINE, WATER } from "./land.js";
 
 /** @typedef {import("@minecraft/server").Dimension} Dimension */
@@ -105,27 +106,41 @@ const BLOCKS = [
 /** What can be put into the world in one go. */
 const MOST = 2048;
 
-/** Writes what a cave changes into the world, first whatever one sees from above. @param {Dimension} dimension @param {Land} land @param {(x: number, z: number) => boolean} isAbove @param {Record<number, string>} greens what grows in this biome instead of moss and petals */
-export function* writeLand(dimension, land, isAbove, greens) {
-    const { changes, found, from, high, deep } = land, { same } = blockLists();
-    /** The blocks of each kind, above and below. @type {Map<number, number[]>[]} */
+/** How many of the places that one sees are looked at, above and below. */
+const LOOKS = 24;
+
+/**
+ * Everything that a cave changes.
+ * all: the blocks of each kind, first those that one sees from above. visible: places in the world right beside some of them, in the open. Whoever sees one of those would see it change.
+ * @param {Land} land @param {(x: number, z: number) => boolean} isAbove
+ */
+export function* listChanges(land, isAbove) {
+    const { changes, from, high, deep, steps } = land;
+    /** @type {Map<number, number[]>[]} */
     const all = [new Map(), new Map()];
+    /** @type {number[][]} */
+    const beside = [[], []];
     for (let column = 0; column < land.ground.length; column++) {
-        const part = all[isAbove((column - column % deep) / deep, column % deep) ? 0 : 1];
+        const part = isAbove((column - column % deep) / deep, column % deep) ? 0 : 1;
         // From the top down. Otherwise gravel falls into what is half dug, and stands on the floor in the end
         for (let i = column * high + high - 1; i >= column * high; i--) {
             if (!changes[i]) continue;
-            const list = part.get(changes[i]);
+            const list = all[part].get(changes[i]);
             if (list) list.push(i);
-            else part.set(changes[i], [i]);
+            else all[part].set(changes[i], [i]);
+            const open = steps.find((step) => !changes[i + step] && land.isOpen(i + step));
+            if (open) beside[part].push(i + open);
         }
-        if (column % 256 === 255) yield;
+        if (column % 128 === 127) yield;
     }
+    return { all, visible: beside.flatMap((list) => list.filter((_, n) => n % Math.ceil(list.length / LOOKS) === 0)).map((i) => middle(add(land.place(i), from))) };
+}
+
+/** Writes what a cave changes into the world, first whatever one sees from above. @param {Dimension} dimension @param {Land} land @param {{all: Map<number, number[]>[]}} changes @param {Record<number, string>} greens what grows in this biome instead of moss and petals */
+export function* writeLand(dimension, land, { all }, greens) {
+    const { changes, found, from } = land, { same } = blockLists();
     /** @param {number} i */
-    const place = (i) => {
-        const { x, y, z } = land.place(i);
-        return { x: x + from.x, y: y + from.y, z: z + from.z };
-    };
+    const place = (i) => add(land.place(i), from);
     for (const part of all) {
         for (const [kind, type, deep = type] of BLOCKS) {
             const list = part.get(kind) ?? [];

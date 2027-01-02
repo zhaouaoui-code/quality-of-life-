@@ -1,7 +1,8 @@
 /** Lets the tests ask where caves are, and have them grow. */
 import { system } from "@minecraft/server";
+import { slowly } from "../lib/slowly.js";
 import { TESTING } from "../lib/testing.js";
-import { slowly, visited } from "./growing.js";
+import { visited } from "./growing.js";
 import { forget, isHalf, kindOf, placesAround, recall, remember } from "./places.js";
 import { depthOf } from "./way.js";
 

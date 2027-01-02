@@ -1,8 +1,10 @@
 // Lets corn mazes grow beside villages. That happens as soon as somebody comes near enough, long before he sees the place, and a little in every tick.
 import { system, world } from "@minecraft/server";
 import { Dice, mix } from "../ferrite/dice.js";
-import { slowly, stayAt } from "../ferrite/growing.js";
+import { isSeen, placesToCome } from "../lib/coming.js";
 import { biomeAt } from "../lib/places.js";
+import { slowly } from "../lib/slowly.js";
+import { stayAt } from "../lib/staying.js";
 import { every } from "../lib/ticks.js";
 import { build, clear, packed } from "./building.js";
 import { Ground } from "./ground.js";
@@ -19,8 +21,10 @@ import { STARTS, isHalf, isMaze, recall, remember, unfinished, villagesAround } 
 const NEAR = 448;
 /** How far from the start of a village the land is looked at. A village can't be wider. */
 const HALF = 96;
-/** When a village can be tried again after its land didn't come. */
+/** When a village can be tried again after its land didn't come, or after somebody looked at it all the time. */
 const LATER = 1200;
+/** No maze appears where somebody sees it, so it waits for so many ticks until nobody looks. What is farther away than that nobody notices. */
+const WAIT = 600, SIGHT = 256;
 /** A maze should not appear in front of somebody, so it stays so far away from all players. */
 const TOO_NEAR = 40;
 /** How far the leaves of trees reach that stand in the maze. */
@@ -54,7 +58,13 @@ function* makePlan(ground, dice) {
     return undefined;
 }
 
-/** What becomes of a village whose land is there. @param {Place} village @returns {Promise<Maze | null>} */
+/** What one sees of a maze from far away: the tops of its corn, or of the trees that stood there. @param {Plan} plan @param {import("@minecraft/server").Vector3[]} felled */
+function visible({ middle, heights, low }, felled) {
+    const high = low + Math.max(...[...heights].map((letter) => parseInt(letter, 36))) + 3.5, tops = [...felled].sort((a, b) => b.y - a.y).slice(0, 4);
+    return [-12, -6, 0, 6, 12].flatMap((x) => [-12, -6, 0, 6, 12].map((z) => ({ x: middle.x + x, y: high, z: middle.z + z }))).concat(tops);
+}
+
+/** What becomes of a village whose land is there. Undefined if somebody would see it. @param {Place} village @returns {Promise<Maze | null | undefined>} */
 async function grow(village) {
     const dimension = overworld(), before = recall(village);
     let plan = isHalf(before) ? before.plan : undefined;
@@ -68,23 +78,29 @@ async function grow(village) {
         const found = await slowly(makePlan(ground, dice));
         if (!found) return null;
         plan = found.plan;
+        const places = visible(plan, found.felled);
+        for (let n = 0; isSeen(places, SIGHT); n += 10) {
+            if (n >= WAIT) return undefined;
+            await system.waitTicks(10);
+        }
         remember(village, { plan });
         clear(dimension, found.felled);
     }
     return slowly(build(dimension, plan));
 }
 
-/** What became of a village. Its maze grows now if it hasn't yet. Undefined if the land can't be loaded. @param {Place} village @returns {Promise<Maze | null | undefined>} */
-export async function visited(village) {
+/** What became of a village. Its maze grows now if it hasn't yet. Undefined if the land can't be loaded, or if somebody would see it. @param {Place} village @param {number} [soon] in how many ticks somebody gets there. 0 if he waits for it @returns {Promise<Maze | null | undefined>} */
+export async function visited(village, soon) {
     /** @type {Maze | null | undefined} */
     let result;
     await stayAt({ ...village, y: 0 }, async () => {
         const known = recall(village);
         // Somebody else may have asked for it in the meantime
-        if (known === undefined || isHalf(known)) remember(village, await grow(village));
+        const grown = known === undefined || isHalf(known) ? await grow(village) : undefined;
+        if (grown !== undefined) remember(village, grown);
         const now = recall(village);
         result = isHalf(now) ? undefined : now;
-    }, HALF);
+    }, HALF, soon);
     return result;
 }
 
@@ -94,19 +110,19 @@ const failed = new Map();
 let waiting;
 let isBusy = false;
 
-/** Looks for villages near players where a maze should grow. */
+/** Lets the mazes grow that are still missing near players, those first that somebody reaches first. */
 async function look() {
     waiting ??= unfinished();
     for (const village of waiting) if (await visited(village) !== undefined) waiting = waiting.filter((other) => other !== village);
-    for (const player of world.getAllPlayers()) {
-        if (!player.isValid || player.dimension.id !== "minecraft:overworld") continue;
-        for (const village of await slowly(villagesAround(player.location, NEAR))) {
-            const key = `${village.x} ${village.z}`, known = recall(village);
-            if (known === null || isMaze(known) || system.currentTick - (failed.get(key) ?? -Infinity) < LATER) continue;
-            const start = system.currentTick, result = await visited(village);
-            console.info(`[LOST] village ${key} took ${system.currentTick - start} until ${system.currentTick}: ${result && "maze"} ${result === undefined}`);
-            if (result === undefined) failed.set(key, system.currentTick);
-        }
+    for (;;) {
+        const village = (await slowly(placesToCome(villagesAround, NEAR))).find((village) => {
+            const known = recall(village);
+            return known !== null && !isMaze(known) && system.currentTick - (failed.get(`${village.x} ${village.z}`) ?? -Infinity) >= LATER;
+        });
+        if (!village) return;
+        const key = `${village.x} ${village.z}`, start = system.currentTick, result = await visited(village, village.soon);
+        console.info(`[LOST] village ${key} took ${system.currentTick - start} until ${system.currentTick}: ${result && "maze"} ${result === undefined}`);
+        if (result === undefined) failed.set(key, system.currentTick);
     }
 }
 

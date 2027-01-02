@@ -2,9 +2,12 @@
 // Looking for the cave is done a little in every tick. The dome with everybody in it is then there from one tick to the next, so it can't be half done when the world is closed.
 import { BlockVolume, ListBlockVolume, BlockPermutation, system, world } from "@minecraft/server";
 import { mix } from "../ferrite/dice.js";
-import { slowly, stayAt, visited as visitedFerrite } from "../ferrite/growing.js";
+import { visited as visitedFerrite } from "../ferrite/growing.js";
 import { isCave, placesAround as ferriteAround, recall as recallFerrite } from "../ferrite/places.js";
+import { placesToCome } from "../lib/coming.js";
 import { markOfNewLand, sees } from "../lib/places.js";
+import { slowly } from "../lib/slowly.js";
+import { stayAt } from "../lib/staying.js";
 import { every } from "../lib/ticks.js";
 import { add, distance, middle } from "../lib/vectors.js";
 import { blocksOf, HIGH, lichenOf, nameOf, REACH, shapeOf } from "./dome.js";
@@ -54,13 +57,13 @@ function isWatched(at, beside) {
     });
 }
 
-/** What became of a place. It is built now if it hasn't been yet. Undefined if that isn't possible at the moment. @param {Place} place @returns {Promise<Dome | null | undefined>} */
-export async function visited(place) {
+/** What became of a place. It is built now if it hasn't been yet. Undefined if that isn't possible at the moment. @param {Place} place @param {number} [soon] in how many ticks somebody gets there. 0 if he waits for it @returns {Promise<Dome | null | undefined>} */
+export async function visited(place, soon) {
     const before = recall(place);
     if (before !== undefined) return before;
     for (const cave of await slowly(ferriteAround(place, FERRITE))) {
         const known = recallFerrite(cave);
-        if (known !== null && !isCave(known) && await visitedFerrite(cave) === undefined) return undefined;
+        if (known !== null && !isCave(known) && await visitedFerrite(cave, soon) === undefined) return undefined;
     }
     const number = mix(place.x, place.z, Number(BigInt.asIntN(32, BigInt(world.seed)))), shape = shapeOf(number), middle = { ...place, y: 0 };
     /** @type {Dome | null | undefined} */
@@ -72,12 +75,12 @@ export async function visited(place) {
         if (result !== undefined) return;
         spot = await find(place, shape);
         if (!spot) result = finish(place, null);
-    }, WIDE / 2);
+    }, WIDE / 2, soon);
     // Water and lava can come from farther away, and some of it is only there when the land around is there too
     if (spot) await stayAt(middle, async () => {
         result = recall(place);
-        if (result === undefined && spot) result = build(place, spot, number, shape);
-    }, WIDE / 2 + CHUNK);
+        if (result === undefined && spot) result = await slowly(build(place, spot, number, shape));
+    }, WIDE / 2 + CHUNK, soon);
     return result;
 }
 
@@ -141,8 +144,8 @@ function finish(place, dome) {
     return dome;
 }
 
-/** Builds a dome, all of it in this tick. Undefined if that isn't possible at the moment. @param {Place} place @param {Spot} spot @param {number} number @param {Shape} shape @returns {Dome | null | undefined} */
-function build(place, spot, number, shape) {
+/** Builds a dome, all of it in one step. Undefined if that isn't possible at the moment. @param {Place} place @param {Spot} spot @param {number} number @param {Shape} shape @returns {Generator<void, Dome | null | undefined, void>} */
+function* build(place, spot, number, shape) {
     const dimension = overworld(), from = cornerOf(place), [x, y, z] = spot.at, at = add(from, { x, y, z }), toWorld = turned(spot.turn, [at.x, at.y, at.z]);
     /** @param {Block} block */
     const placeOf = (block) => {
@@ -171,15 +174,14 @@ function build(place, spot, number, shape) {
 const failed = new Map();
 let isBusy = false;
 
-/** Looks for places near players where nobody was yet. */
+/** Looks for places near players where nobody was yet, and goes to the first one that somebody reaches. */
 async function look() {
-    for (const player of world.getAllPlayers()) {
-        if (!player.isValid || player.dimension.id !== "minecraft:overworld") continue;
-        for (const place of placesAround(player.location, NEAR)) {
-            const key = `${place.x} ${place.z}`;
-            if (recall(place) !== undefined || system.currentTick - (failed.get(key) ?? -Infinity) < LATER) continue;
-            if (await visited(place) === undefined) failed.set(key, system.currentTick);
-        }
+    /** @param {Place} place */
+    const keyOf = ({ x, z }) => `${x} ${z}`;
+    for (;;) {
+        const place = (await slowly(placesToCome(placesAround, NEAR))).find((place) => recall(place) === undefined && system.currentTick - (failed.get(keyOf(place)) ?? -Infinity) >= LATER);
+        if (!place) return;
+        if (await visited(place, place.soon) === undefined) failed.set(keyOf(place), system.currentTick);
     }
 }
 
