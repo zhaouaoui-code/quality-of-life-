@@ -1,9 +1,5 @@
 package qualityoflife.test;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -30,14 +26,12 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
-import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.phys.Vec3;
 
 import qualityoflife.colory.ColoryCheck;
 import qualityoflife.colory.ColoryPiece;
-import qualityoflife.colory.ColoryTimes;
 import qualityoflife.ferrite.FerriteCavePiece;
 
 /** Looks for Colories in real worlds, and at what has become of them there: how many there are and where, whether they are whole, who lives in them, and how one gets there. */
@@ -57,12 +51,6 @@ public class ColoryPlaythroughTest extends Playthrough {
 		}
 
 		this.context = context;
-
-		if (isOnlyTimes()) {
-			measureTimes();
-			return;
-		}
-
 		step("the films", () -> new ColoryFilms().runTest(context));
 
 		for (String seed : SEEDS) {
@@ -96,31 +84,6 @@ public class ColoryPlaythroughTest extends Playthrough {
 				this.world = singleplayer;
 				step("the next day in " + seed, this::comeBack);
 			}
-		}
-
-		finish();
-	}
-
-	/** While the search is made faster. */
-	private static boolean isOnlyTimes() {
-		try {
-			return Files.readString(Path.of(System.getenv("GITHUB_EVENT_PATH"))).contains("[only times]");
-		} catch (IOException problem) {
-			throw new UncheckedIOException(problem);
-		}
-	}
-
-	private void measureTimes() {
-		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
-			this.world = singleplayer;
-			context.waitTicks(100);
-			ColoryTimes times = onServer(ColoryTimes::new);
-
-			for (long seed : new long[] {1, 42, 1111112, 7, 8, 9}) {
-				step("times in " + seed, () -> server(level -> times.run((NoiseBasedChunkGenerator) Structures.World.overworld(level, seed).generator(), seed, 200)));
-			}
-
-			times.print();
 		}
 
 		finish();
