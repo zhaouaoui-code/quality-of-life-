@@ -141,33 +141,33 @@ new_land() {
 	serve sites sites "$NEW" fresh
 	rm -rf "$WORK/fresh"
 
-	for round in 1 2 3; do
-		# Each time the other one begins.
-		for version in $([ $((round % 2)) = 1 ] && echo old new || echo new old); do
-			local jar=$OLD
-			[ $version = new ] && jar=$NEW
-			serve "land-$version-$round" land "$jar" "land-$version-$round"
-			rm -rf "$WORK/land-$version-$round"
+	# For one run only: the same commit, with the old search for corn mazes and ferrite caves.
+	git -C "$HERE/.." fetch --depth 1 origin bd712be01a326b4ef854579b52ca17a229c9ed67
+	local before=$WORK/before code=src/main/java/qualityoflife
+	git -C "$HERE/.." worktree add --detach "$before" HEAD
+	rm -rf "$before/$code/corn/CornMazeStructure.java" "$before/$code/building/LandColumns.java" "$before/$code/ferrite/CaveRuns.java" "$before/src/main/resources/data/quality_of_life/worldgen/structure_set"
+	git -C "$before" checkout bd712be01a326b4ef854579b52ca17a229c9ed67 -- $code/corn/CornMazeStructure.java $code/ferrite/CavePlan.java $code/ferrite/FerriteCaveStructure.java $code/ferrite/Tunnels.java src/main/resources/data/quality_of_life/worldgen/structure_set || exit 1
+	(cd "$before" && chmod +x gradlew && for pause in 20 60 180 300 0; do ./gradlew assemble > "$LOGS/before.txt" 2>&1 && break; sleep $pause; done)
+	before=$(ls "$before"/build/libs/*.jar | grep -v sources) || exit 1
+	unzip -l "$before" | grep -E 'structure_set/|CaveRuns|LandColumns'
+	local versions=(1.11.1 before after without_corn_mazes without_ferrite_caves)
+
+	for round in 0 1 2 3 4; do
+		for turn in 0 1 2 3 4; do
+			local version=${versions[$(((round + turn) % 5))]} jar=$NEW set=nothing
+			[ $version = 1.11.1 ] && jar=$OLD
+			[ $version = before ] && jar=$before
+			[ $version = without_corn_mazes ] && set=villages_corn_mazes
+			[ $version = without_ferrite_caves ] && set=ferrite_caves
+			rm -rf "$WORK/land"
+			without $set "$WORK/land"
+			serve "land-$version-$round" land "$jar" land "-Doldworld.name=$version"
 		done
 	done
 
-	echo "== Both versions"
-	java "$HERE/Times.java" "$FILES/times.txt"
-	rm "$FILES/times.txt"
-
-	# What the new things in the land cost: without one of them it goes faster by that.
-	for round in 1 2; do
-		# A machine gets slower after a while, so the second time the last one begins.
-		for set in $( (echo nothing; ls "$HERE/../src/main/resources/data/quality_of_life/worldgen/structure_set" | sed 's/\.json$//' | grep -v mushroom_huts) | $([ $round = 1 ] && echo cat || echo tac)); do
-			without $set "$WORK/without"
-			serve "without-$set-$round" land "$NEW" without "-Doldworld.name=without_$set"
-			rm -rf "$WORK/without"
-		done
-	done
-
-	echo "== The new version without one thing"
-	java "$HERE/Times.java" "$FILES/times.txt"
-	watch land land-watched
+	echo "== All five"
+	sort -s -k1,1 "$FILES/times.txt" > "$FILES/sorted.txt"
+	java "$HERE/Times.java" "$FILES/sorted.txt"
 }
 
 ticks() {
