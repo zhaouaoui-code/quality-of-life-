@@ -62,12 +62,14 @@ async function plantOf(t, dimension, saplinger, name) {
     const { x, y, z } = saplinger.location;
     const player = spawnSimulatedPlayer({ dimension, x: x + 2, y: y + 1, z }, `${name}_guest`, GameMode.Survival);
     t.cleanup.push(() => player.disconnect());
-    // Wild animals and hills hurt too, but the plant must not
+    await system.waitTicks(10);
+    // Beside it, but not in a hill
+    const beside = [[2, 0], [-2, 0], [0, 2], [0, -2], [0, 0]].map(([dx, dz]) => ({ x: Math.floor(saplinger.location.x) + 0.5 + dx, y: saplinger.location.y + 0.2, z: Math.floor(saplinger.location.z) + 0.5 + dz }));
+    player.teleport(beside.find((feet) => [0, 1].every((up) => dimension.getBlock({ ...feet, y: feet.y + up }).isAir)) ?? beside[4]);
+    // Wild animals hurt too, but the plant must not
     const pains = [];
     const pain = world.afterEvents.entityHurt.subscribe(({ damage, damageSource: { cause, damagingEntity } }) => pains.push(`${damage} ${cause} ${damagingEntity?.typeId ?? ""}`), { entities: [player] });
     t.cleanup.push(() => world.afterEvents.entityHurt.unsubscribe(pain));
-    await system.waitTicks(10);
-    player.teleport({ x: saplinger.location.x + 1.5, y: saplinger.location.y + 0.2, z: saplinger.location.z });
     t.hold(player, { crimson: "minecraft:warped_fungus", warped: "minecraft:warped_fungus", chorus: "minecraft:chorus_fruit" }[kind] ?? "minecraft:carrot", 3);
     await system.waitTicks(1);
     const at = saplinger.location;
