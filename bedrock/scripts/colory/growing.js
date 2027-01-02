@@ -25,6 +25,8 @@ import { DRY, findSpot, turned } from "./search.js";
 
 /** How near somebody has to be, in blocks, as seen from above. It takes longer to get there than to build it. */
 const NEAR = 256;
+/** Nobody gets farther than this in a tick on foot. Who rides or flies over the land has to stop first before he finds a way down, and until then it can wait. */
+const ON_FOOT = 0.4;
 /** When a place can be tried again that could not be loaded, or that somebody looked at. */
 const LATER = 600;
 /** The heights that are looked at: the floor of a dome is never lower than 8 above the first, or higher than 14 below the last. */
@@ -187,7 +189,7 @@ async function look() {
     /** @param {Place} place */
     const keyOf = ({ x, z }) => `${x} ${z}`;
     for (;;) {
-        const place = (await slowly(placesToCome(placesAround, NEAR, DOWN))).find((place) => recall(place) === undefined && system.currentTick - (failed.get(keyOf(place)) ?? -Infinity) >= LATER);
+        const place = (await slowly(placesToCome(placesAround, NEAR, DOWN, ON_FOOT))).find((place) => recall(place) === undefined && system.currentTick - (failed.get(keyOf(place)) ?? -Infinity) >= LATER);
         if (!place) return;
         if (await visited(place, place.soon) === undefined) failed.set(keyOf(place), system.currentTick);
     }

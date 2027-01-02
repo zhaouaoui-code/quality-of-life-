@@ -34,13 +34,14 @@ function travelers() {
 
 /**
  * All places near players, and near to where those will be soon who are fast. The first is the one that somebody sees first, `soon` is in how many ticks.
- * @template {Place} P @param {(from: Place, far: number) => Generator<void, P[], void>} placesAround @param {number} far @param {number} sight from how far away one sees what grows there @returns {Generator<void, (P & {soon: number})[], void>}
+ * @template {Place} P @param {(from: Place, far: number) => Generator<void, P[], void>} placesAround @param {number} far @param {number} sight from how far away one sees what grows there @param {number} [fastest] who gets farther than that in a tick doesn't count @returns {Generator<void, (P & {soon: number})[], void>}
  */
-export function* placesToCome(placesAround, far, sight) {
+export function* placesToCome(placesAround, far, sight, fastest = Infinity) {
     /** @type {Map<string, P & {soon: number}>} */
     const found = new Map();
     for (const { x, z, way } of travelers()) {
-        const isFast = Math.hypot(way.x, way.z) > FAST;
+        const speed = Math.hypot(way.x, way.z), isFast = speed > FAST;
+        if (speed > fastest) continue;
         for (const ticks of isFast ? [0, AHEAD] : [0]) {
             for (const place of yield* placesAround({ x: x + way.x * ticks, z: z + way.z * ticks }, far)) {
                 const key = `${place.x} ${place.z}`, away = Math.hypot(place.x - x, place.z - z);

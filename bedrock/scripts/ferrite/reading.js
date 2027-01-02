@@ -113,12 +113,16 @@ export function* writeLand(dimension, land, { all }, greens) {
         for (const [kind, type, deep = type] of BLOCKS) {
             const list = part.get(kind) ?? [];
             for (const [was, includeTypes] of same) {
-                const these = list.filter((i) => found[i] === was).map(place);
-                for (let n = 0; n < these.length; n += MOST) {
-                    const some = these.slice(n, n + MOST);
+                /** @type {Vector3[]} */
+                let some = [];
+                for (const [n, i] of list.entries()) {
+                    if (n % 2048 === 2047) yield;
+                    if (found[i] === was) some.push(place(i));
+                    if (some.length < MOST && n < list.length - 1) continue;
                     for (const [name, places] of /** @type {[string, Vector3[]][]} */ (deep === type ? [[greens[kind] ?? type, some]] : [[type, some.filter(({ y }) => y >= 0)], [deep, some.filter(({ y }) => y < 0)]])) {
                         if (places.length) dimension.fillBlocks(new ListBlockVolume(places), name, { blockFilter: { includeTypes }, ignoreChunkBoundErrors: true });
                     }
+                    some = [];
                     yield;
                 }
             }

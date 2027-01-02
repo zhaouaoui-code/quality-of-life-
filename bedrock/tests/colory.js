@@ -1,9 +1,8 @@
 // The Colory in caves that the tests make themselves: how it is built, who lives in it, and what happens when somebody opens it. Real caves are in colorylands.js.
-import { BlockVolume, Difficulty, Direction, EntityDamageCause, GameMode, system, world } from "@minecraft/server";
+import { BlockVolume, ListBlockVolume, Difficulty, Direction, EntityDamageCause, GameMode, system, world } from "@minecraft/server";
 import { ask, guestsOf, inspect, isJock, overworld } from "./colorytools.js";
 import { ask as askGremlins } from "./gremlintools.js";
-import { CLOSING, restartTest } from "./harness.js";
-const test = () => {};
+import { CLOSING, restartTest, test } from "./harness.js";
 
 const SEED = "quality_of_life:colory_seed";
 const AWAY = [[0, 1], [-1, 0], [0, -1], [1, 0]];
@@ -615,6 +614,14 @@ restartTest("the world is closed while a Colory is built", async (t) => {
     t.origin = origin;
     await land(t, true);
     t.log("when the world is open again", await known(t) ? "it is there" : "it is not there", seedsLeft(t), "hidden blocks", basalt(t), "smooth basalt");
+    const strange = [], { x: px, z: pz } = placeOf(t);
+    for (let x = px - 48; x < px + 48; x += 16) for (let z = pz - 48; z < pz + 48; z += 16) {
+        const box = new BlockVolume({ x, y: 16, z }, { x: x + 15, y: 31, z: z + 15 }), no = { excludeTypes: ["minecraft:air"] }, is = { includeTypes: ["minecraft:stone"] };
+        if (t.dimension.getBlocks(box, {}, true).getCapacity() !== 1) continue;
+        const one = new ListBlockVolume([{ x: x + 3, y: 20, z: z + 3 }, { x: x + 4, y: 20, z: z + 3 }]), type = t.dimension.getBlock(box.from).typeId;
+        if (strange.length < 4) strange.push([x, z, type, t.dimension.getBlocks(box, no, true).getCapacity(), t.dimension.fillBlocks(one, "minecraft:gold_block", { blockFilter: is }).getCapacity(), t.dimension.getBlock({ x: x + 3, y: 20, z: z + 3 }).typeId, t.dimension.getBlocks(box, no, true).getCapacity(), t.dimension.fillBlocks(one, "minecraft:stone").getCapacity(), t.dimension.getBlocks(box, no, true).getCapacity()]);
+    }
+    t.log("SAME", strange);
     const dome = await visited(t);
     t.ok(dome, "there is none");
     await t.wait(40);
