@@ -452,6 +452,7 @@ public class CafeTest {
 		Villager barista = baristas(level, cafe).getFirst();
 		List<Zombie> zombies = new ArrayList<>();
 		AtomicBoolean isOver = new AtomicBoolean();
+		int[] wanted = {0};
 
 		for (boolean baby : new boolean[] {false, true}) {
 			// At the window, in the shop, at the chests, and on the roof.
@@ -470,12 +471,16 @@ public class CafeTest {
 					+ (barista.getLastHurtByMob() == null ? null : barista.getLastHurtByMob().position().subtract(Vec3.atLowerCornerOf(cafe.middle()))) + " with " + rotation);
 			helper.assertTrue(isBehindTheCounter(cafe, barista), "It got out to " + barista.position().subtract(Vec3.atLowerCornerOf(cafe.middle())));
 			zombies.forEach(zombie -> helper.assertFalse(isBehindTheCounter(cafe, zombie), (zombie.isBaby() ? "A small" : "A") + " zombie got in"));
+
+			if (zombies.stream().anyMatch(zombie -> zombie.isAlive() && zombie.getTarget() == barista)) {
+				wanted[0]++;
+			}
 		});
 		helper.runAfterDelay(1200, () -> {
 			isOver.set(true);
-			// Those with spears hit each other.
-			System.out.println("Café: " + zombies.stream().filter(Zombie::isAlive).count() + " of " + zombies.size() + " zombies with " + weapon + " are left");
-			helper.assertTrue(zombies.stream().anyMatch(zombie -> zombie.getTarget() == barista), "No zombie wants the barista");
+			// Those with spears hit each other, and the last ones can be busy with that.
+			System.out.println("Café: " + zombies.stream().filter(Zombie::isAlive).count() + " of " + zombies.size() + " zombies with " + weapon + " are left, and somebody wanted the barista for " + wanted[0] + " ticks");
+			helper.assertTrue(wanted[0] > 600, "Somebody wanted the barista for only " + wanted[0] + " ticks");
 			end(helper, cafe);
 		});
 	}

@@ -17,6 +17,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -191,6 +192,28 @@ public class GremlinTest {
 			pig.discard();
 		}
 
+		helper.succeed();
+	}
+
+	/** One that rests in a Colory can't be hurt through the wall, but whoever sees only its shoulder through a narrow hole can hit that. */
+	@GameTest
+	public void restingJocksCanBeHitThroughHoles(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		ServerLevel level = helper.getLevel();
+		ServerPlayer player = AngryMushlingTest.player(helper, new Vec3(4.6, 2.0, 0.5));
+		OreJock jock = spawnJock(helper, JockType.OVERWORLD, SPOT);
+		jock.snapTo(helper.absoluteVec(new Vec3(3.2, 2.0, 5.0)));
+		jock.rest();
+		BlockPos.betweenClosed(0, 2, 2, 7, 7, 2).forEach(pos -> helper.setBlock(pos, Blocks.STONE));
+		helper.assertFalse(jock.hurtServer(level, level.damageSources().playerAttack(player), 10.0F), "It was hurt through the wall");
+		helper.assertTrue(jock.isResting() && jock.getHealth() == 120.0F, "It should still rest");
+		helper.setBlock(new BlockPos(4, 3, 2), Blocks.AIR);
+		helper.assertFalse(jock.hasLineOfSight(player), "Its eyes should be hidden");
+		helper.assertTrue(jock.hurtServer(level, level.damageSources().playerAttack(player), 10.0F), "Its shoulder can't be hit");
+		helper.assertFalse(jock.isResting(), "It should wake up");
+		BlockPos.betweenClosed(0, 2, 2, 7, 7, 2).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+		player.discard();
+		jock.discard();
 		helper.succeed();
 	}
 

@@ -36,6 +36,7 @@ import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -168,7 +169,32 @@ public class OreJock extends Monster implements Shining {
 			return false;
 		}
 
-		return !(from != null && hasLineOfSight(from) || place != null && level().clip(new ClipContext(place, getEyePosition(), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this)).getType() == HitResult.Type.MISS);
+		return !(from != null && from.level() == level() && isOpenTo(from.getEyePosition()) || place != null && isOpenTo(place));
+	}
+
+	/** Whether any part of it can be seen from there, if only a shoulder through a narrow hole. */
+	private boolean isOpenTo(Vec3 place) {
+		if (isFree(place, getEyePosition())) {
+			return true;
+		}
+
+		AABB body = getBoundingBox().deflate(0.1);
+
+		for (double up = 0.0; up <= 1.0; up += 0.25) {
+			for (double x = 0.0; x <= 1.0; x += 0.5) {
+				for (double z = 0.0; z <= 1.0; z += 0.5) {
+					if (isFree(place, new Vec3(Mth.lerp(x, body.minX, body.maxX), Mth.lerp(up, body.minY, body.maxY), Mth.lerp(z, body.minZ, body.maxZ)))) {
+						return true;
+					}
+				}
+			}
+		}
+
+		return false;
+	}
+
+	private boolean isFree(Vec3 from, Vec3 to) {
+		return level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this)).getType() == HitResult.Type.MISS;
 	}
 
 	@Override
