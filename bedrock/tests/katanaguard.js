@@ -863,8 +863,8 @@ async function each(t, cases) {
         for (const [n, [type, how]] of some.entries()) t.log(type, how, moved[n], "moves", shoved.get(players[n].id));
         for (const [n, [type, how]] of some.entries()) {
             const { far, lost } = moved[n];
-            // Some also go away by themselves
-            t.ok(how === "far" ? far >= 2.5 && (far <= 6 || /^(enderman|bee|breeze)$/.test(type)) : how === "little" ? far < 2.5 : far < 0.3, `${type} should be thrown ${how}, and was ${far}`);
+            // Some also go away by themselves, and a spider that is just jumping at the player flies higher and not as far
+            t.ok(how === "far" ? far >= (type === "spider" ? 2 : 2.5) && (far <= 6 || /^(enderman|bee|breeze)$/.test(type)) : how === "little" ? far < 2.5 : far < 0.3, `${type} should be thrown ${how}, and was ${far}`);
             // A wave can't breathe here
             t.ok(lost <= 0 || type === `${Q}wave`, `${type} lost ${lost}`);
             t.equal(shoved.get(players[n].id), Number(far > 0.3), `how many the shove moves with ${type}, so whether one hears it`);

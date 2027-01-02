@@ -1570,16 +1570,20 @@ test("calm endermen and piglins, and angry ones", async (t) => {
     const player = await fighter(t), types = ["enderman", "zombie_pigman", "piglin"];
     // Gold keeps piglins calm
     const dress = (item) => t.wear(player, "Feet", item && new ItemStack(item));
+    /** Goes right through somebody. By day endermen teleport away now and then, and then it does so once more. */
     const pass = async (mob) => {
-        rest(player, 0);
-        arm(player);
-        hungerOf(player).setCurrentValue(20);
-        const { x, y, z } = mob.location;
-        player.teleport({ x, y, z: z - 2.5 }, { rotation: { x: 30, y: 0 } });
-        await t.wait(1);
-        player.teleport({ x, y, z: mob.location.z - 2.5 }, { rotation: { x: 30, y: 0 } });
-        player.useItemInSlot(0);
-        await t.wait(14);
+        for (let isStill = false, i = 0; !isStill && i < 8; i++) {
+            rest(player, 0);
+            arm(player);
+            hungerOf(player).setCurrentValue(20);
+            const at = mob.location;
+            player.teleport({ ...at, z: at.z - 2.5 }, { rotation: { x: 30, y: 0 } });
+            player.useItemInSlot(0);
+            await t.wait(5);
+            isStill = !mob.isValid || lossOf(mob) > 0 || levelAway(mob.location, at) < 0.5;
+            await t.wait(9);
+            if (!isStill) t.log(mob.typeId, "was gone before that");
+        }
     };
     let bad = "";
     for (const type of types) {
@@ -1723,7 +1727,7 @@ test("why there is no dash", async (t) => {
         const { dashes, says: words } = await look(t, player);
         return [dashes, words];
     };
-    rest(player, 90);
+    rest(player, 105);
     await t.wait(2);
     same(t, await says(() => player.useItemInSlotOnBlock(0, t.at(1, 0, 1))), [false, "rests 5"], "while it recharges");
     rest(player, 0);
@@ -1838,8 +1842,9 @@ test("taken somewhere else in the middle of a dash", async (t) => {
         husk.remove();
         await t.wait(4);
     }
-    // To another dimension
+    // To another dimension. Nobody is left here then, and whoever has no name would be gone
     const husk = still(t, "husk", 0, 5);
+    husk.nameTag = "husk";
     shown.length = 0;
     let taken = false;
     await dash(t, player, { ticks: 20, each: () => {

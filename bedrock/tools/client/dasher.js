@@ -17,7 +17,7 @@ client.on("play_status", (p) => { if (p.status === "login_success" && client.sta
 const loaded = (id) => { for (const type of [1, 2]) client.write("serverbound_loading_screen", { type, loading_screen_id: id }); };
 client.on("spawn", () => { say("spawned"); loaded(undefined); });
 const now = () => performance.now(), round = (n) => Math.round(n * 100) / 100, none = { x: 0, y: 0, z: 0 };
-let position = { ...none }, speed = { ...none }, floor = -1e9, yaw = 0, pitch = 0, tick = 0n, teleported = false, late = 0, began = now(), heard = [], inventory = [], walks = false, travels = false;
+let position = { ...none }, speed = { ...none }, floor = -1e9, yaw = 0, pitch = 0, tick = 0n, teleported = false, late = 0, began = now(), heard = [], inventory = [], walks = false, travels = false, dead = false;
 const hear = (what) => heard.push(`${round((now() - began) / 50)} ${what}`);
 const mine = (id) => String(id) === String(client.entityId);
 client.on("start_game", (p) => { position = { ...p.player_position }; });
@@ -33,7 +33,7 @@ client.on("client_start_item_cooldown", (p) => hear(`cooldown ${p.category.repla
 client.on("spawn_particle_effect", (p) => { if (/dash_cut/.test(p.particle_name)) hear("sees a cut"); });
 client.on("play_sound", (p) => { if (/spear|katana/.test(p.name)) hear(`hears ${p.name.split(".").pop()}`); });
 client.on("change_dimension", (p) => {
-    hear(`goes to dimension ${p.dimension}`);
+    hear(`goes to dimension ${p.dimension} at ${JSON.stringify(p.position)}`);
     position = { ...p.position };
     speed = { ...none };
     floor = position.y;
@@ -46,11 +46,14 @@ client.on("change_dimension", (p) => {
 });
 client.on("respawn", (p) => {
     hear(`respawn ${p.state}`);
-    if (p.state !== 1) return;
+    if (p.state !== 1 || !dead) return;
+    dead = false;
     position = { ...p.position };
+    speed = { ...none };
+    floor = position.y;
     client.write("player_action", { runtime_entity_id: client.entityId, action: "respawn", position: none, result_position: none, face: -1 });
 });
-client.on("entity_event", (p) => { if (mine(p.runtime_entity_id) && /death/.test(p.event_id)) { hear("dies"); setTimeout(() => client.write("respawn", { position: none, state: 2, runtime_entity_id: client.entityId }), 500); } });
+client.on("entity_event", (p) => { if (mine(p.runtime_entity_id) && /death/.test(p.event_id)) { hear("dies"); dead = true; setTimeout(() => client.write("respawn", { position: none, state: 2, runtime_entity_id: client.entityId }), 500); } });
 function move() {
     const grip = position.y <= floor + 0.001 && speed.y <= 0 ? 0.546 : 0.91, y = Math.max(position.y + speed.y, floor), walk = walks ? 0.13 : 0;
     speed.z += walk;

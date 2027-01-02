@@ -21,13 +21,14 @@ Hold a Dash Katana in each hand and **use** it: right-click, the left trigger of
 **What is in the way:**
 
 - Enemies and everybody else don't stop you. You go right through them.
-- Walls, closed doors, fences and panes stop you. You never end inside of a block or behind a wall.
+- Walls, closed doors, fences, gates and panes stop you, also if you jump before. You never end inside of a block or behind a wall.
 - You go up steps of one block, stairs and slabs, and down stairs and slopes.
 - It breaks nothing and opens nothing.
 - You go level over holes, and also over water and lava that lie lower than you. So you get over a stream of lava, as long as your 7 blocks end behind it.
+- If something takes you somewhere else meanwhile, like an ender pearl, a portal or the command /tp, the dash ends there. Nobody between the two places gets a cut.
 - Cobwebs and roots hold you. Whoever already stands in water up to their hips, or in lava, only gets half as far.
 
-**In the air** you fly the 7 blocks level, and then you fall on like after a jump while running. So with a jump before it you get over a gap of about 11 blocks. You can do it once until your feet touch the ground, water or a ladder again. A dash doesn't make a deep fall less dangerous: you still lose what the whole way down costs you, unless you land in the middle of the dash.
+**In the air** you fly the 7 blocks level, and then you fall on like after a jump while running. So with a jump before it you get over a gap of about 11 blocks. You can do it once until your feet touch the ground, water or a ladder again. Before that it says "You have to land first". A dash doesn't make a deep fall less dangerous: you still lose what the whole way down costs you, unless you land in the middle of the dash.
 
 It doesn't work while you ride, glide, fly or sleep, with your head under water, in a cobweb, while roots hold you or while you are stunned.
 
@@ -37,9 +38,10 @@ Each enemy whom you touch, up to half a block beside you, gets a cut of both bla
 
 - It hits **five enemies at most**, the first five on your way.
 - It hits monsters, whoever fights with you right now, and other players where PvP is on. You go past animals, pets, villagers, baristas, traders, calm golems and whoever is on a lead without hurting them.
+- Endermen, piglins and zombified piglins only get a cut if they are angry. You go past calm ones, and they stay calm.
 - Nobody is pushed away, unless your katana has Knockback. Bleeding doesn't get in the way of your next hit.
 - Another dash lets them bleed for 2 seconds from the beginning again. It doesn't add up.
-- Milk and a totem end it. Whoever bleeds to death was killed by you, with everything that they drop. Looting helps with that in either hand.
+- Milk and a totem end it. Whoever bleeds to death was killed by you, with everything that they drop. Looting helps with that in either hand, as long as you still hold that katana.
 - The wither, the Ender Dragon, wardens, elder guardians and the Shroom Lord get the 6 damage, but they don't bleed.
 
 **All enchantments count.** Each cut is like a hit with the one in your main hand:
@@ -73,7 +75,8 @@ Whoever you only go past doesn't burn and isn't pushed, and neither is anybody w
 - A boat or a shulker is as solid as a block in Bedrock. You jump past it in one go if there is room behind it, and otherwise it stops you.
 - If you use it in the air while it recharges, nothing says how long it still takes, because the game doesn't tell the add-on about it. You see the gray, and at a block it says "Ready again in 7 seconds".
 - You stay level above water and lava that are one block deep. In Java you go down into them.
-- Strength makes the cuts of a dash stronger, and Weakness makes them weaker. In Java they always do 6 damage and what the enchantments add.
+- Strength and Weakness change the cuts by as much as the game changes any hit in Bedrock. Java has its own numbers for that.
 - Bleeding isn't an effect in Bedrock, so there is no icon for it in your inventory. You see the drops of blood.
 - Visitors of a world can dash, but they cut nobody, because they can't hurt anybody with a click either.
 - An animal or a golem that is angry with you only counts as an enemy once it has hit you, or you have hit it.
+- The game doesn't tell with whom an enderman or a piglin is angry. So an angry one also gets a cut if it is after somebody else. Piglins that only hunt hoglins don't, as long as you wear something of gold.

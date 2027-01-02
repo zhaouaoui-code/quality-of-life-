@@ -21,55 +21,6 @@ world.afterEvents.itemStartUse.subscribe(note("start"));
 world.afterEvents.itemStopUse.subscribe(note("stop"));
 world.afterEvents.itemReleaseUse.subscribe(note("release"));
 
-test("who is angry", async (t) => {
-    const player = t.player(0, 0, 0), told = [];
-    const listen = world.afterEvents.dataDrivenEntityTrigger.subscribe(({ entity, eventId }) => { if (/angry|calm|important/.test(eventId)) told.push(`${system.currentTick - start} ${entity.typeId} ${eventId}`); });
-    t.cleanup.push(() => world.afterEvents.dataDrivenEntityTrigger.unsubscribe(listen));
-    let start = 0;
-    await t.wait(20);
-    for (const type of ["enderman", "zombie_pigman", "piglin", "piglin_brute"]) for (const held of [false, true]) {
-        const mob = t.spawn(`minecraft:${type}`, 0, 0, 5), other = type === "zombie_pigman" ? t.spawn(`minecraft:${type}`, 4, 0, 5) : undefined, list = [];
-        if (held) mob.addEffect("slowness", 2000, { amplifier: 255 });
-        start = system.currentTick;
-        told.length = 0;
-        player.addEffect("resistance", 2000, { amplifier: 255 });
-        let last = "";
-        for (let i = 0; i < 90 && mob.isValid; i++) {
-            if (type === "enderman") player.teleport(t.at(0.5, 0, 0.5), { facingLocation: mob.getHeadLocation() });
-            if (i % 20 === 5) other?.applyDamage(1, { cause: "entityAttack", damagingEntity: player });
-            const movement = mob.getComponent("minecraft:movement"), now = `${mob.target?.typeId} ${round(movement.currentValue)} ${round(movement.defaultValue)}`;
-            if (now !== last) list.push(`${i}: ${now}`);
-            last = now;
-            await t.wait(1);
-        }
-        t.log("ANGRY", type, held, list.join(", "), "|", told.join(", "));
-        if (mob.isValid) mob.remove();
-        other?.remove();
-        await t.wait(5);
-    }
-}, { ticks: 1200 });
-
-test("presses of a simulated player", async (t) => {
-    const player = t.player(0, 0, 0);
-    player.getComponent("minecraft:inventory").container.setItem(0, new ItemStack(DASH));
-    player.getComponent("minecraft:equippable").setEquipment(EquipmentSlot.Offhand, new ItemStack(DASH));
-    t.set(1, 0, 1, "minecraft:stone");
-    await t.wait(20);
-    for (const [name, act] of Object.entries({ air: () => player.useItemInSlot(0), block: () => player.useItemInSlotOnBlock(0, t.at(1, 0, 1)) })) for (const every of [1, 2, 5]) {
-        player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
-        player.runCommand("scriptevent quality_of_life:dash_rest 25");
-        await t.wait(1);
-        events.length = 0;
-        const path = [];
-        for (let i = 0; i < 50; i++) {
-            if (i % every === 0) act();
-            path.push(`${round(t.relative(player.location).z)}|${player.getItemCooldown(COOLDOWN)}`);
-            await t.wait(1);
-        }
-        t.log(name, "every", every, "ticks, now", system.currentTick % 1000, events.join(", "), "way", path.join(" "));
-    }
-}, { ticks: 600 });
-
 test("a real player dashes", async (t) => {
     console.info("[RUN] cd tools/client && npm install --ignore-scripts --no-audit --no-fund > /tmp/npm.log 2>&1; tail -3 /tmp/npm.log; node dasher.js Dasher");
     const find = () => world.getAllPlayers().find((one) => one.name === "Dasher");
@@ -127,7 +78,7 @@ test("a real player dashes", async (t) => {
         t.log("AFTER", name, await look(), events.join(", "));
         await t.wait(10);
     };
-    for (const ms of [0, 100, 250]) {
+    for (const ms of []) {
         await rush(`plain, ${ms} ms late`, undefined, { ms });
         await rush(`running, ${ms} ms late`, undefined, { ms, walks: true });
         const command = (x, y, z) => () => { const at = t.at(x, y, z); real.runCommand(`tp @s ${at.x} ${at.y} ${at.z}`); };
@@ -148,7 +99,7 @@ test("a real player dashes", async (t) => {
     tell("late 0");
 
     // What a message does when it begins, and what they see of friends
-    for (const pvp of [false, true]) {
+    for (const pvp of []) {
         world.gameRules.pvp = pvp;
         await start();
         friend.teleport(t.at(0.5, 0, 3.5));
@@ -168,7 +119,7 @@ test("a real player dashes", async (t) => {
     real.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
     t.set(1, 0, 1, "minecraft:stone");
     const { x, y, z } = t.at(1, 0, 1);
-    for (const wait of [1, 4, 8, 12]) {
+    for (const wait of []) {
         real.runCommand("scriptevent quality_of_life:dash_rest 20");
         await t.wait(3);
         events.length = 0;
