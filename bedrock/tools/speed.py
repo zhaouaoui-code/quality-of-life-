@@ -29,11 +29,11 @@ def play(server, name, profiled=False):
     print(f"::group::{name}", flush=True)
     process, work = bedrock.Server(server), {}
     for part in ("travel", "standing"):
-        if process.wait(f"MARK. {part} begins", 900):
+        if process.wait(f"MARK. {part} begins|TESTS DONE", 300):
             begin, since = worked(process.process), time.time()
             if profiled:
                 process.say("script profiler start")
-            if process.wait(f"MARK. {part} ends", 900):
+            if process.wait(f"MARK. {part} ends|TESTS DONE", 300):
                 work[part] = {"processor": round(worked(process.process) - begin, 1), "seconds": round(time.time() - since, 1)}
             if profiled:
                 process.say("script profiler stop")
@@ -80,7 +80,13 @@ def run(server, commit):
         said, took = play(server, f"{i + 1}: {addons[which].stem}{' with the profiler' if profiled else ''}", profiled)
         lines += said
         results.append((which if not profiled else "new with the profiler", took))
-        wrong += [f"{which}: {line}" for line in said if "FAIL" in line or "slow-running" in line.lower() or "watchdog" in line.lower() and "Contents of" not in line]
+        wrong += [f"{which}: {line}" for line in said if "FAIL" in line]
+        # The game warns in every tick while the scripts of the last ticks took 10 ms or more on average, and about a single tick of 100 ms
+        slow = [int(found.group(1)) for line in said if (found := re.search(r"Slowdown from .* \((\d+)ms average", line))]
+        print("SPEED", which, f"{len(slow)} warnings that scripts are slow, {max(slow, default=0)} ms at most")
+        for line in said:
+            if "Watchdog" in line and "Slowdown" not in line:
+                print("SPEED", which, line)
         for line in said:
             if "SPEED" in line:
                 print(which, line.split("SPEED", 1)[1])

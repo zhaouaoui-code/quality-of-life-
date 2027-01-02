@@ -53,7 +53,8 @@ function lower(block, way) {
 /** @param {Block} block @param {Way} way */
 function sideOf(block, way) {
     const next = beside(block, SIDES[way]);
-    if (!next) return "none";
+    // Nothing is loaded there, so it stays as it is
+    if (!next) return block.permutation.getState(/** @type {any} */ (`quality_of_life:${way}`));
     if (upper(block, way)) return isWall(next) ? "up" : "side";
     return next.typeId === FUSE || next.typeId === "minecraft:tnt" || isTnt(next) || next.typeId === THERMITE || lower(block, way) ? "side" : "none";
 }

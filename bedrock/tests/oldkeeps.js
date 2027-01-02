@@ -172,23 +172,31 @@ async function makeMobs(t, types) {
         t.fill(x - 2, y, z - 2, x + 2, y + 4, z + 2, `${M}bedrock`);
         t.fill(x - 1, y, z - 1, x + 1, y + 3, z + 1, type === `${Q}wave` ? `${M}water` : `${M}air`);
         const mob = t.dimension.spawnEntity(type, t.at(x + 0.5, y, z + 0.5), born ? { spawnEvent: "minecraft:entity_born" } : {});
-        mob.nameTag = `Old ${i}`;
         mob.addTag(`old ${i}`);
     }
     await t.wait(20);
     for (const [i] of types.entries()) {
-        const mob = named(t, i), health = mob?.getComponent("minecraft:health");
+        const mob = known(t, i), health = mob?.getComponent("minecraft:health");
         // Not as healthy as new ones
         if (health && i % 2) health.setCurrentValue(health.effectiveMax - 1);
     }
 }
-/** Ties every third of them to a fence. Only players can do that. */
-async function tie(t, types) {
-    if (!canSimulate) return;
-    const player = t.player(0, 0, 38);
+/** Gives all of them a name, and ties every third to a fence. Only players can use name tags and leads. */
+async function nameAndTie(t, types) {
+    if (!canSimulate) return types.forEach((_, i) => void (known(t, i).nameTag = `Old ${i}`));
+    const player = t.player(0, 0, 38), tag = new ItemStack(`${M}name_tag`);
     for (const i of types.keys()) {
-        const [x, y, z] = pen(i), mob = named(t, i);
-        if (i % 3 || !mob?.hasComponent("minecraft:leashable")) continue;
+        const [x, y, z] = pen(i), mob = known(t, i);
+        tag.nameTag = `Old ${i}`;
+        for (let n = 0; n < 10 && mob.nameTag !== tag.nameTag; n++) {
+            player.teleport(t.at(x - 0.3, y, z - 0.3), { facingLocation: mob.location });
+            t.hold(player, tag);
+            await t.wait(2);
+            player.interactWithEntity(mob);
+            await t.wait(2);
+        }
+        t.equal(mob.nameTag, tag.nameTag, `the name of ${types[i]}`);
+        if (i % 3 || !mob.hasComponent("minecraft:leashable")) continue;
         t.set(x + 1, y, z + 1, `${M}oak_fence`);
         for (let n = 0; n < 10 && !lead(mob); n++) {
             player.teleport(t.at(x - 0.3, y, z - 0.3), { facingLocation: mob.location });
@@ -206,14 +214,14 @@ async function tie(t, types) {
     }
     player.disconnect();
 }
-const named = (t, i) => t.dimension.getEntities({ tags: [`old ${i}`] })[0];
+const known = (t, i) => t.dimension.getEntities({ tags: [`old ${i}`] })[0];
 /** What a leash is tied to. */
 const lead = (mob) => { const leash = mob.getComponent("minecraft:leashable"); return leash?.isLeashed ? leash.leashHolder?.typeId ?? "unknown" : undefined; };
 /** What is in one of them, as texts with names. */
 function mobsIn(t, types) {
     const all = {};
     types.forEach(([type], i) => {
-        const mob = named(t, i);
+        const mob = known(t, i);
         if (!mob) all[`${i} ${type}`] = "gone";
         else for (const [name, text] of Object.entries({ ...mobParts(mob), lead: lead(mob) })) all[`${i} ${type} ${name}`] = text;
     });
@@ -222,19 +230,19 @@ function mobsIn(t, types) {
 /** They move and breathe, so this can be different. */
 const MOVING = / (movement|underwater_movement|breathable|health|ground_offset|is_ignited|ageable)$/;
 function checkMobs(t, types) {
-    const { mobs, places } = read(`mobs ${t.entry.name}`), now = mobsIn(t, types);
+    const { mobs, places } = read("mobs"), now = mobsIn(t, types);
     t.log(types.length, "mobs,", Object.keys(mobs).filter((name) => name.endsWith(" lead") && mobs[name]).length, "on a lead");
     for (const name of Object.keys(mobs)) if (MOVING.test(name) && mobs[name] !== now[name]) t.log("changed", name, mobs[name], "->", now[name]);
     for (const list of [mobs, now]) for (const name of Object.keys(list)) if (MOVING.test(name) && !name.endsWith("health")) delete list[name];
     same(t, mobs, now, "parts of mobs");
-    places.forEach((place, i) => { const at = named(t, i).location; t.ok(Math.hypot(at.x - place.x, at.z - place.z) < 4 && Math.abs(at.y - place.y) < 4, `${types[i][0]} is somewhere else`); });
+    places.forEach((place, i) => { const at = known(t, i).location; t.ok(Math.hypot(at.x - place.x, at.z - place.z) < 4 && Math.abs(at.y - place.y) < 4, `${types[i][0]} is somewhere else`); });
 }
 /** Whether old ones have the same parts as those that come now. */
 async function compareWithNew(t, types) {
     const news = [];
     for (const [i, [type, born]] of types.entries()) {
-        const [x, y, z] = pen(i), old = mobParts(named(t, i));
-        named(t, i).remove();
+        const [x, y, z] = pen(i), old = mobParts(known(t, i));
+        known(t, i).remove();
         const mob = t.dimension.spawnEntity(type, t.at(x + 0.5, y, z + 0.5), born ? { spawnEvent: "minecraft:entity_born" } : {});
         mob.nameTag = `Old ${i}`;
         mob.addTag(`old ${i}`);
@@ -243,39 +251,26 @@ async function compareWithNew(t, types) {
     await t.wait(20);
     const before = {}, after = {};
     news.forEach(([type, old], i) => {
-        for (const [list, parts] of [[before, old], [after, mobParts(named(t, i))]]) for (const [name, text] of Object.entries(parts)) if (!MOVING.test(` ${name}`)) list[`${i} ${type} ${name}`] = text;
+        for (const [list, parts] of [[before, old], [after, mobParts(known(t, i))]]) for (const [name, text] of Object.entries(parts)) if (!MOVING.test(` ${name}`)) list[`${i} ${type} ${name}`] = text;
     });
     same(t, before, after, "parts of old mobs and new ones");
 }
 const mobTypes = () => EntityTypes.getAll().map(({ id }) => id).filter((id) => id.startsWith(Q) && !NO_MOB.test(id.replace(Q, ""))).sort();
 
+// In the Nether, where nobody comes by, and where hoglins and piglins stay what they are
 restartTest("mobs", async (t) => {
-    const types = [...mobTypes().map((id) => [id, false]), ...["red", "brown", "crimson", "warped"].map((kind) => [`${Q}${kind}_mushling`, true]), [`${M}goat`, false], [`${M}goat`, true]];
+    const types = [...mobTypes().map((id) => [id, false]), ...["red", "brown", "crimson", "warped"].map((kind) => [`${Q}${kind}_mushling`, true]), ...["goat", "hoglin", "piglin"].flatMap((type) => [[M + type, false], [M + type, true]])];
     t.log(types.length, "mobs", types.map(([type, born]) => type.replace(Q, "") + (born ? " (young)" : "")).join(", "));
-    const listener = world.afterEvents.entityDie.subscribe(({ deadEntity, damageSource }) => deadEntity.nameTag.startsWith("Old ") && t.log(deadEntity.typeId, deadEntity.nameTag, "died of", damageSource.cause));
-    t.cleanup.push(() => world.afterEvents.entityDie.unsubscribe(listener));
     await makeMobs(t, types);
-    await tie(t, types);
+    await nameAndTie(t, types);
     await t.together();
     await t.wait(CLOSING);
-    write(`mobs ${t.entry.name}`, { mobs: mobsIn(t, types), places: types.map((_, i) => named(t, i)?.location) });
-    t.equal(types.filter((_, i) => !named(t, i)).join(), "", "who is gone before the world was closed");
+    write("mobs", { mobs: mobsIn(t, types), places: types.map((_, i) => known(t, i)?.location) });
+    t.equal(types.filter((_, i) => !known(t, i)).join(), "", "who is gone before the world was closed");
     return types;
 }, async (t, types) => {
     checkMobs(t, types);
     if (t.round === LAST) await compareWithNew(t, types);
-    return types;
-}, AGAIN);
-
-restartTest("mobs of the Nether", async (t) => {
-    const types = [`${M}hoglin`, `${M}piglin`, `${Q}nether_ore_jock`, `${Q}nether_gold_gremlin`, `${Q}graze`].flatMap((type) => (type.startsWith(M) ? [[type, false], [type, true]] : [[type, false]]));
-    await makeMobs(t, types);
-    await t.together();
-    await t.wait(CLOSING);
-    write(`mobs ${t.entry.name}`, { mobs: mobsIn(t, types), places: types.map((_, i) => named(t, i)?.location) });
-    return types;
-}, async (t, types) => {
-    checkMobs(t, types);
     return types;
 }, { ...AGAIN, dimension: "nether" });
 
@@ -312,9 +307,10 @@ restartTest("what players have", async (t) => {
     }
     t.ok(stacks.length <= BAGS.length * 36, "not all items fit");
     // Somebody who throws the hammer right before the world is closed, and somebody who died with one
-    const thrower = find("Thrower"), dead = find("Dead"), hammer = new ItemStack(`${Q}thors_hammer_charged`);
-    hammer.getComponent("minecraft:durability").damage = 7;
-    for (const [player, x] of [[thrower, 20], [dead, 30]]) {
+    const thrower = find("Thrower"), dead = find("Dead");
+    for (const [player, x, type] of [[thrower, 20, "thors_hammer"], [dead, 30, "thors_hammer_charged"]]) {
+        const hammer = new ItemStack(Q + type);
+        hammer.getComponent("minecraft:durability").damage = 7;
         player.teleport(t.at(x, 0, 20), { rotation: { x: -70, y: 0 } });
         hammer.nameTag = `The hammer of ${player.name}`;
         items(player).clearAll();
@@ -331,9 +327,7 @@ restartTest("what players have", async (t) => {
     write("belongings", Object.fromEntries(BAGS.map((name) => [name, belongings(find(name))])));
     t.log("in their ender chests", Object.keys(belongings(find(BAGS[0]))).filter((name) => name.startsWith("ender")).length, "the thrower has", contents(items(thrower)), "the dead one", contents(items(dead)));
     tell(thrower, "use");
-    await t.wait(4);
-    tell(thrower, "release");
-    await t.wait(8);
+    await t.wait(12);
     const flying = t.entities(`${Q}thors_hammer`).length;
     t.log("hammers in the air", flying, contents(items(thrower)));
     return { flying, ids: [...BAGS, "Thrower", "Dead"].map((name) => find(name).id) };
@@ -351,7 +345,7 @@ restartTest("what players have", async (t) => {
     const back = items(thrower).getItem(0);
     t.log("the hammer that was in the air", before.flying, stackText(back));
     t.equal(before.flying, t.round === 1 ? 1 : 0, "hammers in the air when the world was closed");
-    t.ok(back.typeId === `${Q}thors_hammer_charged` && back.nameTag === "The hammer of Thrower" && back.getComponent("minecraft:durability").damage >= 7, "it is another hammer");
+    t.ok(back.typeId === `${Q}thors_hammer` && back.nameTag === "The hammer of Thrower" && back.getComponent("minecraft:durability").damage >= 7, "it is another hammer");
     if (t.round === 1) {
         await t.wait(20);
         t.equal(t.health(dead), 0, "health of who died");

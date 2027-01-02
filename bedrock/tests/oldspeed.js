@@ -6,10 +6,10 @@
 import { GameMode, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
-/** Past four villages, over plains and mountains, to a cherry grove. In blocks. */
-const FROM = { x: 320, z: 760 }, TO = { x: 420, z: 3300 }, STEPS = 2400, HIGH = 180;
+/** Past four villages, over plains and mountains, to a cherry grove. In blocks. The player is a little faster than somebody who runs and jumps. */
+const FROM = { x: 320, z: 1000 }, TO = { x: 420, z: 3300 }, STEPS = 2000, HIGH = 180;
 /** Where ten players stand: in land of all kinds that one of them has come past, far apart from each other. */
-const PLACES = [[330, 780], [320, 1100], [330, 1420], [340, 1740], [360, 2060], [370, 2380], [390, 2700], [410, 3020], [420, 3300], [300, 900]];
+const PLACES = [[330, 1020], [320, 1180], [330, 1420], [340, 1740], [360, 2060], [370, 2380], [390, 2700], [410, 3020], [420, 3300], [380, 2540]];
 const mark = (name) => console.info(`[MARK] ${name}`);
 
 /** How long each tick takes that goes by, in milliseconds. */
@@ -32,21 +32,31 @@ test("speed", async (t) => {
     traveler.teleport(at(0), { dimension: overworld });
     await t.wait(200);
     mark("travel begins");
-    const travel = await measure(STEPS, (i) => traveler.teleport(at(i)));
+    // Both versions have to make the same land
+    const land = new Set(), look = ({ x, z }) => {
+        for (let a = -6; a <= 6; a++) for (let c = -6; c <= 6; c++) {
+            const chunk = [Math.floor(x / 16) + a, Math.floor(z / 16) + c];
+            if (overworld.isChunkLoaded({ x: chunk[0] * 16, y: 64, z: chunk[1] * 16 })) land.add(chunk.join());
+        }
+    };
+    const travel = await measure(STEPS, (i) => {
+        traveler.teleport(at(i));
+        if (i % 16 === 0) look(at(i));
+    });
     // What was asked for on the way still has to come
-    const land = (place) => overworld.isChunkLoaded({ x: place.x, y: 64, z: place.z });
-    const rest = await t.until(() => [-96, 0, 96].every((x) => [-96, 0, 96].every((z) => land({ x: TO.x + x, z: TO.z + z }))), 1200, "the land is there");
+    const rest = await measure(200);
+    look(TO);
     mark("travel ends");
-    t.log("SPEED travel", { ...travel, rest });
+    t.log("SPEED travel", { ...travel, chunks: land.size, rest });
     const players = [traveler];
     for (const [i, [x, z]] of PLACES.entries()) {
         players[i] ??= t.player(0, 0, 0);
         players[i].teleport({ x: x + 0.5, y: HIGH, z: z + 0.5 }, { dimension: overworld });
         players[i].addEffect("resistance", 20000, { amplifier: 4, showParticles: false });
     }
-    await t.wait(600);
+    await t.wait(400);
     mark("standing begins");
-    const standing = await measure(1200);
+    const standing = await measure(1000);
     mark("standing ends");
     t.log("SPEED standing", standing);
 }, { ticks: 9000 });

@@ -16,9 +16,11 @@ export function setLandSpeed(player, armor) {
     const movement = player.getComponent("minecraft:movement");
     if (!movement) return;
     const now = movement.currentValue, runs = player.isSprinting;
-    const last = faster.get(player.id);
+    const last = faster.get(player.id), kept = last ? undefined : player.getDynamicProperty(NATURAL);
     // running or a potion has changed it since
     let natural = last && Math.abs(now - last.made) < 1e-5 ? last.natural : now;
+    // Whoever is about to join already counts as a player, and is still as fast as with the armor
+    if (typeof kept === "number") natural = kept;
     // Whoever can't run is as fast after it as before, so that doesn't show whether the game has changed it
     if (natural === last?.natural && last.runs && !runs) natural /= RUNNING;
     const factor = armor * (runs && walking.has(player.id) ? 1 / RUNNING : hurrying.has(player.id) ? HURRYING : 1);
@@ -53,7 +55,7 @@ export function hurry(player, on) {
 /** For somebody who has just joined. The speed of everybody else stays as it is, because it may come from a potion. @param {Player} player */
 export function restore(player) {
     const natural = player.getDynamicProperty(NATURAL);
-    if (typeof natural !== "number") return;
+    if (typeof natural !== "number" || faster.has(player.id)) return;
     player.setDynamicProperty(NATURAL, undefined);
     player.getComponent("minecraft:movement")?.setCurrentValue(natural);
 }

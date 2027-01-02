@@ -2,6 +2,7 @@
 
 server.py does this for tests that have a line such as "// release: <commit of the release>".
 """
+import hashlib
 import json
 import os
 import re
@@ -19,6 +20,8 @@ import server as bedrock
 
 ROOT = Path(__file__).resolve().parents[2]
 PLAYER = ROOT / "bedrock/tools/player"
+# The SHA-256 of the files that players got.
+GIVEN = {"1d1f991ebd6dceefe5e5cd3cae311875aaf730c5": "bd07e2a3433459a967690b3c8eca64fe8a1efa261b51a228963073a4b2ef862a"}
 FOLDERS = {"behavior": ("AMC_BP", "amc_bp"), "resource": ("AMC_RP", "amc_rp")}
 
 
@@ -36,7 +39,10 @@ def build_release(commit, work):
         subprocess.run(["git", "fetch", "-q", "--depth", "1", "origin", commit], cwd=ROOT, check=True)
     files = subprocess.run(["git", "archive", commit], cwd=ROOT, check=True, stdout=subprocess.PIPE).stdout
     subprocess.run(["tar", "x", "-C", source], input=files, check=True)
-    return build(source, work / "old")
+    addon = build(source, work / "old")
+    if commit in GIVEN and hashlib.sha256(addon.read_bytes()).hexdigest() != GIVEN[commit]:
+        raise SystemExit(f"{addon.name} is not the file that players got")
+    return addon
 
 
 def put_in(server, addon, only=None):

@@ -72,10 +72,6 @@ const use = (how) => client.write("inventory_transaction", { transaction: { lega
 } } });
 const does = {
     use: () => use({ action_type: "click_air", block_position: NONE, face: 255, click_pos: NONE }),
-    /** Lets go of it again. */
-    release: () => client.write("inventory_transaction", { transaction: { legacy: { legacy_request_id: 0, legacy_transactions: undefined }, transaction_type: "item_release", actions: [], transaction_data: {
-        action_type: "release", hotbar_slot: 0, held_item: inventory[0], head_pos: position, hand: "main_hand",
-    } } }),
     /** Uses it on the north side of a block. */
     block(where) {
         const [x, y, z] = where.split(" ").map(Number);

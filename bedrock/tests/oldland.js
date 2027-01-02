@@ -18,8 +18,10 @@ const LANDS = {
     "the edge of a Colory": { x: 400, z: 160 },
     "a mushroom hut": { x: 4240, z: 10480 },
 };
+/** The game only saves a chunk once something has changed in it, and makes all others again. So land where somebody has only looked around is new as well, and that is this piece. */
+const UNTOUCHED = "the edge of a cafe in a savanna";
 const middle = ({ x, z }) => ({ x: x + WIDE / 2, z: z + WIDE / 2 });
-const isOld = ({ x, z }) => Object.values(LANDS).some((land) => x >= land.x && x < land.x + WIDE && z >= land.z && z < land.z + WIDE);
+const isOld = ({ x, z }) => Object.entries(LANDS).some(([name, land]) => name !== UNTOUCHED && x >= land.x && x < land.x + WIDE && z >= land.z && z < land.z + WIDE);
 const overworld = () => world.getDimension("overworld");
 
 /** Keeps all old land loaded. */
@@ -59,6 +61,8 @@ const WAYS = {
     colory: { from: "the edge of a Colory", types: ["minecraft:smooth_basalt"], far: 32 },
     mushroom_hut: { from: "a mushroom hut", types: ["minecraft:mushroom_stem"], far: 32 },
 };
+/** Somebody has left a block deep in the ground of each chunk. */
+const MARK = "minecraft:glass", MARKS = Object.entries(LANDS).filter(([name]) => name !== UNTOUCHED).flatMap(([, { x, z }]) => Array.from({ length: (WIDE / 16) ** 2 }, (_, i) => ({ x: x + (i % 10) * 16 + 8, y: -58, z: z + Math.floor(i / 10) * 16 + 8 })));
 const stand = (place) => ({ ...place, y: (overworld().getTopmostBlock(place)?.y ?? 200) + 1 });
 
 restartTest("old land and new land", async (t) => {
@@ -68,6 +72,8 @@ restartTest("old land and new land", async (t) => {
     await t.wait(3000);
     const ours = blocksAround({ ...middle(LANDS["a mushroom hut"]), y: 0 }, 80, ["minecraft:mushroom_stem"], 50, 120);
     t.log("blocks of the hut", ours.length);
+    for (const place of MARKS) overworld().setBlockType(place, MARK);
+    await t.wait(20);
     letGo();
     return {};
 }, async (t) => {
@@ -83,6 +89,7 @@ restartTest("old land and new land", async (t) => {
         }
         t.log(name, counts);
     }
+    t.equal(MARKS.filter((place) => overworld().getBlock(place)?.typeId !== MARK).length, 0, "blocks that somebody left and that are gone");
     const wrong = [];
     for (const [command, { from, types, far }] of Object.entries(WAYS)) {
         const player = players[from], start = player.location, land = LANDS[from];
