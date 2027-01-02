@@ -12,7 +12,7 @@ Hold the food and **use it on the saplinger**. On a touch screen a **Feed** butt
 | Saplinger | Eats | Needs |
 | --- | --- | --- |
 | Oak, birch, cherry, poplar, acacia, coffee | A carrot | Ground on which saplings grow, such as grass, dirt or moss |
-| Mangrove | A carrot | The same ground or clay, also in still water up to 2 blocks deep |
+| Mangrove | A carrot | The same ground or clay, also in calm water up to 2 blocks deep |
 | Spruce, jungle, dark oak, pale oak | A carrot | A flat 2×2 patch of such ground |
 | Crimson | Either nether fungus | Crimson nylium |
 | Warped | Either nether fungus | Warped nylium |
