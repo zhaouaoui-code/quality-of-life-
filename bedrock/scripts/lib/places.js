@@ -51,6 +51,25 @@ export function showParticle(dimension, particle, location, variables) {
     } catch { /* nothing is loaded there */ }
 }
 
+/** So far inside of the box of somebody, so that the edge isn't the ground that they stand on. */
+const INSIDE = 0.1;
+/**
+ * Where something that was thrown hits somebody. The game lets it hit them a little beside their box, and with somebody small that is often in the ground, where nothing gets out.
+ * @param {import("@minecraft/server").ProjectileHitEntityAfterEvent} event @returns {Vector3}
+ */
+export function placeOfHit(event) {
+    const { location } = event, victim = event.getEntityHit()?.entity;
+    if (!victim?.isValid) return location;
+    const { center, extent } = victim.getAABB();
+    /** @param {"x" | "y" | "z"} axis */
+    const inside = (axis) => {
+        const room = Math.max(extent[axis] - INSIDE, 0), place = Math.min(Math.max(location[axis], center[axis] - room), center[axis] + room);
+        // The dragon is larger than her box.
+        return Math.abs(place - location[axis]) < 1 ? place : location[axis];
+    };
+    return { x: inside("x"), y: inside("y"), z: inside("z") };
+}
+
 /**
  * Whether a straight line between two places is free of solid blocks.
  * The maxDistance of Bedrock is not a length: it is the number of steps from one block to the next one, sideways, up or down. So a slanted line needs more of them than it is long.

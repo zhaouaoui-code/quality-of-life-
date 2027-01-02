@@ -1,6 +1,6 @@
 // A lightning ball calls down lightning where it lands, whatever the weather is like.
 import { world } from "@minecraft/server";
-import { blockAt } from "../lib/places.js";
+import { blockAt, placeOfHit } from "../lib/places.js";
 import { add, distance, floor, middle, SIDES } from "../lib/vectors.js";
 import { BATTERY, COIL, isReceiver, isRod, WIRE } from "./parts.js";
 
@@ -61,9 +61,9 @@ world.afterEvents.projectileHitBlock.subscribe((event) => {
     else callDown(dimension, topOf(findRod(dimension, location) ?? landed));
 });
 world.afterEvents.projectileHitEntity.subscribe((event) => {
-    const { dimension, location, projectile } = event;
+    const { dimension, projectile } = event;
     if (!projectile.isValid || projectile.typeId !== BALL) return;
     projectile.remove();
-    const rod = findRod(dimension, location), struck = event.getEntityHit()?.entity;
+    const location = placeOfHit(event), rod = findRod(dimension, location), struck = event.getEntityHit()?.entity;
     callDown(dimension, rod ? topOf(rod) : struck?.isValid ? struck.location : location);
 });

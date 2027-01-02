@@ -1,6 +1,6 @@
 import { world } from "@minecraft/server";
 import { removeLeftovers } from "../lib/leftovers.js";
-import { blockAt, playSound } from "../lib/places.js";
+import { blockAt, placeOfHit, playSound } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { isPlayer, shotDamage } from "../lib/who.js";
 import { isFoe, outOfWall, throwBack } from "./foes.js";
@@ -86,9 +86,9 @@ world.afterEvents.projectileHitEntity.subscribe((event) => {
         ball.thrownBackBy = victim.id;
         return;
     }
-    const owner = ball.owner?.isValid ? ball.owner : undefined;
+    const owner = ball.owner?.isValid ? ball.owner : undefined, place = placeOfHit(event);
     victim.applyDamage(owner && !isPlayer(owner) ? shotDamage(DAMAGE, victim) : DAMAGE, { damagingProjectile: ball.entity, damagingEntity: owner });
-    burst(ball, event.location, victim);
+    burst(ball, place, victim);
 });
 world.afterEvents.projectileHitBlock.subscribe((event) => {
     const ball = balls.get(event.projectile?.id);

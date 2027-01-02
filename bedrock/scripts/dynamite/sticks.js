@@ -1,7 +1,7 @@
 // Sticks of dynamite and bombs: throwing them, and what happens where they land.
 import { ItemStack, system, world } from "@minecraft/server";
 import { mayBuild } from "../lib/items.js";
-import { blockAt, playSound, tntExplodes } from "../lib/places.js";
+import { blockAt, placeOfHit, playSound, tntExplodes } from "../lib/places.js";
 import { add, middle, times } from "../lib/vectors.js";
 import { explode, mayExplode } from "./blast.js";
 import { release } from "./clouds.js";
@@ -49,7 +49,7 @@ world.afterEvents.projectileHitBlock.subscribe((event) => {
 });
 world.afterEvents.projectileHitEntity.subscribe((event) => {
     const type = event.projectile.typeId;
-    if (STICKS.has(type) || BOMBS.has(type)) land(event.dimension, event.location, type, event.projectile);
+    if (STICKS.has(type) || BOMBS.has(type)) land(event.dimension, placeOfHit(event), type, event.projectile);
 });
 
 /** @type {Record<import("@minecraft/server").Direction, Vector3>} */

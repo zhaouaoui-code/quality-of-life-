@@ -1,7 +1,7 @@
 // Spore balls: what happens when they are thrown and where they land.
 import { Direction, world } from "@minecraft/server";
 import { mayBuild } from "../lib/items.js";
-import { playSound, showParticle } from "../lib/places.js";
+import { placeOfHit, playSound, showParticle } from "../lib/places.js";
 import { SIDES, add, floor } from "../lib/vectors.js";
 import { isPlayer } from "../lib/who.js";
 import { Ground, SLOWING_ROOTS, THORNY_ROOTS } from "./ground.js";
@@ -47,7 +47,9 @@ world.afterEvents.projectileHitBlock.subscribe((event) => {
 });
 
 world.afterEvents.projectileHitEntity.subscribe((event) => {
-    if (BALLS.has(event.projectile.typeId)) burst(event.projectile.typeId, event.dimension, event.location, floor(event.location), event.source);
+    if (!BALLS.has(event.projectile.typeId)) return;
+    const place = placeOfHit(event);
+    burst(event.projectile.typeId, event.dimension, place, floor(place), event.source);
 });
 
 /**

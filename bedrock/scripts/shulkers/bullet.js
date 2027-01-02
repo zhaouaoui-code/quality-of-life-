@@ -1,6 +1,6 @@
 import { MolangVariableMap, world } from "@minecraft/server";
 import { removeLeftovers } from "../lib/leftovers.js";
-import { blockAt, playSound, showParticle } from "../lib/places.js";
+import { blockAt, placeOfHit, playSound, showParticle } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { add, length, minus, normalize, times } from "../lib/vectors.js";
 import { isPlayer } from "../lib/who.js";
@@ -124,7 +124,7 @@ world.afterEvents.entityHurt.subscribe(({ hurtEntity, damageSource }) => {
 world.afterEvents.projectileHitEntity.subscribe((event) => {
     const bullet = bullets.get(event.projectile?.id);
     const victim = event.getEntityHit().entity;
-    if (bullet?.entity.isValid && victim?.isValid && isFoe(bullet.owner, victim)) hit(bullet, victim, event.location);
+    if (bullet?.entity.isValid && victim?.isValid && isFoe(bullet.owner, victim)) hit(bullet, victim, placeOfHit(event));
 });
 world.afterEvents.projectileHitBlock.subscribe((event) => {
     const bullet = bullets.get(event.projectile?.id);

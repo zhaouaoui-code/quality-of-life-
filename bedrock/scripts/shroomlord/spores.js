@@ -2,7 +2,7 @@
 // is locked in by plants, or is blown away, depending on the kind of mushroom.
 import { Direction, system, world } from "@minecraft/server";
 import { steadinessOf } from "../armor/protection.js";
-import { mobsMayChangeBlocks, playSound, showParticle } from "../lib/places.js";
+import { mobsMayChangeBlocks, placeOfHit, playSound, showParticle } from "../lib/places.js";
 import { findGround, isOpen } from "../lib/room.js";
 import { every } from "../lib/ticks.js";
 import { SIDES, add, distance, minus, times } from "../lib/vectors.js";
@@ -70,7 +70,7 @@ world.afterEvents.projectileHitBlock.subscribe((event) => {
 world.afterEvents.projectileHitEntity.subscribe((event) => {
     const spore = flying.get(event.projectile?.id);
     const victim = event.getEntityHit().entity;
-    if (spore && victim?.isValid && isFoe(spore.lord, victim)) burst(spore.entity.id, event.location, victim);
+    if (spore && victim?.isValid && isFoe(spore.lord, victim)) burst(spore.entity.id, placeOfHit(event), victim);
 });
 
 every(1, () => {

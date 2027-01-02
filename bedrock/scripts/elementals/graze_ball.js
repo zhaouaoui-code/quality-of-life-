@@ -1,6 +1,6 @@
 import { world } from "@minecraft/server";
 import { mayBuild } from "../lib/items.js";
-import { blockAt, playSound } from "../lib/places.js";
+import { blockAt, placeOfHit, playSound } from "../lib/places.js";
 import { isPlayer } from "../lib/who.js";
 import { outOfWall, throwBack } from "./foes.js";
 import { crumbs, dustOf, quake, SMALL } from "./quake.js";
@@ -47,7 +47,7 @@ world.afterEvents.projectileHitEntity.subscribe((event) => {
             return;
         }
     }
-    burst(ball, event.location, event.source);
+    burst(ball, placeOfHit(event), event.source);
 });
 
 /** @param {Entity} ball @param {Vector3} spot @param {Entity} [thrower] */
