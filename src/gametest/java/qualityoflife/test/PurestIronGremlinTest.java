@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -186,6 +187,7 @@ public class PurestIronGremlinTest {
 		private final RandomSource random = RandomSource.create(7L);
 		private final Map<BlockPos, String> places = new HashMap<>();
 		private final List<BlockPos> targets = new ArrayList<>();
+		private List<CompletableFuture<?>> light = List.of();
 
 		private Ground(ServerLevel level) {
 			this.level = level;
@@ -208,6 +210,15 @@ public class PurestIronGremlinTest {
 
 		private boolean isReady() {
 			return chunks().stream().allMatch(chunk -> level.isPositionEntityTicking(chunk.getWorldPosition()));
+		}
+
+		/** Another thread works out the light, and on a slow machine it can take long after so many blocks. Until then parts of the cave are as bright as the day. */
+		private void askForLight() {
+			light = chunks().stream().<CompletableFuture<?>>map(chunk -> level.getChunkSource().getLightEngine().waitForPendingTasks(chunk.x(), chunk.z())).toList();
+		}
+
+		private boolean hasLight() {
+			return light.stream().allMatch(CompletableFuture::isDone);
 		}
 
 		private void fill(ChunkPos chunk, boolean isRock) {
@@ -356,7 +367,7 @@ public class PurestIronGremlinTest {
 			ground.build("a room of ferrite", Ferrite.FERRITE);
 			ground.build("another room of ferrite", Ferrite.FERRITE);
 			ground.build("a room of cobblestone", Blocks.COBBLESTONE);
-		}).thenIdle(60);
+		}).thenIdle(60).thenExecute(ground::askForLight).thenWaitUntil(() -> helper.assertTrue(ground.hasLight(), "The light is not there yet"));
 
 		for (int i = 0; i < 200; i++) {
 			sequence.thenExecute(() -> ground.spawnMany(found, 60)).thenIdle(1);
