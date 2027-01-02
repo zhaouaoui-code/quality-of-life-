@@ -333,9 +333,10 @@ test("what is thrown at somebody small bursts above the ground", async (t) => {
     t.cleanup.push(() => world.afterEvents.projectileHitEntity.unsubscribe(hits));
     const list = hurts(t), wrong = [], seen = [];
     // From here they just come to its feet.
+    // The one beside is small too: somebody tall is seen even from just below the ground.
     for (const [type, aside, nearest] of [[WAVE_BALL, 4, 8], [GRAZE_BALL, 2, 8], ["quality_of_life:dynamite", 2, 6]]) for (let far = nearest; far <= nearest + 2; far += 0.125) {
         t.fill(-4, -3, -4, 4, -1, 4, "minecraft:stone");
-        const calf = t.dimension.spawnEntity("minecraft:cow", t.at(0.5, 0, 0.5), { spawnEvent: "minecraft:entity_born" }), beside = still(t, "minecraft:husk", aside, 0, 0);
+        const calf = t.dimension.spawnEntity("minecraft:cow", t.at(0.5, 0, 0.5), { spawnEvent: "minecraft:entity_born" }), beside = still(t, "quality_of_life:ancient_debris_gremlin", aside, 0, 0);
         calf.addEffect("slowness", 20000, STUCK);
         await t.wait(5);
         list.length = heights.length = 0;
