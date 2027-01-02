@@ -58,6 +58,9 @@ final class Speed {
 	/** Single chunks are made in a row of this length, in so many rows. */
 	private static final int ROW = 20;
 	private static final int ROWS = 5;
+	private static final BlockPos MIDDLE = new BlockPos(0, 64, 0);
+	/** So many chunks away from the middle of other land. */
+	private static final int WALK_START = LAND_RADIUS + 14;
 	/** Behind the name of land in which the chunks are made one by one. */
 	private static final String WALK = "_walk";
 	/** In blocks. Land that is measured is at least so far away from other land that is measured. */
@@ -116,8 +119,8 @@ final class Speed {
 		}
 	}
 
-	private static BlockPos find(ServerLevel level, Predicate<Holder<Biome>> isRight) {
-		return level.findClosestBiome3d(isRight, new BlockPos(0, 64, 0), SEARCH, 32, 64).getFirst();
+	private static BlockPos find(ServerLevel level, BlockPos around, Predicate<Holder<Biome>> isRight) {
+		return level.findClosestBiome3d(isRight, around, SEARCH, 32, 64).getFirst();
 	}
 
 	static void land(MinecraftServer server, Steps steps) {
@@ -145,9 +148,12 @@ final class Speed {
 
 	private static void land(Steps steps, ServerLevel level, String name, Predicate<Holder<Biome>> isRight) {
 		steps.then("land " + name, () -> {
-			ChunkPos middle = ChunkPos.containing(find(level, isRight));
+			// The buildings are looked for in the other direction.
+			ChunkPos middle = Stream.iterate(0, i -> i - 1).map(i -> ChunkPos.containing(find(level, MIDDLE.offset(i * FAR, 0, 0), isRight)))
+					.filter(pos -> Collections.disjoint(new Land.Place(name, "overworld", pos.x() - LAND_RADIUS, pos.z() - LAND_RADIUS, pos.x() + WALK_START + ROW, pos.z() + LAND_RADIUS).chunks(), TOUCHED))
+					.findFirst().orElseThrow();
 			atOnce(level, name, middle);
-			oneByOne(level, name + WALK, middle.x() + LAND_RADIUS + 14, middle.z() - ROWS / 2);
+			oneByOne(level, name + WALK, middle.x() + WALK_START, middle.z() - ROWS / 2);
 		});
 	}
 
@@ -218,11 +224,11 @@ final class Speed {
 			List<Site> sites = new ArrayList<>();
 			List<Site> buildings = new ArrayList<>();
 			sites.add(site(level, "village", level.findNearestMapStructure(HolderSet.direct(server.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(BuiltinStructures.VILLAGE_PLAINS)), BlockPos.ZERO, 100, false)));
-			sites.add(site(level, "plains", find(level, biome -> biome.is(Biomes.PLAINS))));
-			sites.add(site(level, "ocean", find(level, biome -> biome.is(BiomeTags.IS_OCEAN))));
-			sites.add(site(level, "jungle", find(level, biome -> biome.is(BiomeTags.IS_JUNGLE))));
-			sites.add(site(level, "savanna", find(level, biome -> biome.is(BiomeTags.IS_SAVANNA))));
-			sites.add(site(level, "cherry_grove", find(level, biome -> biome.is(Biomes.CHERRY_GROVE))));
+			sites.add(site(level, "plains", find(level, MIDDLE, biome -> biome.is(Biomes.PLAINS))));
+			sites.add(site(level, "ocean", find(level, MIDDLE, biome -> biome.is(BiomeTags.IS_OCEAN))));
+			sites.add(site(level, "jungle", find(level, MIDDLE, biome -> biome.is(BiomeTags.IS_JUNGLE))));
+			sites.add(site(level, "savanna", find(level, MIDDLE, biome -> biome.is(BiomeTags.IS_SAVANNA))));
+			sites.add(site(level, "cherry_grove", find(level, MIDDLE, biome -> biome.is(Biomes.CHERRY_GROVE))));
 			sites.add(new Site("deep_cave", 8.5, -40.0, 8.5));
 
 			server.registryAccess().lookupOrThrow(Registries.STRUCTURE).listElements().filter(structure -> Goods.isOurs(structure.key().identifier())).forEach(structure -> {

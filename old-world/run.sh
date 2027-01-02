@@ -157,7 +157,8 @@ new_land() {
 
 	# What the new things in the land cost: without one of them it goes faster by that.
 	for round in 1 2; do
-		for set in nothing $(ls "$HERE/../src/main/resources/data/quality_of_life/worldgen/structure_set" | sed 's/\.json$//' | grep -v mushroom_huts); do
+		# A machine gets slower after a while, so the second time the last one begins.
+		for set in $( (echo nothing; ls "$HERE/../src/main/resources/data/quality_of_life/worldgen/structure_set" | sed 's/\.json$//' | grep -v mushroom_huts) | $([ $round = 1 ] && echo cat || echo tac)); do
 			without $set "$WORK/without"
 			serve "without-$set-$round" land "$NEW" without "-Doldworld.name=without_$set"
 			rm -rf "$WORK/without"
