@@ -405,7 +405,11 @@ final class Fill {
 
 	private void equipCollectors() {
 		List<ItemStack> goods = allGoods();
-		Report.measured(goods.size() + " stacks with " + equip(this.server, COLLECTOR, goods, Goods::isOurs).size() + " players");
+		List<ServerPlayer> collectors = equip(this.server, COLLECTOR, goods, Goods::isOurs);
+		Report.measured(goods.size() + " stacks with " + collectors.size() + " players");
+		// Like someone who has held all kinds of spores, no matter who of them got them.
+		Report.measured("the first of them learned " + collectors.getFirst().awardRecipes(this.server.getRecipeManager().getRecipes().stream()
+				.filter(recipe -> Goods.isOurs(recipe.id().identifier()) && recipe.id().identifier().getPath().endsWith("_spore_ball")).toList()) + " recipes for spore balls");
 	}
 
 	/**

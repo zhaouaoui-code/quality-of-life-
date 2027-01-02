@@ -34,8 +34,8 @@ import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -69,6 +69,8 @@ final class Opening {
 	private static final int LATER = 400;
 	/** The players who carry one of everything that is new are called like this, with a number. */
 	private static final String OWNER = "Owner";
+	/** One spore is enough for a ball now, without an apple or anything else. */
+	private static final Set<String> SIMPLER_RECIPES = Set.of("brown_spore_ball", "red_spore_ball", "warped_spore_ball", "crimson_spore_ball");
 	/** Those who have something to do before the land is looked at again. */
 	private static final List<String> BUSY = List.of("Fighter", "Thrower", "Dead", "Risen");
 
@@ -194,12 +196,16 @@ final class Opening {
 
 		for (String part : before.keySet()) {
 			List<Differences.Difference> all = Differences.between(part, part, before.get(part), after.get(part));
-			List<Differences.Difference> gone = all.stream().filter(difference -> difference.after().equals("nothing")).toList();
-			List<Differences.Difference> changed = all.stream().filter(difference -> !difference.after().equals("nothing") && !difference.before().equals("nothing")).toList();
+			List<Differences.Difference> gone = all.stream().filter(difference -> difference.after().equals("nothing") && !isSimpler(difference)).toList();
+			List<Differences.Difference> changed = all.stream().filter(difference -> isSimpler(difference) || !difference.after().equals("nothing") && !difference.before().equals("nothing")).toList();
 			Report.differences(part + " that are gone", gone, true);
 			Report.differences(part + " that are not as before", changed, false);
 			Report.note(all.size() - gone.size() - changed.size() + " new " + part);
 		}
+	}
+
+	private static boolean isSimpler(Differences.Difference difference) {
+		return SIMPLER_RECIPES.stream().anyMatch(recipe -> difference.kind().equals("recipes." + Goods.MOD + ":" + recipe + ".ingredients[]"));
 	}
 
 	private boolean isHighUp(Land.Place place) {
@@ -479,12 +485,16 @@ final class Opening {
 		ServerPlayer player = People.find(this.server, collectors().getFirst());
 		Set<String> known = recipesOf(collectors().getFirst());
 
-		for (String kind : List.of("brown", "red", "warped", "crimson")) {
-			String ball = Goods.MOD + ":" + kind + "_spore_ball";
-			ItemStack spores = this.places.stream().filter(place -> place.name().equals("gallery")).flatMap(place -> place.chunks().stream())
-					.flatMap(pos -> this.level.getChunk(pos.x(), pos.z()).getBlockEntities().values().stream())
-					.filter(Container.class::isInstance).flatMap(chest -> IntStream.range(0, ((Container) chest).getContainerSize()).mapToObj(((Container) chest)::getItem))
-					.filter(stack -> BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals(Goods.MOD + ":" + kind + "_spores")).max(Comparator.comparingInt(ItemStack::getCount)).orElse(ItemStack.EMPTY).copy();
+		// Looking into a chest that nobody has opened yet would fill it.
+		List<ItemStack> stacks = this.places.stream().filter(place -> place.name().equals("gallery")).flatMap(place -> place.chunks().stream())
+				.flatMap(pos -> this.level.getChunk(pos.x(), pos.z()).getBlockEntities().values().stream())
+				.filter(chest -> chest instanceof RandomizableContainer container && container.getLootTable() == null).map(RandomizableContainer.class::cast)
+				.flatMap(chest -> IntStream.range(0, chest.getContainerSize()).mapToObj(chest::getItem)).toList();
+
+		for (String recipe : SIMPLER_RECIPES) {
+			String ball = Goods.MOD + ":" + recipe;
+			String old = ball.replace("_spore_ball", "_spores");
+			ItemStack spores = stacks.stream().filter(stack -> BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals(old)).max(Comparator.comparingInt(ItemStack::getCount)).orElse(ItemStack.EMPTY).copy();
 			player.getInventory().clearContent();
 			player.inventoryMenu.getSlot(InventoryMenu.CRAFT_SLOT_START).set(spores.copy());
 			player.inventoryMenu.clicked(InventoryMenu.RESULT_SLOT, 0, ContainerInput.QUICK_MOVE, player);
