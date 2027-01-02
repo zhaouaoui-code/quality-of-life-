@@ -1,5 +1,9 @@
 package qualityoflife.test;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -30,6 +34,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.phys.Vec3;
@@ -39,6 +44,8 @@ import qualityoflife.building.TeleportCommand;
 import qualityoflife.corn.Corn;
 import qualityoflife.corn.CornCropBlock;
 import qualityoflife.corn.CornMazePiece;
+import qualityoflife.corn.MazeTimes;
+import qualityoflife.ferrite.CaveTimes;
 
 /** Corn mazes beside real villages: whether they stand well, and the way to the middle. */
 public class CornMazePlaythroughTest extends Playthrough {
@@ -63,6 +70,12 @@ public class CornMazePlaythroughTest extends Playthrough {
 		}
 
 		this.context = context;
+
+		if (isOnlyTimes()) {
+			measureTimes();
+			return;
+		}
+
 		TestWorldSave save = null;
 
 		for (String seed : SEEDS) {
@@ -101,6 +114,38 @@ public class CornMazePlaythroughTest extends Playthrough {
 		try (TestSingleplayerContext singleplayer = save.open()) {
 			this.world = singleplayer;
 			step("coming back", this::comeBack);
+		}
+
+		finish();
+	}
+
+	/** While the search is made faster. */
+	static boolean isOnlyTimes() {
+		try {
+			return Files.readString(Path.of(System.getenv("GITHUB_EVENT_PATH"))).contains("[only times]");
+		} catch (IOException problem) {
+			throw new UncheckedIOException(problem);
+		}
+	}
+
+	private void measureTimes() {
+		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+			this.world = singleplayer;
+			context.waitTicks(100);
+			server(level -> System.out.println("PLAYTHROUGH measured: the game asks in this order " + level.getChunkSource().getGeneratorState().possibleStructureSets().stream().map(set -> set.unwrapKey().orElseThrow().identifier().toString()).toList()));
+
+			for (long seed : new long[] {1, 42, 1111112}) {
+				step("times in " + seed, () -> server(level -> {
+					NoiseBasedChunkGenerator generator = (NoiseBasedChunkGenerator) Structures.World.overworld(level, seed).generator();
+					List<ChunkPos> places = new ArrayList<>(MazeTimes.phases(level, generator, seed));
+					places.addAll(CaveTimes.phases(level, generator, seed));
+					CaveTimes.columns(level, generator, seed, places.stream().map(chunk -> new int[] {chunk.getMiddleBlockX(), chunk.getMiddleBlockZ()}).toList());
+				}));
+			}
+
+			for (long seed : new long[] {1, 42, 1111112, 7, 8, 9}) {
+				step("the same in " + seed, () -> server(level -> CaveTimes.compare(level, (NoiseBasedChunkGenerator) Structures.World.overworld(level, seed).generator(), seed, 60)));
+			}
 		}
 
 		finish();
