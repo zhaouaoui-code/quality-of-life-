@@ -8,6 +8,7 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -27,22 +28,26 @@ import qualityoflife.building.TeleportCommand;
 final class CaveArrival {
 	static final String NAME = "ferrite_cave";
 	private static final int FURTHEST = 14;
-	private static final double NEAR = 6.5;
 	/** So far around the place where somebody would walk in there are parts of an opening, and places from where one sees it. */
 	private static final int WIDE = 22;
 	private static final int HIGH = 8;
 	/** How much higher or lower one may stand there. */
 	private static final int STEEP = 16;
-	/** From here one sees an opening best. */
+	/** From here one sees an opening best, and from here a spike. */
 	private static final double OVERLOOK = 8.0;
+	private static final double NEAR = 6.5;
+	/** What is so near to the eyes hides the rest. */
+	private static final double CLOSE = 3.0;
 	/** So many parts of an opening are enough to find out from where one sees it. */
 	private static final int SAMPLES = 32;
 	/** In the ground there is a wall at most this far away to at least six of eight sides. On a slope there is none below it. */
 	private static final int WALL = 8;
 	private static final int WALLS = 6;
 	/** More of it than this at once isn't better, and less than the other isn't enough. */
-	private static final double PLENTY = 0.5;
-	private static final double LEAST = 0.1;
+	private static final double PLENTY = 0.8;
+	private static final double LEAST = 0.15;
+	/** So many parts of a picture are looked at, in 5 rows. */
+	private static final int RAYS = 45;
 	/** The cosine of how far to the side one sees something well. */
 	private static final double VIEW = Math.cos(Math.toRadians(25.0));
 
@@ -62,7 +67,7 @@ final class CaveArrival {
 	/**
 	 * What somebody sees who arrives there.
 	 *
-	 * @param share of it that is the opening, where dark parts count twice
+	 * @param share of it that is the opening, where dark parts and ferrite count three times, or how much of the spike it is
 	 */
 	private record View(Vec3 feet, Vec3 target, double share, double good) {
 	}
@@ -84,11 +89,11 @@ final class CaveArrival {
 
 	private static @Nullable View bestView(ServerLevel level, FerriteCavePiece cave, List<Vec3> parts, Predicate<BlockPos> isAllowed) {
 		return around(cave.show(), WIDE).filter(pos -> (pos.getX() + pos.getZ()) % 2 == 0).filter(isAllowed).map(pos -> TeleportCommand.findGround(level, pos, STEEP)).filter(Objects::nonNull)
-				.map(feet -> view(level, cave, feet, parts)).filter(Objects::nonNull).max(Comparator.comparingDouble(View::good)).orElse(null);
+				.map(feet -> viewOfOpening(level, cave, feet, parts)).filter(Objects::nonNull).max(Comparator.comparingDouble(View::good)).orElse(null);
 	}
 
 	/** Looks around from there at the parts of the hole that are in sight. Null if there are none. */
-	private static @Nullable View view(ServerLevel level, FerriteCavePiece cave, Vec3 feet, List<Vec3> parts) {
+	private static @Nullable View viewOfOpening(ServerLevel level, FerriteCavePiece cave, Vec3 feet, List<Vec3> parts) {
 		Vec3 eyes = TeleportCommand.eyes(feet);
 		List<Vec3> visible = together(eyes, parts.stream().filter(part -> part.closerThan(eyes, WIDE) && TeleportCommand.isOpen(level, eyes, part)).toList());
 
@@ -96,32 +101,36 @@ final class CaveArrival {
 			return null;
 		}
 
-		Vec3 target = visible.stream().reduce(Vec3.ZERO, Vec3::add).scale(1.0 / visible.size());
-		Vec3 ahead = target.subtract(eyes).normalize();
-		Vec3 aside = ahead.cross(new Vec3(0.0, 1.0, 0.0)).normalize();
-		Vec3 up = aside.cross(ahead);
+		Vec3 target = middle(visible);
+		List<BlockHitResult> picture = look(level, eyes, target);
 		int seen = 0;
-		int hidden = 0;
 
-		for (int i = 0; i < 45; i++) {
-			Vec3 way = ahead.add(aside.scale(0.15 * (i % 9 - 4))).add(up.scale(0.18 * (i / 9 - 2))).normalize();
-			BlockHitResult hit = level.clip(new ClipContext(eyes, eyes.add(way.scale(WIDE)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, CollisionContext.empty()));
+		for (BlockHitResult hit : picture) {
 			// Petals are in the hole themselves.
 			BlockPos pos = cave.isHollow(hit.getBlockPos()) ? hit.getBlockPos() : hit.getBlockPos().relative(hit.getDirection());
 
-			if (hit.getType() == HitResult.Type.MISS) {
-				continue;
-			}
-
 			if (cave.isHollow(pos) && (hasRoof(level, pos) || isInGround(level, pos))) {
-				seen += hasRoof(level, pos) || level.getBlockState(hit.getBlockPos()).is(Ferrite.FERRITE) ? 2 : 1;
-			} else if (hit.getLocation().closerThan(eyes, 3.0)) {
-				hidden++;
+				seen += hasRoof(level, pos) || level.getBlockState(hit.getBlockPos()).is(Ferrite.FERRITE) ? 3 : 1;
 			}
 		}
 
-		double share = seen / 45.0;
-		return new View(feet, target, share, Math.min(PLENTY, share) - 0.5 * hidden / 45.0 - 0.02 * Math.abs(eyes.distanceTo(target) - OVERLOOK));
+		double share = (double) seen / RAYS;
+		return new View(feet, target, share, Math.min(PLENTY, share) - hidden(picture, eyes) - 0.02 * Math.abs(eyes.distanceTo(target) - OVERLOOK));
+	}
+
+	/** What somebody sees who looks there, other than the sky. */
+	private static List<BlockHitResult> look(ServerLevel level, Vec3 eyes, Vec3 target) {
+		Vec3 ahead = target.subtract(eyes).normalize();
+		Vec3 aside = ahead.cross(new Vec3(0.0, 1.0, 0.0)).normalize();
+		Vec3 up = aside.cross(ahead);
+		return IntStream.range(0, RAYS).mapToObj(i -> ahead.add(aside.scale(0.15 * (i % 9 - 4))).add(up.scale(0.18 * (i / 9 - 2))).normalize())
+				.map(way -> level.clip(new ClipContext(eyes, eyes.add(way.scale(WIDE)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, CollisionContext.empty())))
+				.filter(hit -> hit.getType() != HitResult.Type.MISS).toList();
+	}
+
+	/** How much of the picture is a trunk, a step or grass right in front of the eyes. */
+	private static double hidden(List<BlockHitResult> picture, Vec3 eyes) {
+		return (double) picture.stream().filter(hit -> hit.getLocation().closerThan(eyes, CLOSE)).count() / RAYS;
 	}
 
 	/** Most of these places that one sees at once. */
@@ -160,33 +169,31 @@ final class CaveArrival {
 		return state.isSolidRender() && !state.is(BlockTags.LOGS);
 	}
 
+	/** From where one sees all of it, and nothing big is in front of it. */
 	private static @Nullable Component standBesideSpike(ServerPlayer player, ServerLevel level, FerriteCavePiece cave, StructureStart start) {
 		BlockPos show = cave.show();
-		Vec3 spike = Vec3.atBottomCenterOf(show).add(0.0, 1.2, 0.0);
-		// Where high grass is in front of the eyes, and where a hill is.
-		Vec3 inTheGrass = null;
-		Vec3 behindTheHill = null;
+		List<BlockPos> spike = BlockPos.betweenClosedStream(show.offset(-2, -2, -2), show.offset(2, 5, 2)).map(BlockPos::immutable).filter(pos -> level.getBlockState(pos).is(Ferrite.THERMITE)
+				&& Direction.Plane.HORIZONTAL.stream().anyMatch(side -> !level.getBlockState(pos.relative(side)).isSolidRender())).toList();
+		View best = spike.isEmpty() ? null : around(show, FURTHEST).filter(pos -> pos.distSqr(show) >= 9.0).map(pos -> TeleportCommand.findGround(level, pos)).filter(Objects::nonNull)
+				.map(feet -> viewOfSpike(level, feet, spike)).filter(view -> view.share > 0.0).max(Comparator.comparingDouble(View::good)).orElse(null);
+		return best == null ? standAbove(player, level, cave, start) : stand(player, level, best.feet, best.target, start);
+	}
 
-		for (BlockPos place : around(show, FURTHEST).filter(pos -> pos.distSqr(show) >= 9.0).sorted(Comparator.comparingDouble(pos -> Math.abs(Math.sqrt(pos.distSqr(show)) - NEAR))).toList()) {
-			Vec3 feet = TeleportCommand.findGround(level, place);
+	private static View viewOfSpike(ServerLevel level, Vec3 feet, List<BlockPos> spike) {
+		Vec3 eyes = TeleportCommand.eyes(feet);
+		Vec3 target = middle(spike.stream().map(Vec3::atCenterOf).toList());
+		// Between blades of grass one still sees something.
+		double share = spike.stream().mapToDouble(pos -> isFirst(level, eyes, pos, ClipContext.Block.OUTLINE) ? 1.0 : isFirst(level, eyes, pos, ClipContext.Block.COLLIDER) ? 0.3 : 0.0).sum() / spike.size();
+		return new View(feet, target, share, share == 0.0 ? 0.0 : share - hidden(look(level, eyes, target), eyes) - 0.04 * Math.abs(eyes.distanceTo(target) - NEAR));
+	}
 
-			if (feet == null) {
-				continue;
-			}
+	/** Whether nothing of this kind is in front of this block. */
+	private static boolean isFirst(ServerLevel level, Vec3 eyes, BlockPos pos, ClipContext.Block kind) {
+		return level.clip(new ClipContext(eyes, Vec3.atCenterOf(pos), kind, ClipContext.Fluid.NONE, CollisionContext.empty())).getBlockPos().equals(pos);
+	}
 
-			Vec3 eyes = TeleportCommand.eyes(feet);
-			Vec3 front = spike.add(eyes.subtract(spike).normalize());
-			boolean isOpen = TeleportCommand.isOpen(level, eyes, front);
-
-			if (isOpen && isClear(level, eyes, front)) {
-				return stand(player, level, feet, spike, start);
-			}
-
-			inTheGrass = inTheGrass == null && isOpen ? feet : inTheGrass;
-			behindTheHill = behindTheHill == null ? feet : behindTheHill;
-		}
-
-		return behindTheHill == null ? null : stand(player, level, inTheGrass != null ? inTheGrass : behindTheHill, spike, start);
+	private static Vec3 middle(List<Vec3> places) {
+		return places.stream().reduce(Vec3.ZERO, Vec3::add).scale(1.0 / places.size());
 	}
 
 	private static @Nullable Component stand(ServerPlayer player, ServerLevel level, Vec3 feet, Vec3 target, StructureStart start) {
@@ -215,11 +222,6 @@ final class CaveArrival {
 	private static Stream<BlockPos> around(BlockPos middle, int distance) {
 		int side = 2 * distance + 1;
 		return IntStream.range(0, side * side).mapToObj(i -> middle.offset(i % side - distance, 0, i / side - distance));
-	}
-
-	/** Whether no high grass hides what one looks at. */
-	private static boolean isClear(ServerLevel level, Vec3 eyes, Vec3 front) {
-		return level.clip(new ClipContext(eyes, eyes.lerp(front, 0.7), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, CollisionContext.empty())).getType() == HitResult.Type.MISS;
 	}
 
 	/** Not over the opening or right at its edge. */

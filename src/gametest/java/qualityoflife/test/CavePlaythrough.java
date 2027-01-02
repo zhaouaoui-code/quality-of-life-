@@ -116,7 +116,7 @@ abstract class CavePlaythrough extends Playthrough {
 			return "The player is at " + feet + " and not at " + cave.show().toShortString();
 		}
 
-		boolean isInSight = sight > (cave.look() == CaveLook.OPENING ? 0.05 : 0.002) || cave.look() == CaveLook.HIDDEN;
+		boolean isInSight = sight > (cave.look() == CaveLook.OPENING ? 0.03 : 0.004) || cave.look() == CaveLook.HIDDEN;
 		return isInSight ? null : "From " + feet + " one doesn't see the " + cave.look() + " at " + cave.show().toShortString();
 	}
 
