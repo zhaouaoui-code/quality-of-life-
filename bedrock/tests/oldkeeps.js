@@ -8,6 +8,9 @@ export const M = "minecraft:";
 /** These go away on their own. */
 const PASSING = /fading_soul_fire|gremlin_glow|_roots/;
 
+/** Whether the version of the add-on that runs is the new one. */
+const isNew = () => ItemTypes.get(`${Q}coffee_berries`) !== undefined;
+
 /** Like in the harness, but the land is there a little longer before anything happens on it. */
 export const restartTest = (name, before, after, options) => twoParts(name, before, async (t, data) => {
     await t.wait(40);
@@ -73,6 +76,8 @@ restartTest("blocks in each of their states", async (t) => {
     for (const key of passing) delete before[key];
     const now = blocksBetween(t, [-39, -1, -39], [39, 7, 39]);
     for (const key of passing) delete now[key];
+    // For the old version there is nothing where the next chunk isn't loaded yet, so what lies at its edge can look away from there
+    if (!isNew()) for (const all of [before, now]) for (const key of Object.keys(all)) all[key] = all[key].replace(/(copper_wire|gunpowder_fuse)\[.*/, "$1");
     same(t, before, now, "blocks in the land");
     const saved = world.structureManager.get("old:states"), all = read("states");
     t.ok(saved, "the structure is gone");
@@ -300,8 +305,6 @@ function belongings(player) {
     for (const [slot, text] of Object.entries(chest ? contents(chest) : {})) all[`ender ${slot}`] = text;
     return all;
 }
-/** Whether the version of the add-on that runs is the new one. */
-const isNew = () => ItemTypes.get(`${Q}coffee_berries`) !== undefined;
 const speedOf = (name) => find(name).getComponent("minecraft:movement").currentValue;
 const BAGS = ["Bag1", "Bag2", "Bag3", "Bag4", "Bag5", "Bag6"], ALLOYS = ["swift", "fireproof", "leaping", "aether", "sea", "swift"];
 restartTest("what players have", async (t) => {

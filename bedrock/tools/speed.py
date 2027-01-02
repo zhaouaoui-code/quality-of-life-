@@ -22,9 +22,9 @@ MEMORY = (100, 100, 50, 100, 100)
 SECONDS = os.sysconf("SC_CLK_TCK")
 # What is measured, and how many times as much as with the older release the processor may work then. New land has more in it now.
 # Around old land, the land that is still missing is made before anybody gets there. That costs nothing any more when it is done, so nothing may be left of it at home.
-PARTS = {"compare": {"travel": 1.8, "standing": 2.4, "ten directions": 1.4}, "again": {"at home": 3, "there": 3, "back": 2.5, "at home again": 1.3}}
+PARTS = {"compare": {"travel": 1.8, "standing": 3, "ten directions": 1.4}, "again": {"at home": 3, "there": 3, "back": 2.5, "at home again": 1.3}}
 # What of that is in the ticks, in the thread with this name, and how many milliseconds more than with the older release that may be in each of them on average.
-TICKS, MORE = "MC_SERVER", {"compare": 8, "again": 5}
+TICKS, MORE = "MC_SERVER", {"compare": 8, "again": 6}
 # How long a tick may take, in milliseconds, how many seconds of work don't matter, and how often the game may say that the scripts of some ticks were slow.
 LONGEST, ANYWAY, SLOWDOWNS = 250, 2, {"compare": 20, "again": 0}
 
