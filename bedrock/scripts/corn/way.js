@@ -3,8 +3,8 @@ import { system, world } from "@minecraft/server";
 import { slowly, stayAt } from "../ferrite/growing.js";
 import { showMessage } from "../lib/bar.js";
 import { addWay, findGround } from "../lib/buildings.js";
-import { isSafe } from "../lib/room.js";
 import { visited } from "./growing.js";
+import { isFree } from "./lost.js";
 import { isMaze, recall, villagesAround } from "./villages.js";
 
 /** @typedef {import("@minecraft/server").Player} Player */
@@ -46,7 +46,7 @@ async function bring(player, others) {
             if (!player.isValid) return;
             const block = { x: Math.floor(maze.feet.x), y: maze.feet.y, z: Math.floor(maze.feet.z) }, place = `${block.x}, ${block.y}, ${block.z}`;
             // Somebody may have built something there
-            const feet = isSafe(overworld, block) ? maze.feet : findGround(overworld, block);
+            const feet = isFree(overworld, maze.feet) ? maze.feet : findGround(overworld, block);
             if (!feet) return say("blocked", place);
             player.teleport(feet, { dimension: overworld, facingLocation: maze.sight });
             player.clearVelocity();

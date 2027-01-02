@@ -21,8 +21,8 @@ export const isPlant = (type) => PLANTS.has(type);
 export const isLog = (type) => type.startsWith("minecraft:") && type.endsWith("_log") && !type.includes("stripped");
 /** @param {string} type */
 export const isLeaves = (type) => type.endsWith("_leaves") || type.endsWith("_leaves_flowered");
-/** What houses are made of, and how many columns of it are around one at least. There are fewer at lamps and wells. */
-const HOUSE = /:(oak|spruce|birch|cobblestone)_(planks|stairs)$|cobblestone$|stripped_|terracotta$|glass|_door$|:bed$/, MANY = 4;
+/** What houses are made of, and how many columns of it are around one at least. There are fewer at lamps and wells. Mossy cobblestone doesn't count, because boulders in old growth taigas are made of it. */
+const HOUSE = /:(oak|spruce|birch|cobblestone)_(planks|stairs)$|:cobblestone$|stripped_|terracotta$|glass|_door$|:bed$/, MANY = 4;
 /** So far below the other houses is none. In ravines lava and water make cobblestone. */
 const DEEP = 20;
 

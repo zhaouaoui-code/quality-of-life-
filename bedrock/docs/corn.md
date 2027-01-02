@@ -9,7 +9,7 @@ Beside about 3 of 4 villages of **plains** and **forests** (taiga, where the hou
 - There is more than one way to the middle. Jack o'lanterns stand in some of the dead ends.
 - 1 of 6 blocks of corn at the height of your eyes has **ears** on it. Each gives 1 corn, so there are about 40 in a whole maze. They don't grow back.
 - It stands on level ground at most 40 blocks from the nearest house, and never on a path, a field or anything that somebody has built. If there is no such place, the village has no maze. Villages in the snow, in deserts and in savannas never have one.
-- Villagers, iron golems and stray cats that get lost in a maze are brought back to its entrance after 2 minutes, when nobody is near. Those with a name tag stay where they are.
+- Villagers, iron golems and stray cats that get lost in a maze are brought back to its entrance after 2 minutes, when no player is near them or the entrance. If you have built something in front of it, they come out beside the maze. Those with a name tag stay where they are, and so do those within 3 blocks of something that you have built.
 - With cheats on, `/quality_of_life:cornmaze` (or `/cornmaze`) brings you to the entrance of the nearest one. This takes a few seconds, because the land has to be made first.
 
 ## What you make of it
@@ -25,7 +25,7 @@ Beside about 3 of 4 villages of **plains** and **forests** (taiga, where the hou
 | **Buttered Popcorn Bag** | Bake an unpopped buttered bag, or put butter on a popped one | 6 |
 
 - A buttered popcorn bag fills you up a little more than a baked potato.
-- When you have eaten a bag, you get the **empty bundle back**.
+- When you have eaten a bag, you get the **empty bundle back**. A dyed bundle comes back without its color.
 - Empty your bundle before you use it. At a crafting table you would get back what is in it, but **a crafter block destroys what is in the bundle**. Nothing can prevent that, so you get a warning in the chat when you put a full one in there.
 - Bags stack to 16. In a furnace one takes 10 seconds, in a smoker 5 and over a campfire 30.
 - Corn and kernels can also go into a composter.
@@ -51,5 +51,6 @@ The walls of a maze are made of **corn stalks**. Nobody walks through them, but 
 - The command is `/quality_of_life:cornmaze` or `/cornmaze`, because on Bedrock nothing can be added to `/teleport` and `/locate`.
 - A recipe of Bedrock can't ask for an empty bundle. So if you put a full one between the kernels at a crafting table, you get the bag, and everything that was in the bundle comes back into your inventory, or to your feet if that is full. A crafter block takes a full bundle as well, see above.
 - An unpopped popcorn bag doesn't fit into a bundle. The other bags do.
-- Lost villagers, golems and cats are only brought out of a maze on Bedrock.
+- Lost villagers, golems and cats walk out of a maze by themselves in Java. On Bedrock they are put in front of its entrance after 2 minutes, see above. This goes for golems that you have built as well, if they have no name tag.
+- Dispensers can't put bone meal on corn.
 - In creative mode one bone meal makes corn ripe at once, as for all plants on Bedrock.
