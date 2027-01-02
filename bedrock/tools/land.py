@@ -171,9 +171,10 @@ def boxes(data):
     while at < len(data):
         size, = struct.unpack_from("<H", data, at + 1)
         found, at = skip(data, at + 3 + size, 10)
-        # Items that can be put down also say which block that gives, and that is so for the hammer since 1.12.0
+        # The game writes down that something isn't worn once it has read the item
         for item in found.get("Items", []):
-            item.pop("Block", None)
+            if item.get("tag") == {"Damage": "00000000"}:
+                del item["tag"]
         # Those that nobody has opened yet only know what they will have
         if inside := {key: value for key, value in found.items() if key in ("Items", "LootTable", "LootTableSeed")}:
             all[tuple(struct.unpack("<i", bytes.fromhex(found[axis]))[0] for axis in "xyz")] = f"{found['id']} {inside}"

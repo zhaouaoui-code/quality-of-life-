@@ -20,9 +20,9 @@ WATCHDOG = {"script-watchdog-hang-threshold": 10000, "script-watchdog-spike-thre
 MEMORY = (100, 100, 50, 100, 100)
 SECONDS = os.sysconf("SC_CLK_TCK")
 # What is measured, and how many times as much as with the older release the processor may work then. New land has more in it now, and old land should cost next to nothing.
-PARTS = {"compare": {"travel": 2, "standing": 3, "ten directions": 3}, "again": {"at home": 1.5, "there": 1.5, "back": 1.3}}
-# How long a tick may take, in milliseconds. And how many seconds of work don't matter, and how often the game may warn that scripts are slow.
-LONGEST, ANYWAY, WARNINGS = 250, 2, {"compare": 20, "again": 0}
+PARTS = {"compare": {"travel": 1.8, "standing": 2.4, "ten directions": 1.4}, "again": {"at home": 1.5, "there": 1.5, "back": 1.3}}
+# How long a tick may take, in milliseconds, how many seconds of work don't matter, and how often the game may say that the scripts of some ticks were slow.
+LONGEST, ANYWAY, SLOWDOWNS = 250, 2, {"compare": 20, "again": 0}
 
 
 def worked(process):
@@ -86,18 +86,21 @@ def show_parts(server, part):
         file.unlink()
 
 
-def too_slow(which, lines, kind):
-    """What the new version may not do, in the lines of one run: take long for a tick, be warned of by the game, or make mistakes."""
-    wrong = []
-    for line in lines:
+def too_slow(runs):
+    """In which parts the new version is slow, in the lines of each time that it ran. The machine can be busy with something else once, so only what is slow every time counts."""
+    times = {}
+    for line in (line for lines in runs for line in lines):
         if found := re.search(r"SPEED ([a-z ]+) (\{.*\})", line):
-            part, times = found.group(1), json.loads(found.group(2))
-            if times["longest"][0] > LONGEST or times["seconds"] > times["ticks"] / 20 * 1.02:
-                wrong.append(f"{which}, {part}: {times['ticks']} ticks took {times['seconds']} seconds, the longest one {times['longest'][0]} ms")
-    warnings = [line for line in lines if "[Watchdog]" in line]
-    if len(warnings) > WARNINGS[kind]:
-        wrong.append(f"{which}: {len(warnings)} warnings, such as {warnings[0]}")
-    return wrong + [f"{which}: {line}" for line in lines if "FAIL" in line or "[TEST]" not in line and "[Watchdog]" not in line and bedrock.BAD.search(line) and not bedrock.IGNORED.search(line)]
+            times.setdefault(found.group(1), []).append(json.loads(found.group(2)))
+    return [f"{part}: {took[0]['ticks']} ticks took {min(one['seconds'] for one in took)} seconds, and the longest one {min(one['longest'][0] for one in took)} ms" for part, took in times.items()
+            if min(one["seconds"] for one in took) > took[0]["ticks"] / 20 * 1.02 or min(one["longest"][0] for one in took) > LONGEST]
+
+
+def mistakes(lines, kind):
+    """What the new version says that it should not say: that it is slow, or anything else that is wrong."""
+    slow = [line for line in lines if "[Watchdog]" in line and "Slowdown" in line]
+    wrong = [f"{len(slow)} times scripts were slow, first {slow[0]}"] if len(slow) > SLOWDOWNS[kind] else []
+    return wrong + [line for line in lines if line not in slow and ("FAIL" in line or "[Watchdog]" in line or "[TEST]" not in line and bedrock.BAD.search(line) and not bedrock.IGNORED.search(line))]
 
 
 def too_much_work(results, kind):
@@ -120,7 +123,7 @@ def run(server, commit):
     addons = {"old": oldworld.build_release(commit, work), "new": oldworld.build(oldworld.ROOT, work / "new")}
     file = server / "server.properties"
     text = re.sub(r"(?m)^script-watchdog.*\n", "", file.read_text())
-    kind, wrong, lines, results, players = bedrock.asked_for("speed"), [], [], [], oldworld.Players()
+    kind, wrong, lines, results, runs, players = bedrock.asked_for("speed"), [], [], [], [], oldworld.Players()
     if kind == "again":
         lists = oldworld.put_in(server, addons["old"])
         oldworld.put_tests(server, lists)
@@ -141,7 +144,12 @@ def run(server, commit):
         lines += said
         results.append((which if not profiled else "new with the profiler", took))
         # The profiler makes everything slower
-        wrong += too_slow(which, said, kind) if which == "new" and not profiled else [f"{which}: {line}" for line in said if "FAIL" in line]
+        if which == "new" and not profiled:
+            runs.append(said)
+            # Half of the memory is only a question
+            wrong += [f"{i + 1}, {which}: {line}" for line in mistakes(said, kind) if "High memory" not in line or MEMORY[i] == max(MEMORY)]
+        else:
+            wrong += [f"{i + 1}, {which}: {line}" for line in said if "FAIL" in line]
         # The game warns in every tick while the scripts of the last ticks took 10 ms or more on average, and about a single tick of 100 ms
         slow, part = {}, "start"
         for line in said:
@@ -159,4 +167,4 @@ def run(server, commit):
                 print(which, line.split("SPEED", 1)[1])
     for which, took in results:
         print("SPEED", which, took)
-    return wrong + too_much_work(results, kind), lines
+    return wrong + too_slow(runs) + too_much_work(results, kind), lines

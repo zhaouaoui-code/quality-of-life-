@@ -155,6 +155,8 @@ test("a cafe gets ready when somebody comes", async (t) => {
     // A tree that grew into it, and one beside it
     for (const [x, y, z] of [[2, 1, 1], [1, 4, 0], [3, 3, 4], [-4, 2, 0], [5, 3, 5]]) t.set(x, y, z, x % 2 ? "minecraft:acacia_leaves" : "minecraft:oak_leaves", { persistent_bit: true });
     for (const [x, y, z] of [[6, 2, 0], [0, 6, 0]]) t.set(x, y, z, "minecraft:acacia_leaves", { persistent_bit: true });
+    t.set(1, 2, 1, "minecraft:acacia_log", { pillar_axis: "x" });
+    t.set(6, 3, 0, "minecraft:acacia_log", { pillar_axis: "x" });
     await t.until(() => t.block(-1, 0, 2).isAir, 100, "it gets ready");
     const [barista, ...others] = t.entities(BARISTA);
     t.log("barista", short(t.relative(barista.location)), barista.getRotation());
@@ -164,7 +166,8 @@ test("a cafe gets ready when somebody comes", async (t) => {
     t.near(barista.getRotation().y, 0, 1, "it looks out of the window");
     t.ok(!isOf(barista, "villager") && isOf(barista, "barista"), "its families");
     t.equal(t.count(-4, 0, -3, 5, 5, 5, "minecraft:acacia_leaves") + t.count(-4, 0, -3, 5, 5, 5, "minecraft:oak_leaves"), 0, "leaves in the cafe");
-    t.ok(!t.block(6, 2, 0).isAir && !t.block(0, 6, 0).isAir, "the leaves around it are gone");
+    t.equal(t.count(-4, 0, -3, 5, 5, 5, "minecraft:acacia_log"), 0, "branches in the cafe");
+    t.ok(!t.block(6, 2, 0).isAir && !t.block(6, 3, 0).isAir && !t.block(0, 6, 0).isAir, "the tree around it is gone");
     await t.wait(300);
     t.equal(t.entities(BARISTA).length, 1, "baristas later");
 });

@@ -15,7 +15,8 @@ const WAYS = ["south", "west", "north", "east"];
 const WEST = -3, EAST = 6, NORTH = -5, SOUTH = 3, UP = 5;
 /** Trees that stand this close can reach into it. They grow after the building is there. */
 const TREES = 8;
-const LEAVES = ["minecraft:acacia_leaves", "minecraft:oak_leaves", "quality_of_life:coffee_leaves"];
+/** What can grow into it. An acacia also has branches that go to the side. The logs of coffee trees belong to the building. */
+const GROWN = ["minecraft:acacia_leaves", "minecraft:oak_leaves", "quality_of_life:coffee_leaves", "minecraft:acacia_log", "minecraft:oak_log"];
 
 /** @param {Block} post */
 export function open(post) {
@@ -29,7 +30,7 @@ export function open(post) {
     // First of all, so that there can never be a second barista
     post.setType("minecraft:air");
     const building = new BlockVolume(at(WEST, 0, NORTH), at(EAST, UP, SOUTH));
-    dimension.fillBlocks(building, "minecraft:air", { blockFilter: { includeTypes: LEAVES } });
+    dimension.fillBlocks(building, "minecraft:air", { blockFilter: { includeTypes: GROWN } });
     for (const place of dimension.getBlocks(building, { includeTypes: [PAN] }).getBlockLocationIterator()) {
         const pan = dimension.getBlock(place);
         if (pan) wake(pan);

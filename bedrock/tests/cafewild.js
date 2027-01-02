@@ -94,7 +94,7 @@ test("cafes in savannas", async (t) => {
             for (const [type, n] of Object.entries(WHOLE)) t.equal(count([type]), n, `${type} of ${name}`);
             t.ok(floor >= 63, `the floor of ${name} is at ${floor}`);
             t.equal(count([...LEAVES, "minecraft:water", "minecraft:flowing_water"]), 0, `leaves and water in ${name}`);
-            t.equal(inBox(at(-3, 0, -2), at(3, 5, 3), ["minecraft:acacia_log", "minecraft:oak_log"]).length, 0, `trunks in ${name}`);
+            t.equal(inBox(at(-3, 0, -2), at(3, 5, 3), ["minecraft:acacia_log", "minecraft:oak_log"]).length, 0, `trunks and branches in ${name}`);
             // Nothing hollow below it
             for (let a = -3; a <= 3; a++) for (let b = -2; b <= 5; b++) for (const down of [-1, -4]) t.ok(!cafe.block(a, down, b).isAir && !cafe.block(a, down, b).isLiquid, `a hole below ${name}`);
             // In front of the window and the door
