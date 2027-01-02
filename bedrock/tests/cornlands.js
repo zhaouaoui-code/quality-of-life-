@@ -104,6 +104,35 @@ test("corn mazes beside villages", async (t) => {
     t.ok(grown.length >= villages / 2, `only ${grown.length} of ${villages} villages have one`);
 }, { ticks: 20 * 60 * 25, alone: true });
 
+test("boulders of old growth taigas are no village", async (t) => {
+    const land = ["mega_taiga", "redwood_taiga_mutated"].map((name) => `minecraft:${name}`), found = new Map(), wrong = [];
+    const biomeNear = (at, biome, size) => overworld().calculateClosestBiomeFromSeed({ ...at, y: 64 }, biome, { boundingSize: { x: size, y: 128, z: size } });
+    // Places for villages that lie in such land, where the game builds none
+    for (let ring = 0; ring < 12 && found.size < 3; ring++) for (let a = -ring; a <= ring; a++) for (let c = -ring; c <= ring && found.size < 3; c++) {
+        if (Math.max(Math.abs(a), Math.abs(c)) !== ring) continue;
+        for (const biome of land) {
+            const near = biomeNear({ x: a * 2048, z: c * 2048 }, biome, 2048);
+            await t.wait(1);
+            if (!near) continue;
+            for (const [x, z] of (await ask(t, "villages", { from: { x: near.x, z: near.z }, far: 700 })).places) {
+                const at = biomeNear({ x: x + 8, z: z + 8 }, biome, 64);
+                if (at && Math.hypot(at.x - x - 8, at.z - z - 8) < 9) found.set(`${x} ${z}`, { x, z });
+            }
+        }
+    }
+    for (const place of found.values()) {
+        const [from, to] = corner(place), look = async (dimension) => ({
+            biome: dimension.getBiome({ x: place.x + 8, y: dimension.getTopmostBlock({ x: place.x + 8, z: place.z + 8 })?.y ?? 64, z: place.z + 8 }).id,
+            mossy: (await find(from, to, ["minecraft:mossy_cobblestone"])).size, houses: (await find(from, to, HOUSES)).size,
+        });
+        const { biome, mossy, houses } = await visit(t, place, HALF, look), { why } = await ask(t, "why", { place }), { maze } = await ask(t, "visit", { place });
+        t.log(place, biome, mossy, "blocks of boulders and", houses, "of houses", why, maze);
+        if (houses < 50 && (maze || why.houses)) wrong.push(`${why.houses} columns of houses at ${place.x} ${place.z}${maze ? " and a maze" : ""}`);
+    }
+    t.log(found.size, "places in old growth taigas");
+    t.equal(wrong.join("; "), "", "what is wrong");
+}, { ticks: 20 * 60 * 5, alone: true });
+
 test("the command brings somebody to the entrance of a corn maze", async (t) => {
     const player = t.player(0, 250, 0, { mode: GameMode.Creative });
     for (const [x, z] of [[300, 300], [-1900, 1700]]) {
@@ -132,21 +161,21 @@ const grownAt = (place) => {
     return [...overworld().getBlocks(new BlockVolume({ ...a, y: LOW }, { ...b, y: TOP }), { includeTypes: [STALKS] }, true).getBlockLocationIterator()].length;
 };
 
-test("a corn maze grows by itself, and only one, when two players come from two sides", async (t) => {
+/** How far away the players start, how near they come, and how far a horse gets in a tick. */
+const START = 470, END = 60, RIDE = 0.6;
+
+test("a corn maze grows by itself, and only one, when two players ride there from two sides", async (t) => {
     let maze, place;
     for (let n = 0; n < 6 && !maze; n++) {
         place = places.shift();
-        const players = [-1, 1].map((side) => {
-            const player = t.player(0, 0, 0, { mode: GameMode.Creative });
-            player.teleport({ x: place.x + side * 300, y: 200, z: place.z }, { dimension: overworld() });
-            return player;
-        });
-        const start = system.currentTick;
+        const sides = [-1, 1], start = system.currentTick, farNow = () => Math.max(END, START - (system.currentTick - start) * RIDE);
+        const players = sides.map(() => t.player(0, 0, 0, { mode: GameMode.Creative })), ride = () => players.forEach((player, i) => player.teleport({ x: place.x + sides[i] * farNow(), y: 200, z: place.z }, { dimension: overworld() }));
         for (maze = undefined; maze === undefined || maze?.plan;) {
+            ride();
             await t.wait(10);
             ({ maze } = await ask(t, "recall", { place }));
         }
-        t.log(place, maze, "is done", system.currentTick - start, "ticks after somebody came near");
+        t.log(place, maze, "is done", system.currentTick - start, "ticks after two players rode off", START, "blocks away. Now they are", Math.round(farNow()), "blocks away");
         for (const player of players) player.disconnect();
         await t.wait(20);
     }

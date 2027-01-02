@@ -1,5 +1,6 @@
-import { Direction, EnchantmentType, GameMode, ItemStack, system, world } from "@minecraft/server";
+import { BlockPermutation, BlockVolume, Direction, EnchantmentType, GameMode, ItemStack, system, world } from "@minecraft/server";
 import { ask, barrelOf, dump, inspect, wrongLoot } from "./cornland.js";
+import { visit } from "./ferriteland.js";
 import { restartTest, test } from "./harness.js";
 
 const Q = "quality_of_life:", M = "minecraft:";
@@ -452,6 +453,23 @@ test("how much corn a plant gives", async (t) => {
     t.ok(got["fortune 3"] > got["silk_touch 1"], "Fortune gives more");
 }, { ticks: 2500 });
 
+test("dispensers can't put bone meal on corn", async (t) => {
+    for (const [x, type] of [[-2, CROP], [2, "minecraft:wheat"]]) {
+        t.set(x, -1, 0, "minecraft:farmland", { moisturized_amount: 7 });
+        t.set(x, 0, 0, type);
+        t.set(x, 0, 1, "minecraft:dispenser", { facing_direction: 2 });
+        container(t.block(x, 0, 1)).setItem(0, new ItemStack("minecraft:bone_meal", 5));
+    }
+    for (let n = 0; n < 3; n++) for (const type of ["redstone_block", "air"]) {
+        for (const x of [-2, 2]) t.set(x, 0, 2, M + type);
+        await t.wait(8);
+    }
+    const left = [-2, 2].map((x) => container(t.block(x, 0, 1)).getItem(0)?.amount);
+    t.log("corn", plant(t, -2, 0), "wheat", t.block(2, 0, 0).permutation.getState("growth"), "bone meal that is left", left, "on the ground", lying(t));
+    t.equal(plant(t, -2, 0), "0 air", "the corn");
+    t.ok(t.block(2, 0, 0).permutation.getState("growth") > 0, "wheat grows");
+});
+
 test("bees with nectar help corn to grow", async (t) => {
     for (const x of [0, 6]) {
         field(t, x, 0);
@@ -802,3 +820,97 @@ test("villagers near a corn maze", async (t) => {
     t.log("how many of 6 were in the maze every 5 seconds", counts, all.map((one) => (one.isValid ? `${one.typeId} ${JSON.stringify(t.relative(one.location))}` : "gone")));
     t.ok(all.slice(0, 5).every((one) => one.isValid), "somebody is gone");
 }, { ticks: 6000 });
+
+const HALF = 96, FLAT = -60;
+/** How many places for villages were used already. */
+let villages = 0;
+/** Level land where the game would put a village, far from all other tests. Nothing marks flat land as new, so that is done here. Then something is built there. */
+async function villageLand(t, builds) {
+    const { places } = await ask(t, "villages", { from: { x: 0, z: -4000 }, far: 2500 }), [x, z] = places[villages++], dimension = t.dimension;
+    await visit(t, { x, z }, HALF, async () => {
+        const mark = BlockPermutation.resolve("minecraft:bedrock", { infiniburn_bit: true });
+        for (let a = 0; a < 2 * HALF; a += 16) for (let c = 0; c < 2 * HALF; c += 16) dimension.getBlock({ x: x - HALF + a + 8, y: -64, z: z - HALF + c + 8 }).setPermutation(mark);
+        builds((a, b, c, d, e, f, type) => dimension.fillBlocks(new BlockVolume({ x: x + a, y: FLAT + b, z: z + c }, { x: x + d, y: FLAT + e, z: z + f }), type));
+    });
+    return { x, z };
+}
+const boulders = (fill, all) => { for (const x of all) for (const z of [-72, -24, 24, 72]) fill(x - 1, 0, z - 1, x + 1, 1, z + 1, "minecraft:mossy_cobblestone"); };
+const houses = (fill) => { for (const x of [0, 10, 20]) fill(x, 0, 0, x + 6, 4, 6, "minecraft:oak_planks"); };
+
+test("boulders of mossy cobblestone are no village", async (t) => {
+    const wild = await villageLand(t, (fill) => boulders(fill, [-72, -24, 24, 72])), none = (await ask(t, "why", { place: wild })).why, { maze } = await ask(t, "visit", { place: wild });
+    t.log("land with 16 boulders", none, maze);
+    const village = await villageLand(t, (fill) => { boulders(fill, [-72, -24]); houses(fill); }), some = (await ask(t, "why", { place: village })).why, { maze: beside } = await ask(t, "visit", { place: village });
+    t.log("land with 3 houses and 8 boulders", some, beside);
+    t.equal(none.houses, 0, "columns of houses in land with boulders");
+    t.equal(maze, null, "the maze in land with boulders");
+    t.equal(some.houses, 147, "columns of houses beside boulders");
+    const { feet, sight } = beside, far = { x: Math.max(village.x - feet.x, 0, feet.x - village.x - 27), z: Math.max(village.z - feet.z, 0, feet.z - village.z - 7) };
+    t.ok(Math.hypot(far.x, far.z) <= 40, `the nearest house is ${Math.hypot(far.x, far.z)} blocks from the entrance`);
+    t.ok((feet.x - sight.x) * (village.x + 13 - feet.x) + (feet.z - sight.z) * (village.z + 3 - feet.z) > 0, "the entrance looks away from the houses");
+}, { ticks: 6000, alone: true });
+
+test("nobody who was lost in a corn maze comes out in a wall, in lava or in front of a player", async (t) => {
+    world.gameRules.doFireTick = false;
+    const place = await villageLand(t, houses), { maze } = await ask(t, "visit", { place }), { feet, middle, sight } = maze, { dimension } = t;
+    const blockAt = (x, y, z) => dimension.getBlock({ x: Math.floor(x), y: Math.floor(y), z: Math.floor(z) }), isFree = (x, z, high) => Array.from({ length: high }, (_, up) => blockAt(x, feet.y + up, z).isAir).every(Boolean);
+    const away = (at) => Math.hypot(at.x - feet.x, at.z - feet.z), apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), isInside = ({ location }) => Math.abs(location.x - middle.x - 0.5) < 12.5 && Math.abs(location.z - middle.z - 0.5) < 12.5;
+    const fill = (from, [a, b, c, d, e, f], type) => dimension.fillBlocks(new BlockVolume({ x: Math.floor(from.x) + a, y: from.y + b, z: Math.floor(from.z) + c }, { x: Math.floor(from.x) + d, y: from.y + e, z: Math.floor(from.z) + f }), type);
+    const out = { x: Math.sign(Math.round(feet.x - sight.x)), z: Math.sign(Math.round(feet.z - sight.z)) };
+    await visit(t, middle, 48, async () => {
+        // The middles of all free cells, 2 x 2 blocks each, the farthest first
+        const cells = [];
+        for (let i = 0; i < 8; i++) for (let k = 0; k < 8; k++) {
+            const at = { x: middle.x + 3 * i - 10, y: feet.y, z: middle.z + 3 * k - 10 };
+            if ([-1, 0].every((a) => [-1, 0].every((c) => isFree(at.x + a, at.z + c, 3)))) cells.push(at);
+        }
+        cells.sort((a, b) => away(b) - away(a));
+        const first = cells[0], second = cells.find((at) => apart(at, first) > 15), [third, fourth] = cells.filter((at) => away(at) > 14 && apart(at, first) > 13 && apart(at, second) > 13);
+        const stay = (type, at) => {
+            const one = dimension.spawnEntity(M + type, at);
+            one.addEffect("slowness", 20000, { amplifier: 255 });
+            return one;
+        };
+        const lost = { "behind a wall": stay("villager_v2", first), "a golem behind a wall": stay("iron_golem", third), "a cat behind a wall": stay("cat", fourth), "behind lava": stay("villager_v2", second) };
+        const full = Object.fromEntries(Object.entries(lost).map(([name, one]) => [name, t.health(one)])), at = (one) => (one.isValid ? { x: +(one.location.x - feet.x).toFixed(2), y: +(one.location.y - feet.y).toFixed(2), z: +(one.location.z - feet.z).toFixed(2) } : "gone");
+        // Nobody is brought out as long as somebody is beside him, so two of them wait for what comes later
+        const [watcher, ...others] = [{ x: feet.x + out.x * 6, y: feet.y, z: feet.z + out.z * 6 }, first, second].map((place) => {
+            const player = t.player(0, 0, 0, { mode: GameMode.Creative });
+            player.teleport(place, { dimension });
+            return player;
+        }), leave = (player) => player.teleport({ x: middle.x + 40, y: feet.y, z: middle.z + 40 }, { dimension }), wrong = [];
+        await t.wait(2800);
+        t.log("with a player in front of the entrance", Object.entries(lost).map(([name, one]) => [name, isInside(one), at(one)]));
+        for (const [name, one] of Object.entries(lost)) if (!isInside(one)) wrong.push(`${name}: came out in front of a player`);
+        /** Whether those who come out now are well a few seconds later. */
+        const look = async (names) => {
+            await t.until(() => names.every((name) => !lost[name].isValid || !isInside(lost[name])), 600, `all are out: ${names.map((name) => JSON.stringify(at(lost[name])))}`).catch((error) => wrong.push(error.message));
+            const places = names.map((name) => at(lost[name]));
+            await t.wait(80);
+            for (const [i, name] of names.entries()) {
+                const one = lost[name], health = one.isValid ? t.health(one) : 0, blocks = one.isValid ? [0.1, 0.9, 1.6].map((up) => blockAt(one.location.x, one.location.y + up, one.location.z).typeId) : [];
+                t.log(name, "came out at", places[i], "and is at", at(one), "health", health, "of", full[name], "in", blocks);
+                if (health < full[name] || blocks.some((type) => type !== "minecraft:air")) wrong.push(`${name}: has ${health} of ${full[name]} health in ${blocks.join()}`);
+            }
+        };
+        fill(feet, [-2, 0, -2, 2, 4, 2], "minecraft:stone");
+        leave(watcher);
+        leave(others[0]);
+        await look(Object.keys(lost).slice(0, 3));
+        fill(feet, [-2, 0, -2, 2, 4, 2], "minecraft:air");
+        fill(feet, [-1, -3, -1, 1, -1, 1], "minecraft:lava");
+        leave(others[1]);
+        await look(["behind lava"]);
+        // Somebody who comes by command stands on two blocks there, and only one of them is taken
+        fill(feet, [-1, -3, -1, 1, -1, 1], "minecraft:dirt");
+        const beside = { x: feet.x - (Number.isInteger(feet.x) ? 1 : 0), y: feet.y, z: feet.z - (Number.isInteger(feet.z) ? 1 : 0) };
+        fill(beside, [0, 0, 0, 0, 2, 0], "minecraft:stone");
+        watcher.runCommand("cornmaze");
+        await t.until(() => away(watcher.location) < 9, 2400, "the command brings somebody there");
+        await t.wait(5);
+        const { x, z } = watcher.location, touched = [-0.29, 0.29].flatMap((a) => [-0.29, 0.29].map((c) => blockAt(x + a, feet.y + 1, z + c).typeId));
+        t.log("the command beside a wall", at(watcher), touched);
+        if (touched.some((type) => type !== "minecraft:air")) wrong.push(`the command brings somebody into ${touched.join()}`);
+        t.equal(wrong.join("; "), "", "what is wrong");
+    });
+}, { ticks: 9000, alone: true });

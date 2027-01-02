@@ -40,8 +40,8 @@ export const VILLAGE = ["oak_planks", "spruce_planks", "birch_planks", "oak_stai
     "cauldron", "bookshelf", "trapdoor", "spruce_trapdoor", "ladder", "white_wool", "yellow_wool", "wheat", "potatoes", "carrots", "beetroot", "pumpkin_stem", "melon_stem", "campfire", "oak_pressure_plate", "crafting_table", "flower_pot", "white_carpet", "yellow_carpet", "green_carpet", "standing_banner"].map((name) => M + name);
 /** The game doesn't accept any others, and doesn't say which ones it has before the world is there. */
 const real = (types) => types.filter((type) => BlockTypes.get(type));
-/** Of these are houses, and nothing else. */
-export const HOUSES = VILLAGE.filter((type) => /planks|terracotta|cobblestone$|stripped/.test(type));
+/** Of these are houses, and nothing else. Boulders are of mossy cobblestone. */
+export const HOUSES = VILLAGE.filter((type) => /planks|terracotta|:cobblestone$|stripped/.test(type));
 
 /** All such blocks in a box, by their places. @param {import("@minecraft/server").Vector3} from @param {import("@minecraft/server").Vector3} to @param {string[]} types */
 export async function find(from, to, types) {
