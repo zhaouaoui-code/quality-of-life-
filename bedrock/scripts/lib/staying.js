@@ -14,7 +14,7 @@ const PATIENCE = 2400, STUCK = 200;
 /** How many pieces of land there are at the same time: one that is worked on, and the next one, so that its land is there already. One more is only for what somebody needs before those. */
 const MOST = 2;
 /** The next one leaves room for so many chunks, for a player who waits. */
-const FREE = 64;
+const FREE = 36;
 /** After how many steps of a long job it looks whether anybody still needs it. */
 const OFTEN = 256;
 /** What a turn ends with that nobody needs any more. */

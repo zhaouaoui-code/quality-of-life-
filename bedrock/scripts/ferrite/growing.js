@@ -28,6 +28,8 @@ const DOWN = 52, UP = 12;
 const BOTTOM = -60, TOP = 319;
 /** Nothing appears in front of somebody. What is farther away than that nobody notices. */
 const SIGHT = 256;
+/** What one sees of a cave can be so much nearer than its middle. */
+const WIDE = 48;
 /** And never so near to somebody that he could fall into it or get stuck. */
 const IN_THE_WAY = 5;
 
@@ -163,10 +165,10 @@ async function look() {
     for (;;) {
         waiting = waiting.filter((place) => !isCave(recall(place)));
         /** @type {(Place & {soon?: number})[]} */
-        const places = [...waiting, ...await slowly(placesToCome(placesAround, NEAR, SIGHT))], place = places.find(isLeft);
+        const places = [...waiting, ...await slowly(placesToCome(placesAround, NEAR, SIGHT + WIDE))], place = places.find(isLeft);
         if (!place) return;
         // Those that were half done don't wait for anybody
-        const isNeeded = () => place.soon === undefined || isOnTheWay(place, NEAR, SIGHT);
+        const isNeeded = () => place.soon === undefined || isOnTheWay(place, NEAR, SIGHT + WIDE);
         if (await visited(place, place.soon ?? 0, isNeeded) === undefined && isNeeded()) again.set(keyOf(place), system.currentTick + (ready?.key === keyOf(place) ? SOON : LATER));
     }
 }

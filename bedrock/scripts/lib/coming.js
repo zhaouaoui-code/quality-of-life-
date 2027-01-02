@@ -10,8 +10,10 @@ import { distance, dot, minus } from "./vectors.js";
 const WALK = 0.2, FAST = 0.35, FASTEST = 4;
 /** How far ahead it looks then, and how often it looks where somebody is, both in ticks. */
 const AHEAD = 750, OFTEN = 20;
+/** How much longer what is right behind somebody can wait who walks. */
+const BEHIND = 3;
 /** What he passes without seeing it can wait until he comes back or stops, unless it is only so much farther away from his way, in blocks. */
-const BESIDE = 96;
+const BESIDE = 48;
 /** Somebody who is so near hears or notices it, wherever he looks. */
 const TOO_NEAR = 12;
 /** What is farther away from the middle of what he sees than this isn't on his screen: about 75 degrees. */
@@ -38,12 +40,13 @@ function travelers() {
 const spots = (fastest = Infinity) => travelers().filter(({ way }) => Math.hypot(way.x, way.z) <= fastest).flatMap(({ x, z, way }) =>
     (Math.hypot(way.x, way.z) > FAST ? [0, AHEAD / 2, AHEAD] : [0]).map((ticks) => ({ from: { x: x + way.x * ticks, z: z + way.z * ticks }, x, z, way })));
 
-/** In how many ticks somebody sees what is at a place. Who walks may go there from now on, and who is fast goes straight on. Never if he only passes it then. @param {Place} place @param {ReturnType<typeof spots>[number]} spot @param {number} sight from how far away one sees it */
+/** In how many ticks somebody sees what is at a place. Who walks may turn round and go there, but what is behind him can wait much longer. Who is fast goes straight on, and never sees what he only passes. @param {Place} place @param {ReturnType<typeof spots>[number]} spot @param {number} sight from how far away one sees it */
 function soonAt(place, { x, z, way }, sight) {
     const far = { x: place.x - x, z: place.z - z }, away = Math.hypot(far.x, far.z), speed = Math.hypot(way.x, way.z);
     if (away <= sight) return 0;
-    if (speed <= FAST) return (away - sight) / WALK;
-    const ahead = (far.x * way.x + far.z * way.z) / speed, beside = Math.sqrt(Math.max(0, away ** 2 - ahead ** 2));
+    const along = far.x * way.x + far.z * way.z;
+    if (speed <= FAST) return (away - sight) / WALK * (1 + BEHIND * (1 - along / away / Math.max(speed, WALK)) / 2);
+    const ahead = along / speed, beside = Math.sqrt(Math.max(0, away ** 2 - ahead ** 2));
     if (ahead < 0 || beside > sight + BESIDE) return Infinity;
     return beside < sight ? (ahead - Math.sqrt(sight ** 2 - beside ** 2)) / speed : ahead / speed + (beside - sight) / WALK;
 }

@@ -65,11 +65,12 @@ test("a cave is there before somebody who comes there can see it", async (t) => 
     t.equal(late.join("; "), "", "who was there too soon");
 }, { ticks: 20 * 60 * 6, alone: true });
 
-/** Whether somebody sees a place who looks at another one, but only to that side and neither up nor down. @param {import("@minecraft/server").Vector3} eyes */
+/** Whether somebody sees the sign of a cave at a place who looks at another one, but only to that side and neither up nor down. @param {import("@minecraft/server").Vector3} eyes */
 function shows(dimension, eyes, looks, place) {
     const way = { x: place.x - eyes.x, y: place.y - eyes.y, z: place.z - eyes.z }, ahead = { x: looks.x - eyes.x, z: looks.z - eyes.z }, far = Math.hypot(way.x, way.y, way.z);
     const isAhead = (way.x * ahead.x + way.z * ahead.z) / Math.hypot(ahead.x, ahead.z) > 0.25 * far;
-    return isAhead && !dimension.getBlockFromRay(eyes, { x: way.x / far, y: way.y / far, z: way.z / far }, { maxDistance: Math.abs(way.x) + Math.abs(way.y) + Math.abs(way.z) - 3, includePassableBlocks: false });
+    const hit = dimension.getBlockFromRay(eyes, { x: way.x / far, y: way.y / far, z: way.z / far }, { maxDistance: Math.abs(way.x) + Math.abs(way.y) + Math.abs(way.z), includePassableBlocks: false });
+    return isAhead && (!hit || hit.block.typeId.startsWith("quality_of_life:"));
 }
 
 test("nobody sees a cave appear who looks there all the time", async (t) => {

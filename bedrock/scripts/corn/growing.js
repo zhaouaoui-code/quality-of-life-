@@ -26,6 +26,8 @@ const HALF = 96;
 const LATER = 1200;
 /** No maze appears where somebody sees it. What is farther away than that nobody notices. */
 const SIGHT = 256;
+/** A maze can be so much nearer than the start of its village. */
+const WIDE = 64;
 /** A maze should not appear in front of somebody, so it stays so far away from all players. */
 const TOO_NEAR = 40;
 /** How far the leaves of trees reach that stand in the maze. */
@@ -113,12 +115,12 @@ async function look() {
     waiting ??= unfinished();
     for (const village of waiting) if (await visited(village, 0) !== undefined) waiting = waiting.filter((other) => other !== village);
     for (;;) {
-        const village = (await slowly(placesToCome(villagesAround, NEAR, SIGHT))).find((village) => {
+        const village = (await slowly(placesToCome(villagesAround, NEAR, SIGHT + WIDE))).find((village) => {
             const known = recall(village);
             return known !== null && !isMaze(known) && system.currentTick - (failed.get(`${village.x} ${village.z}`) ?? -Infinity) >= LATER;
         });
         if (!village) return;
-        const isNeeded = () => isOnTheWay(village, NEAR, SIGHT);
+        const isNeeded = () => isOnTheWay(village, NEAR, SIGHT + WIDE);
         if (await visited(village, village.soon, isNeeded) === undefined && isNeeded()) failed.set(`${village.x} ${village.z}`, system.currentTick);
     }
 }
