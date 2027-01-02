@@ -55,6 +55,8 @@ import qualityoflife.coffee.Roast;
 
 /** Villagers who work at a French press. */
 public class BaristaTest {
+	/** Villagers leave a workstation to others of that job within 16 blocks who have none, even if those can't get there. */
+	private static final int FAR_APART = 16;
 	private static final BlockPos MIDDLE = new BlockPos(3, 1, 3);
 	private static final BlockPos PRESS = new BlockPos(5, 1, 5);
 	/** Behind the counter of a café, and the press on it. */
@@ -169,7 +171,7 @@ public class BaristaTest {
 
 	// The job
 
-	@GameTest(maxTicks = 1200, environment = QualityOfLifeTests.DAY)
+	@GameTest(maxTicks = 1200, environment = QualityOfLifeTests.DAY, padding = FAR_APART)
 	public void villagersBecomeBaristasAtAPress(GameTestHelper helper) {
 		pen(helper);
 		Villager villager = helper.spawn(EntityTypes.VILLAGER, MIDDLE);
@@ -182,13 +184,13 @@ public class BaristaTest {
 	}
 
 	/** Also on a counter, where players like to put it. */
-	@GameTest(maxTicks = 1200, environment = QualityOfLifeTests.DAY)
+	@GameTest(maxTicks = 1200, environment = QualityOfLifeTests.DAY, padding = FAR_APART)
 	public void villagersFindAPressOnACounter(GameTestHelper helper) {
 		counter(helper);
 		whenItWorksAt(helper, helper.spawn(EntityTypes.VILLAGER, POST), PRESS_ON_COUNTER).thenSucceed();
 	}
 
-	@GameTest(maxTicks = 1200, environment = QualityOfLifeTests.DAY)
+	@GameTest(maxTicks = 1200, environment = QualityOfLifeTests.DAY, padding = FAR_APART)
 	public void thePressStaysAWorkstationWhileItBrews(GameTestHelper helper) {
 		for (BlockState state : Coffee.FRENCH_PRESS.getStateDefinition().getPossibleStates()) {
 			helper.assertTrue(PoiTypes.forState(state).filter(poi -> poi.is(Barista.WORKSTATION)).isPresent(), state + " is no workstation");
@@ -208,7 +210,7 @@ public class BaristaTest {
 	}
 
 	/** It looks for the press by itself, and waits if there is none. */
-	@GameTest(maxTicks = 1200, environment = QualityOfLifeTests.DAY)
+	@GameTest(maxTicks = 1200, environment = QualityOfLifeTests.DAY, padding = FAR_APART)
 	public void newBaristaFindsItsPress(GameTestHelper helper) {
 		pen(helper);
 		Villager barista = barista(helper, MIDDLE);
@@ -220,7 +222,7 @@ public class BaristaTest {
 		}).thenWaitUntil(() -> helper.assertTrue(worksAt(helper, barista, PRESS), "It doesn't find the press")).thenSucceed();
 	}
 
-	@GameTest(maxTicks = 2400, environment = QualityOfLifeTests.DAY)
+	@GameTest(maxTicks = 2400, environment = QualityOfLifeTests.DAY, padding = FAR_APART)
 	public void withoutAPressOnlyThoseWhoTradedStay(GameTestHelper helper) {
 		pen(helper);
 		helper.setBlock(PRESS, Coffee.FRENCH_PRESS);
@@ -246,14 +248,14 @@ public class BaristaTest {
 				.thenExecute(() -> helper.assertTrue(isWorking(barista), "It restocked without working")).thenSucceed();
 	}
 
-	@GameTest(maxTicks = 8000, environment = QualityOfLifeTests.DAY)
+	@GameTest(maxTicks = 8000, environment = QualityOfLifeTests.DAY, padding = FAR_APART)
 	public void restocksAtThePress(GameTestHelper helper) {
 		pen(helper);
 		helper.setBlock(PRESS, Coffee.FRENCH_PRESS);
 		restock(helper, barista(helper, MIDDLE), PRESS);
 	}
 
-	@GameTest(maxTicks = 8000, environment = QualityOfLifeTests.DAY)
+	@GameTest(maxTicks = 8000, environment = QualityOfLifeTests.DAY, padding = FAR_APART)
 	public void worksOverTheCounterAndStaysBehindIt(GameTestHelper helper) {
 		counter(helper);
 		Villager barista = barista(helper, POST);
@@ -424,7 +426,7 @@ public class BaristaTest {
 
 	// What can happen to it
 
-	@GameTest(maxTicks = 1200, environment = QualityOfLifeTests.DAY)
+	@GameTest(maxTicks = 1200, environment = QualityOfLifeTests.DAY, padding = FAR_APART)
 	public void savedAndLoadedItIsTheSame(GameTestHelper helper) {
 		pen(helper);
 		helper.setBlock(PRESS, Coffee.FRENCH_PRESS);
