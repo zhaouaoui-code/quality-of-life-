@@ -52,8 +52,9 @@ import qualityoflife.building.Findable;
 import qualityoflife.building.LandColumns;
 
 /**
- * Corn mazes stand beside villages of plains and forests. They start in the same chunk as the village. Nobody there knows yet where
- * its houses will be, but the game always comes to the same result, so this works out the village once more and looks for level land beside it.
+ * Corn mazes stand beside villages of plains and forests. They start in the same chunk as the village, and look for level land beside its
+ * houses. The game makes what starts in a chunk in the order of the names of the structure sets, so the one of the mazes has a name that comes
+ * after the villages. Everybody else who asks for a maze has to work out the village first. It always gets the same one.
  */
 public class CornMazeStructure extends Structure implements Findable {
 	public static final MapCodec<CornMazeStructure> CODEC = simpleCodec(CornMazeStructure::new);
@@ -73,10 +74,10 @@ public class CornMazeStructure extends Structure implements Findable {
 	/** How much the land below a maze may go up and down, and how far it may be from being smooth. */
 	private static final int MAX_SLOPE = 5;
 	private static final double MAX_BUMP = 1.5;
-	/** So no two heights around a maze can be further apart than this. */
-	private static final int MAX_APART = MAX_SLOPE + (int) (2 * (MAX_BUMP + 1));
-	/** The places around the middle of a maze where the height is asked first, the outer ones at the beginning, because there land shows soonest that it is too steep. */
-	private static final int[][] FIRST_LOOKS = IntStream.range(0, 25).mapToObj(i -> new int[] {2 * (i % 5) - REACH, 2 * (i / 5) - REACH})
+	/** How many steps there are between the heights that are asked first. They are the same for all mazes, so a few of them say no to many. */
+	private static final int[] FIRST_LOOKS = {8, 4};
+	/** Every second step around the middle of a maze. */
+	private static final int[][] CORNERS_FIRST = IntStream.range(0, 25).mapToObj(i -> new int[] {2 * (i % 5) - REACH, 2 * (i / 5) - REACH})
 			.sorted(Comparator.comparingInt(at -> -Math.abs(at[0]) - Math.abs(at[1]))).toArray(int[][]::new);
 	/** How many blocks nearer a place may be that has one more step. */
 	private static final int SLOPE_COST = 5;
@@ -210,9 +211,6 @@ public class CornMazeStructure extends Structure implements Findable {
 		private final Map<ChunkPos, Boolean> neighbors = new HashMap<>();
 		private final BiomeResolver biomes;
 		private final RandomSource random;
-		private final int seaLevel;
-		/** The topmost block of the land where somebody has already looked. */
-		private final Map<Long, Integer> heights = new HashMap<>();
 
 		/** The middle of a maze, and how far its outer corn is from the next house. */
 		private record Place(int x, int z, int distance) {
@@ -221,9 +219,92 @@ public class CornMazeStructure extends Structure implements Findable {
 			}
 		}
 
-		private record Land(Place place, double[][] smooth, double slope) {
+		/** A place where the land is right, and how many blocks it goes up and down there. */
+		private record Site(Place place, double slope) {
 			double cost() {
 				return place.distance + SLOPE_COST * slope;
+			}
+		}
+
+		/** The height of the land around some places. Each is asked only once. */
+		private final class Ground implements AutoCloseable {
+			private final int seaLevel = context.chunkGenerator().getSeaLevel();
+			private final LandColumns land;
+			private final Map<Long, Integer> heights = new HashMap<>();
+			/** Each together with what is around it, which takes single bumps away. */
+			private final Map<Long, Double> smooth = new HashMap<>();
+
+			private Ground(List<Place> places) {
+				// Down to the ground of most rivers.
+				land = new LandColumns(context, BoundingBox.encapsulatingPositions(places.stream().map(place -> new BlockPos(place.x, seaLevel - 15, place.z)).toList()).orElseThrow().inflatedBy(REACH * GRID, 0, REACH * GRID));
+			}
+
+			@Override
+			public void close() {
+				land.close();
+			}
+
+			private static long key(Place place, int i, int j) {
+				return ChunkPos.pack(place.x + i * GRID, place.z + j * GRID);
+			}
+
+			/** The topmost block so many steps away from the middle of a place. */
+			private int height(Place place, int i, int j) {
+				return heights.computeIfAbsent(key(place, i, j), key -> land.ground(place.x + i * GRID, place.z + j * GRID));
+			}
+
+			/** The same without bumps, for what is below the maze. Around it this says how high its edge is there. */
+			private double smooth(Place place, int i, int j) {
+				int edgeI = Math.clamp(i, -BELOW, BELOW);
+				int edgeJ = Math.clamp(j, -BELOW, BELOW);
+				return smooth.computeIfAbsent(key(place, edgeI, edgeJ), key -> {
+					double sum = 0.0;
+
+					for (int k = 0; k < 9; k++) {
+						int stepI = k % 3 - 1;
+						int stepJ = k / 3 - 1;
+						sum += height(place, edgeI + stepI, edgeJ + stepJ) * (2 - Math.abs(stepI)) * (2 - Math.abs(stepJ)) / 16.0;
+					}
+
+					return sum;
+				});
+			}
+
+			private double smoothBetween(Place place, double i, double j) {
+				int cornerI = Mth.floor(i);
+				int cornerJ = Mth.floor(j);
+				return Mth.lerp2(i - cornerI, j - cornerJ, smooth(place, cornerI, cornerJ), smooth(place, cornerI + 1, cornerJ), smooth(place, cornerI, cornerJ + 1), smooth(place, cornerI + 1, cornerJ + 1));
+			}
+
+			/** How many blocks the land below a maze goes up and down at least, as far as somebody has looked at it. More than there are if it is wet or has a bump. */
+			private double slope(Place place) {
+				int lowest = Integer.MAX_VALUE;
+				int highest = Integer.MIN_VALUE;
+				double lowestEdge = Double.MAX_VALUE;
+				double highestEdge = -Double.MAX_VALUE;
+
+				for (int i = -REACH; i <= REACH; i++) {
+					for (int j = -REACH; j <= REACH; j++) {
+						Integer height = heights.get(key(place, i, j));
+						Double edge = smooth.get(key(place, Math.clamp(i, -BELOW, BELOW), Math.clamp(j, -BELOW, BELOW)));
+
+						if (height != null) {
+							if (height < seaLevel || edge != null && Math.abs(height - edge) > MAX_BUMP + (Math.max(Math.abs(i), Math.abs(j)) > BELOW ? 1 : 0)) {
+								return Double.MAX_VALUE;
+							}
+
+							lowest = Math.min(lowest, height);
+							highest = Math.max(highest, height);
+						}
+
+						if (edge != null) {
+							lowestEdge = Math.min(lowestEdge, edge);
+							highestEdge = Math.max(highestEdge, edge);
+						}
+					}
+				}
+
+				return lowest == Integer.MAX_VALUE ? 0.0 : Math.max(highest - lowest - 2 * (MAX_BUMP + 1), highestEdge - lowestEdge);
 			}
 		}
 
@@ -240,7 +321,6 @@ public class CornMazeStructure extends Structure implements Findable {
 					.map(set -> set.value().placement()).toList();
 			// The one of the context is made for the surroundings of a single chunk.
 			biomes = context.biomeSource().createUncachedResolver(context.randomState());
-			seaLevel = context.chunkGenerator().getSeaLevel();
 		}
 
 		/** The one that is closest to a house, if the land there is not much steeper than elsewhere. */
@@ -251,33 +331,27 @@ public class CornMazeStructure extends Structure implements Findable {
 				return Optional.empty();
 			}
 
-			Land best = null;
+			try (Ground ground = new Ground(places)) {
+				Site best = null;
 
-			try (LandColumns columns = columnsAround(places)) {
 				for (Place place : places) {
 					if (best != null && place.distance >= best.cost()) {
 						break;
 					}
 
-					Land land = look(place, columns);
-					best = land != null && (best == null || land.cost() < best.cost()) ? land : best;
+					Site site = look(place, best, ground);
+					best = site != null ? site : best;
 				}
+
+				return best == null ? Optional.empty() : Optional.of(build(best.place, ground));
 			}
-
-			return Optional.ofNullable(best).map(this::build);
-		}
-
-		private LandColumns columnsAround(List<Place> places) {
-			int around = (REACH + 1) * GRID;
-			BoundingBox box = BoundingBox.encapsulatingPositions(places.stream().map(place -> new BlockPos(place.x, seaLevel, place.z)).toList()).orElseThrow();
-			return new LandColumns(context, box.inflatedBy(around, 0, around));
 		}
 
 		private CornMazePiece buildHere() {
 			Place place = new Place(context.chunkPos().getMiddleBlockX(), context.chunkPos().getMiddleBlockZ(), 0);
 
-			try (LandColumns columns = columnsAround(List.of(place))) {
-				return build(new Land(place, smooth(place, columns), 0.0));
+			try (Ground ground = new Ground(List.of(place))) {
+				return build(place, ground);
 			}
 		}
 
@@ -334,21 +408,25 @@ public class CornMazeStructure extends Structure implements Findable {
 			return Math.max(x, z);
 		}
 
-		/** The land of a place, or null if it is too steep, wet, of the wrong kind or too close to something else. What takes longest to find out is asked last. */
-		private @Nullable Land look(Place place, LandColumns columns) {
-			if (hasNeighbor(new ChunkPos(place.x >> 4, place.z >> 4)) || isKnownToBeUneven(place)) {
+		/**
+		 * Whether the land of a place is right, or null if it is too steep, wet, of the wrong kind or too close to something else, or not better than the best one so far.
+		 * To find out how high the land is takes by far the longest, so that is asked as seldom as possible.
+		 */
+		private @Nullable Site look(Place place, @Nullable Site best, Ground ground) {
+			if (hasNeighbor(new ChunkPos(place.x >> 4, place.z >> 4)) || !isBetter(place, best, ground)) {
 				return null;
 			}
 
-			int lowest = Integer.MAX_VALUE;
-			int highest = Integer.MIN_VALUE;
+			for (int step : FIRST_LOOKS) {
+				for (int i = -REACH; i <= REACH; i++) {
+					for (int j = -REACH; j <= REACH; j++) {
+						if (Math.floorMod(Math.floorDiv(place.x, GRID) + i, step) == 0 && Math.floorMod(Math.floorDiv(place.z, GRID) + j, step) == 0) {
+							ground.height(place, i, j);
+						}
+					}
+				}
 
-			for (int[] at : FIRST_LOOKS) {
-				int height = height(place.x + at[0] * GRID, place.z + at[1] * GRID, columns);
-				lowest = Math.min(lowest, height);
-				highest = Math.max(highest, height);
-
-				if (height < seaLevel || highest - lowest > MAX_SLOPE + 1) {
+				if (!isBetter(place, best, ground)) {
 					return null;
 				}
 			}
@@ -357,71 +435,38 @@ public class CornMazeStructure extends Structure implements Findable {
 				return null;
 			}
 
-			double[][] smooth = smooth(place, columns);
-			double lowestEdge = Integer.MAX_VALUE;
-			double highestEdge = Integer.MIN_VALUE;
-
-			for (int i = -REACH; i <= REACH; i++) {
-				for (int j = -REACH; j <= REACH; j++) {
-					int height = height(place.x + i * GRID, place.z + j * GRID, columns);
-					double edge = smooth[Math.clamp(i, -BELOW, BELOW) + REACH][Math.clamp(j, -BELOW, BELOW) + REACH];
-
-					if (height < seaLevel || Math.abs(height - edge) > MAX_BUMP + (Math.max(Math.abs(i), Math.abs(j)) > BELOW ? 1 : 0)) {
-						return null;
-					}
-
-					lowestEdge = Math.min(lowestEdge, edge);
-					highestEdge = Math.max(highestEdge, edge);
-				}
-			}
-
-			return highestEdge - lowestEdge > MAX_SLOPE ? null : new Land(place, smooth, highestEdge - lowestEdge);
-		}
-
-		/** Whether what somebody has found out about the land for other places is enough to say no. */
-		private boolean isKnownToBeUneven(Place place) {
 			int lowest = Integer.MAX_VALUE;
 			int highest = Integer.MIN_VALUE;
 
-			for (int i = -REACH; i <= REACH; i++) {
-				for (int j = -REACH; j <= REACH; j++) {
-					Integer height = heights.get(ChunkPos.pack(place.x + i * GRID, place.z + j * GRID));
+			// The corners first, because there most land shows that it is too steep.
+			for (int[] at : CORNERS_FIRST) {
+				int height = ground.height(place, at[0], at[1]);
+				lowest = Math.min(lowest, height);
+				highest = Math.max(highest, height);
 
-					if (height != null) {
-						lowest = Math.min(lowest, height);
-						highest = Math.max(highest, height);
-					}
+				if (height < ground.seaLevel || highest - lowest > MAX_SLOPE + 1) {
+					return null;
 				}
 			}
 
-			return highest != Integer.MIN_VALUE && (lowest < seaLevel || highest - lowest > MAX_APART);
-		}
-
-		/** Exact above the sea, and below it only if somebody needs that. */
-		private int height(int x, int z, LandColumns columns) {
-			return heights.computeIfAbsent(ChunkPos.pack(x, z), key -> columns.ground(x, z));
-		}
-
-		private int exactHeight(int x, int z, LandColumns columns) {
-			int height = height(x, z, columns);
-			return height != LandColumns.BELOW ? height : context.chunkGenerator().getFirstOccupiedHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, context.heightAccessor(), context.randomState());
-		}
-
-		/** Each place with what is around it, which takes single bumps away. */
-		private double[][] smooth(Place place, LandColumns columns) {
-			double[][] smooth = new double[2 * REACH + 1][2 * REACH + 1];
-
 			for (int i = -REACH; i <= REACH; i++) {
+				if (!isBetter(place, best, ground)) {
+					return null;
+				}
+
 				for (int j = -REACH; j <= REACH; j++) {
-					for (int k = 0; k < 9; k++) {
-						int stepX = k % 3 - 1;
-						int stepZ = k / 3 - 1;
-						smooth[i + REACH][j + REACH] += exactHeight(place.x + (i + stepX) * GRID, place.z + (j + stepZ) * GRID, columns) * (2 - Math.abs(stepX)) * (2 - Math.abs(stepZ)) / 16.0;
-					}
+					ground.height(place, i, j);
+					ground.smooth(place, i, j);
 				}
 			}
 
-			return smooth;
+			return isBetter(place, best, ground) ? new Site(place, ground.slope(place)) : null;
+		}
+
+		/** Whether a place can be better than the best one so far, if the land is as level as it can be wherever nobody has looked. */
+		private static boolean isBetter(Place place, @Nullable Site best, Ground ground) {
+			double slope = ground.slope(place);
+			return slope <= MAX_SLOPE && (best == null || new Site(place, slope).cost() < best.cost());
 		}
 
 		/** In the middle and at all sides, so that it doesn't reach into a river or a cherry grove. */
@@ -452,24 +497,23 @@ public class CornMazeStructure extends Structure implements Findable {
 					.filter(start -> start.getChessboardDistance(chunk) <= distance && placement.applyAdditionalChunkRestrictions(start.x(), start.z(), context.seed()));
 		}
 
-		private CornMazePiece build(Land land) {
-			Place place = land.place;
+		private CornMazePiece build(Place place, Ground ground) {
 			Direction entrance = Direction.Plane.HORIZONTAL.stream().min(Comparator.comparingDouble(side -> distanceToHouse(place.x + side.getStepX() * (CornMazePiece.HALF + GAP), place.z + side.getStepZ() * (CornMazePiece.HALF + GAP)))).orElseThrow();
-			int[][] ground = new int[MazePlan.SIZE][MazePlan.SIZE];
+			int[][] floor = new int[MazePlan.SIZE][MazePlan.SIZE];
 
 			for (int x = 0; x < MazePlan.SIZE; x++) {
 				for (int z = 0; z < MazePlan.SIZE; z++) {
 					BlockPos pos = new BlockPos(x - CornMazePiece.HALF, 0, z - CornMazePiece.HALF).rotate(CornMazePiece.rotation(entrance));
-					ground[x][z] = (int) Math.round(heightBetween(land.smooth, pos.getX() / (double) GRID + REACH, pos.getZ() / (double) GRID + REACH));
+					floor[x][z] = (int) Math.round(ground.smoothBetween(place, pos.getX() / (double) GRID, pos.getZ() / (double) GRID));
 				}
 			}
 
-			flatten(ground);
-			int middle = ground[CornMazePiece.HALF][CornMazePiece.HALF];
+			flatten(floor);
+			int middle = floor[CornMazePiece.HALF][CornMazePiece.HALF];
 			byte[] heights = new byte[MazePlan.SIZE * MazePlan.SIZE];
 
 			for (int i = 0; i < heights.length; i++) {
-				heights[i] = (byte) (ground[i % MazePlan.SIZE][i / MazePlan.SIZE] - middle);
+				heights[i] = (byte) (floor[i % MazePlan.SIZE][i / MazePlan.SIZE] - middle);
 			}
 
 			BoundingBox around = place.box().inflatedBy(CornMazePiece.PLANTS + 16, 0, CornMazePiece.PLANTS + 16);
@@ -478,12 +522,6 @@ public class CornMazeStructure extends Structure implements Findable {
 
 		private double distanceToHouse(int x, int z) {
 			return houses.stream().mapToDouble(house -> Math.hypot(Math.max(0, Math.max(house.minX() - x, x - house.maxX())), Math.max(0, Math.max(house.minZ() - z, z - house.maxZ())))).min().orElse(0.0);
-		}
-
-		private static double heightBetween(double[][] heights, double x, double z) {
-			int cornerX = (int) x;
-			int cornerZ = (int) z;
-			return Mth.lerp2(x - cornerX, z - cornerZ, heights[cornerX][cornerZ], heights[cornerX + 1][cornerZ], heights[cornerX][cornerZ + 1], heights[cornerX + 1][cornerZ + 1]);
 		}
 
 		/** Lowers what is more than one block higher than something beside it, until one can walk everywhere. */

@@ -873,16 +873,15 @@ final class CavePlan {
 
 		for (int i = 0; i < 9; i++) {
 			byte[] column = land.column(x + (i / 3 - 1) * 3, z + (i % 3 - 1) * 3);
-
-			if (column.length == 0 || column[column.length - 1] != CaveLand.ROCK) {
-				return false;
-			}
-
 			highest = Math.max(highest, column.length);
 			lowest = Math.min(lowest, column.length);
+
+			if (highest - lowest > 5 || column.length == 0 || column[column.length - 1] != CaveLand.ROCK) {
+				return false;
+			}
 		}
 
-		return highest - lowest <= 5;
+		return true;
 	}
 
 	// Blocks
@@ -1804,9 +1803,10 @@ final class CavePlan {
 			double angle = between(0, 2 * Math.PI);
 			int x = (int) Math.round(room.x + far * Math.cos(angle));
 			int z = (int) Math.round(room.z + far * Math.sin(angle));
-			int thick = ground(land.column(x, z)) - roof(x, z);
+			int roof = roof(x, z);
+			int thick = roof > minY ? ground(land.column(x, z)) - roof : thinnest;
 
-			if (roof(x, z) > minY && thick < thinnest && land.grove(x, z) == grove && isMeadow(x, z)) {
+			if (thick < thinnest && land.grove(x, z) == grove && isMeadow(x, z)) {
 				thinnest = thick;
 				bestX = x;
 				bestZ = z;

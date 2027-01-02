@@ -25,8 +25,6 @@ import org.jspecify.annotations.Nullable;
  * area gets them in a third of the time here, because what knows the water of the land is made only once, and nobody looks further down than needed.
  */
 public final class LandColumns implements AutoCloseable {
-	/** What {@link #ground} says where the ground is lower than the area. */
-	public static final int BELOW = Integer.MIN_VALUE;
 	/** Below this all caves are full of lava. */
 	private static final int LAVA = -54;
 	/** The game works out corners that are so far above each other and fills in the rest. So each column has to begin at one of them. */
@@ -78,10 +76,10 @@ public final class LandColumns implements AutoCloseable {
 		return new NoiseColumn(noise.bottom, blocks);
 	}
 
-	/** The highest block that is neither air nor water. */
+	/** The highest block that is neither air nor water, also if it lies below the area. Only that takes longer. */
 	public int ground(int x, int z) {
 		if (noise == null) {
-			return context.chunkGenerator().getFirstOccupiedHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, context.heightAccessor(), context.randomState());
+			return groundOfTheGame(x, z);
 		} else if (!isInside(x, z)) {
 			try (LandColumns alone = alone(x, z)) {
 				return alone.ground(x, z);
@@ -96,7 +94,11 @@ public final class LandColumns implements AutoCloseable {
 			}
 		}
 
-		return BELOW;
+		return groundOfTheGame(x, z);
+	}
+
+	private int groundOfTheGame(int x, int z) {
+		return context.chunkGenerator().getFirstOccupiedHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, context.heightAccessor(), context.randomState());
 	}
 
 	/** What there is at a block if something has dug a hole there, or null if the land stays closed. Between two waters there is always some rock. */

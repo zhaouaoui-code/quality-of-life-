@@ -115,7 +115,8 @@ public final class CaveTimes {
 		int wrongColumn = 0;
 		int wrongTunnels = 0;
 		int highest = 0;
-		long[] times = new long[6];
+		long[][] both = new long[2][7];
+		int[] counts = new int[2];
 		List<String> examples = new ArrayList<>();
 
 		for (int i = 0; i < count; i++) {
@@ -125,6 +126,12 @@ public final class CaveTimes {
 			Structure.GenerationContext context = context(level, generator, random, seed, new ChunkPos(x0 >> 4, z0 >> 4), structure);
 			BoundingBox area = new BoundingBox(x0, CaveLand.BOTTOM, z0, x0 + size, CaveLand.BOTTOM, z0 + size);
 			BoundingBox above = new BoundingBox(x0, sea, z0, x0 + size, sea, z0 + size);
+
+			long[] times = both[i % 2];
+			counts[i % 2] += 40;
+			long making = System.nanoTime();
+			new LandColumns(context, area).close();
+			times[6] += 40 * (System.nanoTime() - making);
 
 			try (LandColumns land = new LandColumns(context, area); LandColumns upper = new LandColumns(context, above); FerriteCaveStructure.Ground ground = structure.new Ground(structure.new Land(context, null), area)) {
 				OldFerriteCaveStructure.Land before = old.new Land(context, null);
@@ -146,10 +153,10 @@ public final class CaveTimes {
 					time = System.nanoTime();
 					NoiseColumn mines = land.column(x, z);
 					times[3] += System.nanoTime() - time;
-					boolean isHeightWrong = mine == LandColumns.BELOW ? real >= sea - 7 : mine != real;
+					boolean isHeightWrong = mine != real;
 					boolean isColumnWrong = false;
 					highest = Math.max(highest, real);
-					low += mine == LandColumns.BELOW ? 1 : 0;
+					low += mine < sea ? 1 : 0;
 
 					for (int y = CaveLand.BOTTOM; y < 320; y++) {
 						isColumnWrong |= blocks.getBlock(y) != mines.getBlock(y) && !(blocks.getBlock(y).isAir() && mines.getBlock(y).isAir());
@@ -175,6 +182,11 @@ public final class CaveTimes {
 
 		System.out.println("PLAYTHROUGH measured: " + (wrongHeight + wrongColumn + wrongTunnels == 0 ? "THE SAME" : "NOT THE SAME") + " land in " + name + " " + seed + ": " + columns + " columns, wrong heights " + wrongHeight + ", columns " + wrongColumn + ", with tunnels " + wrongTunnels + ", below the sea " + low
 				+ ", the highest " + highest + " " + examples);
-		System.out.println("PLAYTHROUGH measured: µs for each column in " + name + " " + seed + ": height " + times[0] / columns / 1000 + " now " + times[1] / columns / 1000 + ", column " + times[2] / columns / 1000 + " now " + times[3] / columns / 1000 + ", with tunnels " + times[4] / columns / 1000 + " now " + times[5] / columns / 1000);
+		for (int i = 0; i < 2; i++) {
+			long[] times = both[i];
+			int all = counts[i] * 1000;
+			System.out.println("PLAYTHROUGH measured: microseconds for each column " + (i == 0 ? "on a corner" : "anywhere") + " in " + name + " " + seed + ": height " + times[0] / all + " now " + times[1] / all + ", column " + times[2] / all + " now " + times[3] / all + ", with tunnels " + times[4] / all + " now " + times[5] / all
+					+ ", to get ready " + times[6] / all);
+		}
 	}
 }

@@ -669,7 +669,7 @@ public class CornMazeTest {
 		ServerLevel level = helper.getLevel();
 		Structure structure = Mazes.structure(level).value();
 		RandomSpreadStructurePlacement villages = (RandomSpreadStructurePlacement) level.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).getOrThrow(BuiltinStructureSets.VILLAGES).value().placement();
-		RandomSpreadStructurePlacement mazes = Structures.placement(level, "corn_mazes");
+		RandomSpreadStructurePlacement mazes = Structures.placement(level, "villages_corn_mazes");
 		Map<String, Integer> counts = new TreeMap<>();
 		Map<String, Integer> withMaze = new TreeMap<>();
 		List<Integer> toHouse = new ArrayList<>();

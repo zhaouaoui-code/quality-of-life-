@@ -146,7 +146,7 @@ public class CornMazePlaythroughTest extends Playthrough {
 					CaveTimes.columns(level, land(level, seed, NoiseGeneratorSettings.AMPLIFIED), seed, 20, "amplified land");
 					CaveTimes.columns(level, land(level, seed, NoiseGeneratorSettings.LARGE_BIOMES), seed, 20, "land with large biomes");
 				}));
-				step("mazes in " + seed, () -> server(level -> MazeTimes.compare(level, land(level, seed, NoiseGeneratorSettings.OVERWORLD), seed, 12, seed != 777L)));
+				step("mazes in " + seed, () -> server(level -> MazeTimes.compare(level, land(level, seed, NoiseGeneratorSettings.OVERWORLD), seed, 12, false)));
 				step("caves in " + seed, () -> server(level -> CaveTimes.compare(level, land(level, seed, NoiseGeneratorSettings.OVERWORLD), seed, 400, 12)));
 			}
 		}
