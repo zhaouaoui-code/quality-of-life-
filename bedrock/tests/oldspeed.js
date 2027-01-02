@@ -1,16 +1,24 @@
 // How fast the game is with this version and with the release that players have. tools/speed.py runs this with both, each time in the same new world, and measures how long the processor works.
 // release: 1d1f991ebd6dceefe5e5cd3cae311875aaf730c5
 // speed: compare
+// real: players
 // world: normal
 // seed: 4242
 import { GameMode, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
-/** Past four villages, over plains and mountains, to a cherry grove. In blocks. The player is a little faster than somebody who runs and jumps. */
-const FROM = { x: 320, z: 1000 }, TO = { x: 420, z: 3300 }, STEPS = 2000, HIGH = 180;
+/** Over plains and mountains to a cherry grove, as fast as a good horse. In blocks. Simulated players get no land, so this is a real one. */
+const FROM = { x: 370, z: 2340 }, TO = { x: 420, z: 3300 }, STEPS = 1600, HIGH = 180;
 /** Where ten players stand: in land of all kinds that one of them has come past, far apart from each other. */
-const PLACES = [[330, 1020], [320, 1180], [330, 1420], [340, 1740], [360, 2060], [370, 2380], [390, 2700], [410, 3020], [420, 3300], [380, 2540]];
+const PLACES = Array.from({ length: 10 }, (_, i) => [FROM.x + i * 5, FROM.z + i * 105]);
 const mark = (name) => console.info(`[MARK] ${name}`);
+
+/** On the ground, as soon as it is there. */
+function stand(dimension, x, z) {
+    let y = HIGH;
+    try { y = dimension.getTopmostBlock({ x, z })?.y ?? HIGH; } catch { /* it isn't loaded */ }
+    return { x: x + 0.5, y: y + 1, z: z + 0.5 };
+}
 
 /** How long each tick takes that goes by, in milliseconds. */
 async function measure(ticks, each = () => {}) {
@@ -26,15 +34,26 @@ async function measure(ticks, each = () => {}) {
     return { ticks, seconds: Math.round(times.reduce((sum, time) => sum + time, 0) / 100) / 10, over60: times.filter((time) => time > 60).length, over100: times.filter((time) => time > 100).length, over250: times.filter((time) => time > 250).length, longest: times.slice(0, 5) };
 }
 
+/** @param {any} t @param {string[]} names */
+async function come(t, names) {
+    const find = (name) => world.getAllPlayers().find((player) => player.name === name);
+    for (const name of names) console.info(`[PLAYER] ${name}`);
+    await t.until(() => names.every(find), 1200, "all players come");
+    return names.map((name) => {
+        find(name).setGameMode(GameMode.Creative);
+        return find(name);
+    });
+}
+
 test("speed", async (t) => {
-    const overworld = world.getDimension("overworld"), traveler = t.player(0, 0, 0, { mode: GameMode.Creative });
+    const overworld = world.getDimension("overworld"), [traveler] = await come(t, ["Traveler"]);
     const at = (i) => ({ x: FROM.x + (TO.x - FROM.x) * i / STEPS, y: HIGH, z: FROM.z + (TO.z - FROM.z) * i / STEPS });
     traveler.teleport(at(0), { dimension: overworld });
     await t.wait(200);
     mark("travel begins");
     // Both versions have to make the same land
     const land = new Set(), look = ({ x, z }) => {
-        for (let a = -6; a <= 6; a++) for (let c = -6; c <= 6; c++) {
+        for (let a = -8; a <= 8; a++) for (let c = -8; c <= 8; c++) {
             const chunk = [Math.floor(x / 16) + a, Math.floor(z / 16) + c];
             if (overworld.isChunkLoaded({ x: chunk[0] * 16, y: 64, z: chunk[1] * 16 })) land.add(chunk.join());
         }
@@ -48,12 +67,8 @@ test("speed", async (t) => {
     look(TO);
     mark("travel ends");
     t.log("SPEED travel", { ...travel, chunks: land.size, rest });
-    const players = [traveler];
-    for (const [i, [x, z]] of PLACES.entries()) {
-        players[i] ??= t.player(0, 0, 0);
-        players[i].teleport({ x: x + 0.5, y: HIGH, z: z + 0.5 }, { dimension: overworld });
-        players[i].addEffect("resistance", 20000, { amplifier: 4, showParticles: false });
-    }
+    const players = [traveler, ...await come(t, PLACES.slice(1).map((_, i) => `Stander${i}`))];
+    for (const [i, [x, z]] of PLACES.entries()) players[i].teleport(stand(overworld, x, z), { dimension: overworld });
     await t.wait(400);
     mark("standing begins");
     const standing = await measure(1000);

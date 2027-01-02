@@ -4,7 +4,7 @@
 // real: players
 import { BlockVolume, Direction, ItemStack, world } from "@minecraft/server";
 import { CLOSING } from "./harness.js";
-import { AGAIN, LAST, M, restartTest, same } from "./oldkeeps.js";
+import { AGAIN, LAST, M, nameIt, restartTest, same } from "./oldkeeps.js";
 import { Q, stackText } from "./oldthings.js";
 
 /** Uses what a simulated player holds on a block. */
@@ -143,7 +143,7 @@ restartTest("a tree that grows, and goats", async (t) => {
     const player = t.player(0, 0, 12), birch = t.spawn(`${Q}birch_saplinger`, 0, 0, 0);
     t.fill(22, 0, 22, 32, 5, 29, `${M}glass`);
     t.fill(23, 0, 23, 31, 4, 28, `${M}air`);
-    for (const [name, x, born] of [["Old goat", 25, false], ["Old kid", 28, true]]) t.dimension.spawnEntity(`${M}goat`, t.at(x + 0.5, 0, 25.5), born ? { spawnEvent: "minecraft:entity_born" } : {}).nameTag = name;
+    for (const [name, x, born] of [["Old goat", 25, false], ["Old kid", 28, true]]) await nameIt(t, player, t.dimension.spawnEntity(`${M}goat`, t.at(x + 0.5, 0, 25.5), born ? { spawnEvent: "minecraft:entity_born" } : {}), name);
     await t.wait(10);
     await t.together();
     birch.teleport(t.at(0.5, 0, 0.5));
@@ -211,7 +211,9 @@ restartTest("a fight with the Shroomlord", async (t) => {
     t.equal(lords.length, 1, "bosses");
     t.near(t.health(lords[0]), before.health, 1, "his health");
     t.equal(lords[0].nameTag, "Old boss", "his name");
-    const player = t.player(0, 0, 9), start = t.health(player), seen = [];
+    // He may have walked farther than he can see
+    const player = t.player(0, 0, 9), start = t.health(player), seen = [], { x, y, z } = lords[0].location;
+    player.teleport({ x: x + 6, y, z });
     for (let i = 0; i < 600 && player.isValid && t.health(player) >= start; i++) {
         if (i % 40 === 0) seen.push([lords[0].getProperty(`${Q}act`), player.hasTag(`${Q}shroomlord_prey`), lords[0].location, player.location].map((part) => JSON.stringify(part)).join(" "));
         await t.wait(1);
@@ -226,14 +228,15 @@ restartTest("a fight with the Shroomlord", async (t) => {
 }, AGAIN);
 
 restartTest("roots, smoke, TNT, gunpowder and things that fly", async (t) => {
-    t.player(0, 0, 16);
+    const player = t.player(0, 0, 16);
     t.fill(10, -1, -14, 10, -1, 8, `${M}obsidian`);
     for (let z = -12; z <= 8; z++) t.set(10, 0, z, `${Q}gunpowder_fuse`);
     t.fill(-25, 20, -6, -13, 24, 6, `${M}glass`);
     t.fill(-24, 21, -5, -14, 23, 5, `${M}air`);
     t.fill(20, 0, 30, 30, 4, 30, `${M}oak_planks`);
     const gremlin = t.spawn(`${Q}copper_gremlin`, -19, 21, 0);
-    gremlin.nameTag = "Old light";
+    await nameIt(t, player, gremlin, "Old light");
+    player.teleport(t.at(0.5, 0, 16.5));
     await t.together();
     const shoot = (type, [x, y, z], way) => t.dimension.spawnEntity(Q + type, t.at(x + 0.5, y, z + 0.5)).getComponent("minecraft:projectile").shoot(way);
     for (const [kind, x] of [["brown", -7], ["warped", 0]]) shoot(`${kind}_spore_ball`, [x, 3, -25], { x: 0, y: -0.8, z: 0 });
@@ -285,7 +288,7 @@ async function fighters(t) {
         player.addEffect("resistance", 20000, { amplifier: 2, showParticles: false });
         players.push(player);
     }
-    return () => players.map(({ id }) => hurt.get(id) ?? 0);
+    return { players, hits: () => players.map(({ id }) => hurt.get(id) ?? 0) };
 }
 restartTest("mobs in the middle of an attack", async (t) => {
     FIGHTERS.forEach((_, i) => {
@@ -293,13 +296,14 @@ restartTest("mobs in the middle of an attack", async (t) => {
         t.fill(x - 8, 0, z - 8, x + 8, 5, z + 8, `${M}bedrock`);
         t.fill(x - 7, 0, z - 7, x + 7, 5, z + 7, `${M}air`);
     });
-    const hits = await fighters(t);
+    const { hits, players } = await fighters(t), send = (type, i) => { const mob = t.spawn(type, (i % 3) * 20 - 20, 0, Math.floor(i / 3) * 20 - 12); mob.addTag(`fights ${i}`); return mob; };
+    for (const i of [0, 1]) await nameIt(t, players[i], send(FIGHTERS[i], i), `Old ${i}`);
     await t.together();
-    FIGHTERS.forEach((type, i) => { const mob = t.spawn(type, (i % 3) * 20 - 20, 0, Math.floor(i / 3) * 20 - 12); mob.nameTag = `Old ${i}`; mob.addTag(`fights ${i}`); });
+    FIGHTERS.slice(2).forEach((type, i) => send(type, i + 2));
     await t.wait(CLOSING + 100);
     t.log("hits before", hits());
 }, async (t) => {
-    const left = FIGHTERS.filter((_, i) => t.dimension.getEntities({ tags: [`fights ${i}`] }).length), hits = await fighters(t);
+    const left = FIGHTERS.filter((_, i) => t.dimension.getEntities({ tags: [`fights ${i}`] }).length), { hits } = await fighters(t);
     t.equal(left.join(), FIGHTERS.slice(0, 2).join(), "who is still there");
     await t.wait(300);
     t.log("hits after", hits());

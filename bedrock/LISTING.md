@@ -137,6 +137,7 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 
 - Needs Minecraft 26.70 or newer. Make a copy of your world before you add it.
 - Mushroom huts, coffee trees, cafés, ferrite caves, Colories and corn mazes only appear on land that nobody has explored yet.
+- Worlds from 1.11.1 go on with 1.12.0, and nothing in them is lost. Make a copy first, open the new file, and check in the settings of the world that the behavior pack and the resource pack are both active in version 1.12.0 **before you play**. A world that is opened without the add-on loses its items.
 - It changes hoglins, piglins and goats a little, so another add-on that changes them too can get in its way.
 - Cave spiders don't poison you any more. Their bite hurts a little more instead.
 
@@ -169,6 +170,8 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 - Fixed: snow lay in the air above copper wire, lines of gunpowder, resistors, batteries, tesla coils, Thor's Hammer and chipped obsidian.
 - Fixed: fences, walls, panes and bars reached out to copper wire, lines of gunpowder, resistors, tesla coils, Thor's Hammer and roots.
 - Fixed: resistors missed redstone signals that came through a block.
+- Fixed: armor of a swift alloy could make you a little faster each time you joined.
+- Fixed: gunpowder on the ground could look torn apart after you opened the world again.
 - Fixed: copper wire could only be tapped on the wrong side when it led west or east.
 
 ## Changelog for 1.11.1

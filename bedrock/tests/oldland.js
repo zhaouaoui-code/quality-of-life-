@@ -12,7 +12,7 @@ const WIDE = 160;
 /** The corner of each piece, and what would stand there or beside it in a new world. */
 const LANDS = {
     "a village": { x: 256, z: 1248 },
-    "the edge of a big ferrite cave": { x: 448, z: 3280 },
+    "the edge of a big ferrite cave": { x: 464, z: 3280 },
     "a cherry grove with a cave": { x: -1936, z: 560 },
     "the edge of a cafe in a savanna": { x: 1344, z: -1040 },
     "the edge of a Colory": { x: 400, z: 160 },

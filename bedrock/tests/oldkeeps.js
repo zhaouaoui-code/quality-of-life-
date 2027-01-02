@@ -181,21 +181,26 @@ async function makeMobs(t, types) {
         if (health && i % 2) health.setCurrentValue(health.effectiveMax - 1);
     }
 }
+/** Uses a name tag. Mobs that only got a name from a script go away when all players are far from them. */
+export async function nameIt(t, player, mob, name) {
+    const tag = new ItemStack(`${M}name_tag`), { x, y, z } = mob.location;
+    tag.nameTag = name;
+    for (let i = 0; i < 20 && mob.nameTag !== name; i++) {
+        player.teleport(i % 2 ? { x: x - 0.8, y, z: z - 0.8 } : { ...mob.location, x: mob.location.x + 1 }, { facingLocation: mob.location });
+        t.hold(player, tag);
+        await t.wait(2);
+        player.interactWithEntity(mob);
+        await t.wait(2);
+    }
+    t.equal(mob.nameTag, name, `the name of ${mob.typeId}`);
+}
 /** Gives all of them a name, and ties every third to a fence. Only players can use name tags and leads. */
 async function nameAndTie(t, types) {
     if (!canSimulate) return types.forEach((_, i) => void (known(t, i).nameTag = `Old ${i}`));
-    const player = t.player(0, 0, 38), tag = new ItemStack(`${M}name_tag`);
+    const player = t.player(0, 0, 38);
     for (const i of types.keys()) {
         const [x, y, z] = pen(i), mob = known(t, i);
-        tag.nameTag = `Old ${i}`;
-        for (let n = 0; n < 10 && mob.nameTag !== tag.nameTag; n++) {
-            player.teleport(t.at(x - 0.3, y, z - 0.3), { facingLocation: mob.location });
-            t.hold(player, tag);
-            await t.wait(2);
-            player.interactWithEntity(mob);
-            await t.wait(2);
-        }
-        t.equal(mob.nameTag, tag.nameTag, `the name of ${types[i]}`);
+        await nameIt(t, player, mob, `Old ${i}`);
         if (i % 3 || !mob.hasComponent("minecraft:leashable")) continue;
         t.set(x + 1, y, z + 1, `${M}oak_fence`);
         for (let n = 0; n < 10 && !lead(mob); n++) {
@@ -239,6 +244,8 @@ function checkMobs(t, types) {
     same(t, mobs, now, "parts of mobs");
     places.forEach((place, i) => { const at = known(t, i).location; t.ok(Math.hypot(at.x - place.x, at.z - place.z) < 4 && Math.abs(at.y - place.y) < 4, `${types[i][0]} is somewhere else`); });
 }
+/** What the game draws lots for when they come. */
+const BY_CHANCE = / (variant|mark_variant|is_baby|scale)$/;
 /** Whether old ones have the same parts as those that come now. */
 async function compareWithNew(t, types) {
     const news = [];
@@ -253,7 +260,7 @@ async function compareWithNew(t, types) {
     await t.wait(20);
     const before = {}, after = {};
     news.forEach(([type, old], i) => {
-        for (const [list, parts] of [[before, old], [after, mobParts(known(t, i))]]) for (const [name, text] of Object.entries(parts)) if (!MOVING.test(` ${name}`)) list[`${i} ${type} ${name}`] = text;
+        for (const [list, parts] of [[before, old], [after, mobParts(known(t, i))]]) for (const [name, text] of Object.entries(parts)) if (!MOVING.test(` ${name}`) && !BY_CHANCE.test(` ${name}`)) list[`${i} ${type} ${name}`] = text;
     });
     same(t, before, after, "parts of old mobs and new ones");
 }
@@ -328,14 +335,14 @@ restartTest("what players have", async (t) => {
     write("speed", BAGS.map((name) => find(name).getComponent("minecraft:movement").currentValue));
     write("belongings", Object.fromEntries(BAGS.map((name) => [name, belongings(find(name))])));
     t.log("in their ender chests", Object.keys(belongings(find(BAGS[0]))).filter((name) => name.startsWith("ender")).length, "the thrower has", contents(items(thrower)), "the dead one", contents(items(dead)));
-    const uses = [], listener = world.beforeEvents.itemUse.subscribe(({ source }) => void uses.push(source.name)), inTheAir = () => t.entities(`${Q}thors_hammer`).length;
-    t.cleanup.push(() => world.beforeEvents.itemUse.unsubscribe(listener));
+    const inTheAir = () => t.dimension.getEntities({ type: `${Q}thors_hammer` }).length, seen = [];
     for (let i = 10; i < CLOSING; i++) {
         if (i % 10 === 0 && !inTheAir()) tell(thrower, "use");
         await t.wait(1);
+        seen.push(inTheAir());
     }
     const flying = inTheAir();
-    t.log("uses", uses, "thrower", thrower.location, thrower.getRotation(), thrower.selectedSlotIndex);
+    t.log("in the air in each tick", seen.join(""), "thrower", thrower.location);
     t.log("hammers in the air", flying, contents(items(thrower)));
     return { flying, ids: [...BAGS, "Thrower", "Dead"].map((name) => find(name).id) };
 }, async (t, before) => {

@@ -24,23 +24,27 @@ def worked(process):
     return (int(numbers[11]) + int(numbers[12])) / SECONDS
 
 
-def play(server, name, profiled=False):
+def play(server, name, players, profiled=False):
     """Runs the tests once. Returns the lines, and how long the processor worked between two marks. The profiler makes everything slower, so that time doesn't count then."""
     print(f"::group::{name}", flush=True)
+    oldworld.let_go()
     process, work = bedrock.Server(server), {}
+    players.watch(process)
     for part in ("travel", "standing"):
         if process.wait(f"MARK. {part} begins|TESTS DONE", 300):
             begin, since = worked(process.process), time.time()
             if profiled:
+                # All that it writes down has to fit into the memory for scripts
                 process.say("script profiler start")
-            if process.wait(f"MARK. {part} ends|TESTS DONE", 300):
-                work[part] = {"processor": round(worked(process.process) - begin, 1), "seconds": round(time.time() - since, 1)}
-            if profiled:
+                time.sleep(20)
                 process.say("script profiler stop")
                 time.sleep(10)
                 show_parts(server, part)
+            if process.wait(f"MARK. {part} ends|TESTS DONE", 300):
+                work[part] = {"processor": round(worked(process.process) - begin, 1), "seconds": round(time.time() - since, 1)}
     process.wait("TESTS DONE", 300)
     process.stop()
+    players.leave()
     print("::endgroup::", flush=True)
     return process.lines, work
 
@@ -69,7 +73,7 @@ def run(server, commit):
     text = re.sub(r"(?m)^script-watchdog.*\n", "", file.read_text())
     file.write_text(text + "".join(f"{key}={value}\n" for key, value in WATCHDOG.items()))
     shutil.copytree(server / "worlds/test", work / "world")
-    wrong, lines, results = [], [], []
+    wrong, lines, results, players = [], [], [], oldworld.Players()
     for i, which in enumerate((*ORDER, "new")):
         shutil.rmtree(server / "worlds/test")
         shutil.copytree(work / "world", server / "worlds/test")
@@ -77,7 +81,7 @@ def run(server, commit):
         oldworld.put_tests(server, lists)
         oldworld.activate(server / "worlds/test", lists)
         profiled = i == len(ORDER)
-        said, took = play(server, f"{i + 1}: {addons[which].stem}{' with the profiler' if profiled else ''}", profiled)
+        said, took = play(server, f"{i + 1}: {addons[which].stem}{' with the profiler' if profiled else ''}", players, profiled)
         lines += said
         results.append((which if not profiled else "new with the profiler", took))
         wrong += [f"{which}: {line}" for line in said if "FAIL" in line]
