@@ -130,12 +130,12 @@ public class ColoryStructure extends Structure implements Findable {
 	}
 
 	/** Asks what is quickly known first. */
-	private static @Nullable Place look(LandAhead land, Rooms rooms, ColorySites.Site far, long seed) {
-		if (!Clock.time("new 6 dry far", () -> rooms.isDry(far))) {
+	static @Nullable Place look(LandAhead land, Rooms rooms, ColorySites.Site far, long seed) {
+		if (isTooHigh(land, far) || !Clock.time("new 6 dry far", () -> rooms.isDry(far))) {
 			Clock.count("no 1: wet far", 1);
 			return null;
 		}
-		if (!Clock.time("new 7 ground far", () -> isBelowGround(land, far))) {
+		if (!Clock.time("new 7 ground far", () -> isBelowGround(land, far, 0))) {
 			Clock.count("no 2: ground far", 1);
 			return null;
 		}
@@ -165,11 +165,11 @@ public class ColoryStructure extends Structure implements Findable {
 		box.carve();
 		ColorySites.Site site = Clock.time("new 94 again", () -> sites.again(near).orElse(null));
 
-		if (site == null || !ColorySites.isDry(box, site)) {
+		if (site == null || !ColorySites.isDry(box, site) || isTooHigh(land, site)) {
 			Clock.count("no 6: tunnels", 1);
 			return null;
 		}
-		if (!Clock.time("new 95 ground", () -> isBelowGround(land, site))) {
+		if (!Clock.time("new 95 ground", () -> isBelowGround(land, site, 0) && isBelowGround(land, site, ColorySites.DEEP / 2) && isBelowGround(land, site, ColorySites.DEEP))) {
 			Clock.count("no 7: ground", 1);
 			return null;
 		}
@@ -183,19 +183,16 @@ public class ColoryStructure extends Structure implements Findable {
 		return model == null ? null : new Place(site, model, seed);
 	}
 
-	/** Deep enough, and not in the deep dark. */
-	private static boolean isBelowGround(LandAhead land, ColorySites.Site site) {
-		if (site.y() > HIGHEST && !land.isInFerriteCave(new BlockPos(site.x(ColorySites.DEEP / 2.0, 0), site.y() + 2, site.z(ColorySites.DEEP / 2.0, 0)))) {
-			return false;
-		}
+	/** Whether it is deep enough so far in front of it, and not in the deep dark. */
+	private static boolean isBelowGround(LandAhead land, ColorySites.Site site, int deep) {
+		int x = site.x(deep, 0);
+		int z = site.z(deep, 0);
+		return !land.biome(x, site.y(), z).is(Biomes.DEEP_DARK) && land.ground(x, z) >= site.y() + ROOF;
+	}
 
-		for (int deep = 0; deep <= ColorySites.DEEP; deep += ColorySites.DEEP / 2) {
-			if (land.biome(site.x(deep, 0), site.y(), site.z(deep, 0)).is(Biomes.DEEP_DARK) || land.ground(site.x(deep, 0), site.z(deep, 0)) < site.y() + ROOF) {
-				return false;
-			}
-		}
-
-		return true;
+	/** Only ferrite caves are higher up. */
+	private static boolean isTooHigh(LandAhead land, ColorySites.Site site) {
+		return site.y() > HIGHEST && !land.isInFerriteCave(new BlockPos(site.x(ColorySites.DEEP / 2.0, 0), site.y() + 2, site.z(ColorySites.DEEP / 2.0, 0)));
 	}
 
 	/** Whether there is something else in the same cave. */

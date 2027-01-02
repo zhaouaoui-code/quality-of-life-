@@ -23,7 +23,7 @@ final class ColorySites {
 	private static final int FURTHEST = 21;
 	/** So far beside its real place there may be one that was only seen from afar, and so much higher or lower. */
 	private static final int BLUR = 4;
-	private static final int BLUR_Y = 4;
+	private static final int BLUR_Y = 3;
 	/** To look twice at what is right around it can move it a little further. */
 	private static final int MOVED = BLUR + 4;
 	private static final int MOVED_Y = BLUR_Y + 2;
@@ -248,14 +248,15 @@ final class ColorySites {
 
 	/** The same place with a score, which is 0 if it is not good enough. */
 	private Site measure(Site site) {
-		double room = 1.0 - rock(site, 6, DEEP, ASIDE, 1, HIGH - 1);
-		double view = room < MIN_ROOM ? 0.0 : 1.0 - rock(site, 7, 12, 4, 1, 4);
-		double front = view < MIN_VIEW ? 0.0 : 1.0 - rock(site, 1, 5, 4, 1, 4);
+		// What is quickly counted and often wrong comes first.
+		double view = 1.0 - rock(site, 7, 12, 4, 1, 4);
+		double ground = view < MIN_VIEW ? 0.0 : rock(site, 0, 5, 5, -3, -2);
+		double front = ground < MIN_GROUND ? 0.0 : 1.0 - rock(site, 1, 5, 4, 1, 4);
 		double back = front < MIN_FRONT ? 0.0 : rock(site, -6, -1, 5, 0, 5);
 		double wall = back < MIN_BACK ? 0.0 : rock(site, -4, 0, 9, 1, 5);
-		double ground = wall < MIN_WALL ? 0.0 : rock(site, 0, 5, 5, -3, -2);
-		double level = ground < MIN_GROUND ? 0.0 : level(site);
-		double score = level < MIN_LEVEL || walk(site) < MIN_WALK ? 0.0 : 2 * room + front + back + wall + level - 2 * rock(site, 6, FURTHEST, 11, 2, 12);
+		double level = wall < MIN_WALL ? 0.0 : level(site);
+		double room = level < MIN_LEVEL ? 0.0 : 1.0 - rock(site, 6, DEEP, ASIDE, 1, HIGH - 1);
+		double score = room < MIN_ROOM || walk(site) < MIN_WALK ? 0.0 : 2 * room + front + back + wall + level - 2 * rock(site, 6, FURTHEST, 11, 2, 12);
 		return new Site(site.x, site.y, site.z, site.turn, score);
 	}
 

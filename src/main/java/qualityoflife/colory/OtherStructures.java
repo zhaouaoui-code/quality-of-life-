@@ -40,7 +40,7 @@ final class OtherStructures {
 	/** Nothing of our own buildings is lower than this, because they stand on dry and level land. */
 	private static final int LOWEST_BUILDING = 40;
 	/** And nothing of villages and outposts. Their streets can go down into caves that are open at the top. */
-	private static final int LOWEST_STREET = 0;
+	private static final int LOWEST_STREET = 16;
 	/** How much room a structure with jigsaws leaves between its edge and the furthest chunk that hears of it, if it changes the land around it. */
 	private static final int JIGSAW_EDGE = 12;
 
@@ -85,7 +85,11 @@ final class OtherStructures {
 	boolean isNear(BoundingBox box) {
 		return kinds.stream().anyMatch(kind -> {
 			BoundingBox around = box.inflatedBy(kind.distance());
-			return around.maxY() >= kind.lowest && findStarts(kind.placement, around).map(chunk -> new Start(kind, chunk)).anyMatch(start -> Clock.time("structures " + start.kind.structure.getClass().getSimpleName() + (start.kind.structure.terrainAdaptation()) + start.kind.structure.step(), () -> isIn(start, around)));
+			return around.maxY() >= kind.lowest && findStarts(kind.placement, around).map(chunk -> new Start(kind, chunk)).anyMatch(start -> Clock.time("structures " + start.kind.structure.getClass().getSimpleName() + (start.kind.structure.terrainAdaptation()) + start.kind.structure.step(), () -> {
+				boolean isIn = isIn(start, around);
+				Clock.count("no because of " + start.kind.structure.getClass().getSimpleName() + start.kind.structure.terrainAdaptation(), isIn ? 1 : 0);
+				return isIn;
+			}));
 		});
 	}
 
@@ -98,6 +102,7 @@ final class OtherStructures {
 			return false;
 		}
 
+		Clock.count("pieces of " + start.kind.structure.getClass().getSimpleName() + start.kind.structure.terrainAdaptation(), 1);
 		return pieces.computeIfAbsent(start, any -> stub.get().getPiecesBuilder().build().pieces().stream().map(StructurePiece::getBoundingBox).toList()).stream().anyMatch(around::intersects);
 	}
 

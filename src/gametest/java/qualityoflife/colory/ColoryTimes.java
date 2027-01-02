@@ -73,16 +73,19 @@ public final class ColoryTimes {
 			int number = Math.floorMod(i, places);
 			ChunkPos chunk = placement.getPotentialStructureChunk(seed, (number % 10 - 5) * placement.spacing(), (number / 10 - 5) * placement.spacing());
 
+			OldColoryStructure.Place old = null;
+			ColoryStructure.Place found = null;
+
 			for (int turn = 0; turn < 2; turn++) {
 				if (turn == (i & 1)) {
-					OldColoryStructure.Place old = time("all old", () -> OldColoryStructure.find(context(generator, random, seed, chunk), generator));
+					old = time("all old", () -> OldColoryStructure.find(context(generator, random, seed, chunk), generator));
 
 					if (isCounted && old != null) {
 						heights.computeIfAbsent("old", any -> new ArrayList<>()).add(old.site().y());
 						times.computeIfAbsent("score old", any -> new ArrayList<>()).add(old.site().score());
 					}
 				} else {
-					ColoryStructure.Place found = time("all new", () -> ColoryStructure.find(context(generator, random, seed, chunk), generator));
+					found = time("all new", () -> ColoryStructure.find(context(generator, random, seed, chunk), generator));
 
 					if (isCounted && found != null) {
 						heights.computeIfAbsent("new", any -> new ArrayList<>()).add(found.site().y());
@@ -91,9 +94,37 @@ public final class ColoryTimes {
 					}
 				}
 			}
+
+			if (isCounted) {
+				counts.merge(old != null && found != null ? "both" : old != null ? "only old" : found != null ? "only new" : "none", 1, Integer::sum);
+
+				if (old != null && found == null) {
+					Clock.isOn = false;
+					counts.merge("missed: " + explain(context(generator, random, seed, chunk), generator, old.site()), 1, Integer::sum);
+				}
+			}
 		}
 
 		System.out.println("PLAYTHROUGH measured: " + seed + " old " + heights.getOrDefault("old", List.of()).size() + " new " + heights.getOrDefault("new", List.of()).size());
+	}
+
+	/** Why a place that the old search found was not found. */
+	private static String explain(Structure.GenerationContext context, NoiseBasedChunkGenerator generator, OldColorySites.Site old) {
+		ChunkPos chunk = context.chunkPos();
+
+		try (LandAhead land = new LandAhead(context, generator, new BoundingBox(chunk.getMiddleBlockX() - 48, -50, chunk.getMiddleBlockZ() - 48, chunk.getMiddleBlockX() + 48, 50, chunk.getMiddleBlockZ() + 48))) {
+			Rooms rooms = new Rooms(land);
+			ColorySites.Site site = new ColorySites.Site(old.x(), old.y(), old.z(), old.turn(), 0.0);
+			double best = 0.0;
+
+			for (int i = 0; i < 9 * 9 * 7 * 3; i++) {
+				best = Math.max(best, new ColorySites(rooms).lookAt(old.x() + i % 9 - 4, old.y() + i / 81 % 7 - 3, old.z() + i / 9 % 9 - 4, Math.floorMod(old.turn() + i / 567 - 1, 16)));
+			}
+
+			List<ColorySites.Site> sites = rooms.findSites(0);
+			boolean isNear = sites.stream().anyMatch(other -> Math.abs(other.x() - old.x()) + Math.abs(other.z() - old.z()) < 12 && Math.abs(other.y() - old.y()) < 6);
+			return (ColoryStructure.look(land, rooms, site, 0) != null ? "good if looked at" : rooms.isDry(site) ? "bad" : "wet") + (best > 0.0 ? ", seen" : ", not seen") + (isNear ? ", one near" : ", none near") + (sites.size() == 16 ? ", 16 others" : "");
+		}
 	}
 
 	/** With what the old search says about the same place. */
@@ -193,7 +224,7 @@ public final class ColoryTimes {
 				}
 			}
 
-			System.out.println("PLAYTHROUGH measured: biomes of " + name + ": " + right + " of 20000, " + wrong + " wrong, " + (middle - start) / 20000 + " ns each, with the filter " + (end - middle) / 20000);
+			System.out.println("PLAYTHROUGH measured: biomes of " + name + ": " + right + " of 20000, " + wrong + " wrong, " + filter + " " + (middle - start) / 20000 + " ns each, with the filter " + (end - middle) / 20000);
 		}
 
 		ChunkGeneratorStructureState state = generator.createState(level.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET), random, seed);
