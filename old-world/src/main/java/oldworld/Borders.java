@@ -1,0 +1,186 @@
+package oldworld;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+
+/**
+ * Where old land ends and new land begins. A world with the same seed that only the new version knows shows where its buildings and caves
+ * will be, so the old version can make land up to there, and right through the place where they would be.
+ */
+final class Borders {
+	static final String SCOUTED = "scouted.nbt";
+	/** When a chunk is finished, the game has decided about all buildings that begin this many chunks away. */
+	private static final int DECIDED = 11;
+	private static final int RADIUS = 6;
+	private static final List<BlockPos> ORIGINS = List.of(new BlockPos(0, 64, 0), new BlockPos(2500, 64, 2500));
+	private static final List<String> SIDES = List.of("beside", "through");
+
+	private Borders() {
+	}
+
+	private static List<Holder.Reference<Structure>> structures(MinecraftServer server) {
+		return server.registryAccess().lookupOrThrow(Registries.STRUCTURE).listElements()
+				.filter(structure -> Goods.isOurs(structure.key().identifier()) && !structure.key().identifier().getPath().equals("mushroom_hut")).toList();
+	}
+
+	static void scout(MinecraftServer server, Steps steps) {
+		ServerLevel level = server.overworld();
+		List<Land.Place> places = new ArrayList<>();
+		CompoundTag scouted = new CompoundTag();
+		steps.then("freeze", () -> Fill.freeze(server));
+
+		for (Holder.Reference<Structure> structure : structures(server)) {
+			String name = structure.key().identifier().getPath();
+
+			for (int i = 0; i < SIDES.size(); i++) {
+				String side = SIDES.get(i);
+				BlockPos origin = ORIGINS.get(i);
+				steps.then("find " + name, () -> {
+					long begin = System.nanoTime();
+					BlockPos pos = level.findNearestMapStructure(HolderSet.direct(structure), origin, 100, false);
+					StructureStart start = pos == null ? null : start(level, ChunkPos.containing(pos), structure.value());
+
+					if (start == null) {
+						Report.wrong("there is no " + name + " around " + origin);
+						return;
+					}
+
+					BoundingBox box = start.getBoundingBox();
+					Set<ChunkPos> chunks = Land.chunksOf(box);
+					Report.note(name + " at " + box + " begins in " + start.getChunkPos() + ", found in " + (System.nanoTime() - begin) / 1_000_000 + " ms, " + chunks.size() + " chunks");
+					Land.hold(level, chunks);
+					Snapshot snapshot = Snapshot.empty();
+					chunks.forEach(chunk -> snapshot.addChunk(level, chunk));
+					CompoundTag tag = snapshot.all();
+					tag.putInt("x", start.getChunkPos().x());
+					tag.putInt("z", start.getChunkPos().z());
+					tag.putString("structure", structure.key().identifier().toString());
+					String title = "border_" + name + "_" + side;
+					scouted.put(title, tag);
+					int edge = side.equals("beside") ? start.getChunkPos().x() - DECIDED - 1 : ChunkPos.containing(box.getCenter()).x();
+					int middle = ChunkPos.containing(box.getCenter()).z();
+					places.add(new Land.Place(title, "overworld", edge - RADIUS, middle - RADIUS, edge, middle + RADIUS));
+				});
+			}
+		}
+
+		steps.then("write", () -> {
+			Land.write(OldWorld.FILES.resolve(Fill.BORDERS), places);
+			new Snapshot(scouted).write(OldWorld.FILES.resolve(SCOUTED));
+		});
+	}
+
+	static StructureStart start(ServerLevel level, ChunkPos pos, Structure structure) {
+		StructureStart start = level.getChunk(pos.x(), pos.z(), ChunkStatus.STRUCTURE_STARTS).getStartForStructure(structure);
+		return start == null || !start.isValid() ? null : start;
+	}
+
+	/** In the old world: what would have been cut is not there at all, and what begins far enough away is whole. */
+	static void check(MinecraftServer server, List<Land.Place> places) {
+		ServerLevel level = server.overworld();
+		CompoundTag scouted = Snapshot.read(OldWorld.FILES.resolve(SCOUTED)).all();
+
+		for (Land.Place place : places) {
+			if (!scouted.contains(place.name())) {
+				continue;
+			}
+
+			CompoundTag found = scouted.getCompoundOrEmpty(place.name());
+			Structure structure = server.registryAccess().lookupOrThrow(Registries.STRUCTURE).getValue(Identifier.parse(found.getStringOr("structure", "")));
+			Snapshot fresh = new Snapshot(found);
+			Set<ChunkPos> chunks = new TreeSet<>(java.util.Comparator.comparingLong(ChunkPos::pack));
+			fresh.part("chunks").keySet().forEach(key -> chunks.add(chunk(key)));
+			Land.hold(level, chunks);
+			StructureStart start = start(level, new ChunkPos(found.getIntOr("x", 0), found.getIntOr("z", 0)), structure);
+			Snapshot mixed = Snapshot.empty();
+			chunks.forEach(pos -> mixed.addChunk(level, pos));
+			List<Differences.Difference> blocks = fresh.compareChunks(mixed).stream().filter(difference -> difference.kind().startsWith("block ")).toList();
+			long ours = blocks.stream().filter(difference -> difference.before().contains(Goods.MOD)).count();
+			Set<ChunkPos> old = place.chunks();
+
+			if (place.name().endsWith("beside")) {
+				Report.check(start != null, "\"" + place.name() + "\" is there, next to old land", "it is missing");
+				Report.check(ours == 0, "\"" + place.name() + "\" has all its blocks", ours + " of them are different");
+				Report.note("\"" + place.name() + "\": " + blocks.size() + " other blocks differ from a world that is only new");
+			} else {
+				int left = chunks.stream().mapToInt(pos -> count(level.getChunk(pos.x(), pos.z()))).sum();
+				Report.check(start == null, "\"" + place.name() + "\" is not there", "it begins in old land");
+				Report.note("\"" + place.name() + "\": " + chunks.stream().filter(old::contains).count() + " of its " + chunks.size() + " chunks are old, and " + left + " blocks of the mod are in them");
+			}
+		}
+	}
+
+	private static ChunkPos chunk(String key) {
+		String[] words = key.split(" ");
+		return new ChunkPos(Integer.parseInt(words[1]), Integer.parseInt(words[2]));
+	}
+
+	/** How many blocks of the mod are in this chunk. */
+	static int count(ChunkAccess chunk) {
+		int count = 0;
+
+		for (LevelChunkSection section : chunk.getSections()) {
+			if (section.maybeHas(Borders::isOurs)) {
+				for (BlockPos pos : BlockPos.betweenClosed(0, 0, 0, 15, 15, 15)) {
+					if (isOurs(section.getBlockState(pos.getX(), pos.getY(), pos.getZ()))) {
+						count++;
+					}
+				}
+			}
+		}
+
+		return count;
+	}
+
+	private static boolean isOurs(BlockState state) {
+		return Goods.isOurs(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()));
+	}
+
+	/** Everything that begins in these chunks has to be whole: each chunk that it reaches into knows about it, and none of them is old. */
+	static void checkPieces(ServerLevel level, Set<ChunkPos> chunks, Set<ChunkPos> old, java.util.Map<String, Integer> counts) {
+		for (ChunkPos pos : chunks) {
+			LevelChunk chunk = level.getChunkSource().getChunkNow(pos.x(), pos.z());
+
+			for (StructureStart start : chunk.getAllStarts().values()) {
+				Identifier id = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getKey(start.getStructure());
+
+				if (!start.isValid() || !Goods.isOurs(id) || old.contains(pos)) {
+					continue;
+				}
+
+				counts.merge(id.getPath(), 1, Integer::sum);
+
+				for (StructurePiece piece : start.getPieces()) {
+					for (ChunkPos reached : Land.chunksOf(piece.getBoundingBox())) {
+						boolean knows = level.getChunk(reached.x(), reached.z(), ChunkStatus.STRUCTURE_REFERENCES).getReferencesForStructure(start.getStructure()).contains(pos.pack());
+
+						if (old.contains(reached) || !knows) {
+							Report.wrong(id.getPath() + " of chunk " + pos + " is cut off in chunk " + reached + (old.contains(reached) ? ", which is old" : ""));
+						}
+					}
+				}
+			}
+		}
+	}
+}

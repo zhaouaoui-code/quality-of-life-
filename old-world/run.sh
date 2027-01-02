@@ -1,0 +1,138 @@
+#!/bin/bash
+# Lets the real server open a world of the last release with the newest version. Only for GitHub Actions, where the server is downloaded.
+#
+#   old-world/run.sh worlds <jar of the old version> <jar of the new one> [<jar of another mod>]
+#   old-world/run.sh speed <jar of the old version> <jar of the new one>
+#
+# Of what the server says, only the lines of the small mod "old-world" and problems are printed.
+set -uo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+PART=$1 OLD=$2 NEW=$3 MORE=${4:-}
+WORK=$HERE/build/run
+SERVER=$WORK/server
+FILES=$WORK/files
+LOGS=$WORK/logs
+OURS='quality_of_life|qualityoflife|qualityOfLife|villagers_and_buckets|villagersandbuckets'
+SEED=${SEED:-1111112}
+FAILED=0
+
+property() {
+	sed -n "s/^$1=//p" "$HERE/gradle.properties"
+}
+
+prepare() {
+	rm -rf "$WORK"
+	mkdir -p "$SERVER/mods" "$FILES" "$LOGS"
+	local meta=https://meta.fabricmc.net/v2/versions
+	local installer
+	installer=$(curl -sSfL --retry 8 --retry-all-errors $meta/installer | python3 -c 'import json, sys; print(next(v["version"] for v in json.load(sys.stdin) if v["stable"]))')
+	curl -sSfL --retry 8 --retry-all-errors -o "$SERVER/server.jar" "$meta/loader/$(property minecraft_version)/$(property loader_version)/$installer/server/jar" || exit 1
+	echo "eula=true" > "$SERVER/eula.txt"
+	cat > "$SERVER/server.properties" <<-PROPERTIES
+		level-seed=$SEED
+		online-mode=false
+		server-ip=127.0.0.1
+		difficulty=normal
+		max-tick-time=-1
+		pause-when-empty-seconds=-1
+		spawn-protection=0
+		view-distance=8
+		simulation-distance=8
+	PROPERTIES
+}
+
+# serve <name of the log> <part> <jar> <world> [<option of Java>...]
+serve() {
+	local name=$1 part=$2 jar=$3 world=$4
+	shift 4
+	rm -rf "$SERVER/mods"
+	mkdir -p "$SERVER/mods" "$WORK/$world"
+	cp "$HERE"/build/mods/*.jar "$jar" ${MORE:+"$MORE"} "$SERVER/mods/"
+	mv "$WORK/$world" "$SERVER/world"
+	echo "== $name: $(basename "$jar") and the world \"$world\""
+	local start=$SECONDS
+	(cd "$SERVER" && timeout -k 20 1500 java -Xms4G -Xmx7G "$@" -Doldworld.do="$part" -Doldworld.files="$FILES" -jar server.jar nogui < /dev/null > "$LOGS/$name.txt" 2>&1)
+	local status=$?
+	mv "$SERVER/world" "$WORK/$world"
+	grep -o 'PLAYTHROUGH .*' "$LOGS/$name.txt"
+	grep -oE '\bat (.*/)?(oldworld|qualityoflife|villagersandbuckets)\..*|Caused by.*|Exception in.*|---- Minecraft Crash.*' "$LOGS/$name.txt" | awk '!seen[$0]++' | head -40
+	echo "PLAYTHROUGH note $name: $(grep -o 'Done ([0-9.]*s)' "$LOGS/$name.txt" | head -1), $((SECONDS - start)) s in all, it ended with $status"
+
+	if [ $status -ne 0 ] || ! grep -q 'PLAYTHROUGH ok all steps are done' "$LOGS/$name.txt"; then
+		wrong "$name did not come to its end"
+		tail -5 "$LOGS/$name.txt" | cut -c1-300
+	fi
+
+	grep -q 'PLAYTHROUGH wrong: ' "$LOGS/$name.txt" && FAILED=1
+}
+
+wrong() {
+	echo "PLAYTHROUGH wrong: $1"
+	FAILED=1
+}
+
+# Warnings and errors, without the time.
+problems() {
+	grep -E '/(WARN|ERROR|FATAL)\]|[Uu]nknown|[Mm]issing' "$LOGS/$1.txt" | grep -v 'PLAYTHROUGH' | sed -E 's/^\[[0-9:.]+\] ?//' | sort -u
+}
+
+# compare_logs <log> <log of the old version> <"wrong" or "note">
+compare_logs() {
+	local lines
+	lines=$(comm -23 <(problems "$1") <(problems "$2"))
+	echo "$lines" | grep -E "$OURS" | head -25 | while read -r line; do echo "PLAYTHROUGH $3 in the log of $1: ${line:0:500}"; done
+	[ "$3" = "wrong:" ] && echo "$lines" | grep -qE "$OURS" && FAILED=1
+	echo "$lines" | grep -vE "$OURS" | grep . | head -12 | while read -r line; do echo "PLAYTHROUGH note other lines in the log of $1: ${line:0:300}"; done
+	echo "PLAYTHROUGH measured $(problems "$1" | wc -l) problems in the log of $1, $(problems "$2" | wc -l) in that of $2, $(problems "$1" | grep -cE "$OURS") of $1 name the mod"
+}
+
+worlds() {
+	serve scout scout "$NEW" fresh
+	serve fill fill "$OLD" world
+	problems fill | grep -E "$OURS" | head -10 | while read -r line; do echo "PLAYTHROUGH note in the log of fill: ${line:0:400}"; done
+	cp -r "$WORK/world" "$WORK/copy"
+	serve control control "$OLD" copy
+	serve open open "$NEW" world
+	compare_logs open control wrong:
+	serve again again "$NEW" world
+	compare_logs again control wrong:
+	serve back back "$OLD" world
+	compare_logs back control note
+}
+
+speed() {
+	serve sites sites "$NEW" fresh
+	rm -rf "$WORK/fresh"
+
+	for round in 1 2 3; do
+		# Each time the other one begins.
+		for version in $([ $((round % 2)) = 1 ] && echo old new || echo new old); do
+			local jar=$OLD
+			[ $version = new ] && jar=$NEW
+			serve "land-$version-$round" land "$jar" "land-$version-$round"
+			rm -rf "$WORK/land-$version-$round"
+		done
+	done
+
+	for round in 1 2; do
+		for version in $([ $round = 1 ] && echo old new || echo new old); do
+			local jar=$OLD
+			[ $version = new ] && jar=$NEW
+			serve "ticks-$version-$round" ticks "$jar" "ticks-$version-$round"
+			rm -rf "$WORK/ticks-$version-$round"
+		done
+	done
+
+	java "$HERE/Times.java" "$FILES/times.txt"
+
+	# What the new version does in that time. Watching it makes everything slower, so this doesn't count.
+	cp "$FILES/times.txt" "$WORK/times.txt"
+	serve land-watched land "$NEW" land-watched "-XX:StartFlightRecording=filename=$WORK/land.jfr,settings=profile,dumponexit=true"
+	java "$HERE/Samples.java" "$WORK/land.jfr" land
+	serve ticks-watched ticks "$NEW" ticks-watched "-XX:StartFlightRecording=filename=$WORK/ticks.jfr,settings=profile,dumponexit=true"
+	java "$HERE/Samples.java" "$WORK/ticks.jfr" ticks
+}
+
+prepare
+$PART
+[ $FAILED = 0 ] && echo "PLAYTHROUGH ok $PART" || { echo "Something is wrong, see above"; exit 1; }

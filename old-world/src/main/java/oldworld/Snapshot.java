@@ -1,0 +1,208 @@
+package oldworld;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.Map;
+import java.util.TreeSet;
+
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.storage.SerializableChunkData;
+import net.minecraft.world.level.storage.TagValueOutput;
+
+/** Everything that the game would save about some chunks, the creatures in them and the players, at one moment. */
+record Snapshot(CompoundTag all) {
+	private static final String CHUNKS = "chunks";
+	private static final String ENTITIES = "entities";
+	private static final String PLAYERS = "players";
+	/** What time does to a chunk, and what the game works out again. */
+	private static final List<String> IGNORED_IN_CHUNKS = List.of("LastUpdate", "InhabitedTime", SerializableChunkData.HEIGHTMAPS_TAG, SerializableChunkData.IS_LIGHT_ON_TAG);
+	private static final int SECTION = 4096;
+
+	static Snapshot empty() {
+		CompoundTag all = new CompoundTag();
+		List.of(CHUNKS, ENTITIES, PLAYERS).forEach(part -> all.put(part, new CompoundTag()));
+		return new Snapshot(all);
+	}
+
+	static Snapshot read(Path file) {
+		try {
+			return new Snapshot(NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()));
+		} catch (IOException problem) {
+			throw new UncheckedIOException(problem);
+		}
+	}
+
+	void write(Path file) {
+		try {
+			NbtIo.writeCompressed(this.all, file);
+		} catch (IOException problem) {
+			throw new UncheckedIOException(problem);
+		}
+	}
+
+	CompoundTag part(String name) {
+		return this.all.getCompoundOrEmpty(name);
+	}
+
+	void addChunk(ServerLevel level, ChunkPos pos) {
+		part(CHUNKS).put(level.dimension().identifier().getPath() + " " + pos.x() + " " + pos.z(), save(level, level.getChunk(pos.x(), pos.z())));
+	}
+
+	static CompoundTag save(ServerLevel level, ChunkAccess chunk) {
+		CompoundTag tag = SerializableChunkData.copyOf(level, chunk).write();
+		IGNORED_IN_CHUNKS.forEach(tag::remove);
+		ListTag sections = tag.getListOrEmpty(SerializableChunkData.SECTIONS_TAG);
+
+		for (int i = 0; i < sections.size(); i++) {
+			CompoundTag section = sections.getCompoundOrEmpty(i);
+			section.remove(SerializableChunkData.BLOCK_LIGHT_TAG);
+			section.remove(SerializableChunkData.SKY_LIGHT_TAG);
+		}
+
+		// The sections with only light in them.
+		sections.removeIf(section -> !((CompoundTag) section).contains("block_states"));
+		return tag;
+	}
+
+	/** Everybody in these chunks except for players. */
+	void addEntities(ServerLevel level, Set<ChunkPos> chunks) {
+		for (Entity entity : level.getAllEntities()) {
+			if (!(entity instanceof Player) && chunks.contains(entity.chunkPosition()) && entity.getType().canSerialize()) {
+				part(ENTITIES).put(entity.getStringUUID(), save(entity));
+			}
+		}
+	}
+
+	void addPlayer(String name, Player player) {
+		part(PLAYERS).put(name, save(player));
+	}
+
+	static CompoundTag save(Entity entity) {
+		TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, entity.registryAccess());
+		entity.saveWithoutId(output);
+		CompoundTag tag = output.buildResult();
+		tag.putString("id", entity.getType().toShortString());
+		return tag;
+	}
+
+	List<Differences.Difference> compareChunks(Snapshot later) {
+		List<Differences.Difference> differences = new ArrayList<>();
+
+		for (String pos : part(CHUNKS).keySet()) {
+			CompoundTag before = part(CHUNKS).getCompoundOrEmpty(pos).copy();
+			CompoundTag after = later.part(CHUNKS).getCompoundOrEmpty(pos).copy();
+			Tag oldSections = before.remove(SerializableChunkData.SECTIONS_TAG);
+			Tag newSections = after.remove(SerializableChunkData.SECTIONS_TAG);
+			differences.addAll(Differences.between("chunk " + pos, "chunk", before, after));
+
+			if (oldSections != null && !oldSections.equals(newSections)) {
+				compareBlocks(pos, (ListTag) oldSections, newSections == null ? new ListTag() : (ListTag) newSections, differences);
+			}
+		}
+
+		return differences;
+	}
+
+	/** Block by block, because the same blocks can be written down in different ways. */
+	private static void compareBlocks(String chunk, ListTag before, ListTag after, List<Differences.Difference> differences) {
+		Map<Integer, CompoundTag> old = byHeight(before);
+		Map<Integer, CompoundTag> now = byHeight(after);
+		Set<Integer> heights = new TreeSet<>(old.keySet());
+		heights.addAll(now.keySet());
+
+		for (int height : heights) {
+			String[] blocks = unpack(old.get(height));
+			String[] others = unpack(now.get(height));
+
+			for (int i = 0; i < SECTION; i++) {
+				if (!blocks[i].equals(others[i])) {
+					String place = "chunk " + chunk + " block " + (i & 15) + " " + (height * 16 + (i >> 8)) + " " + (i >> 4 & 15);
+					differences.add(new Differences.Difference("block " + name(blocks[i]) + " -> " + name(others[i]), place, blocks[i], others[i]));
+				}
+			}
+
+			Tag biomes = old.containsKey(height) ? old.get(height).get("biomes") : null;
+			Tag otherBiomes = now.containsKey(height) ? now.get(height).get("biomes") : null;
+
+			if (biomes != null && !biomes.equals(otherBiomes)) {
+				differences.add(new Differences.Difference("biomes", "chunk " + chunk + " section " + height, biomes.toString(), String.valueOf(otherBiomes)));
+			}
+		}
+	}
+
+	private static Map<Integer, CompoundTag> byHeight(ListTag sections) {
+		Map<Integer, CompoundTag> byHeight = new TreeMap<>();
+
+		for (int i = 0; i < sections.size(); i++) {
+			CompoundTag section = sections.getCompoundOrEmpty(i);
+			byHeight.put((int) section.getByteOr("Y", (byte) 0), section);
+		}
+
+		return byHeight;
+	}
+
+	private static String name(String block) {
+		int start = block.indexOf("Name:\"") + 6;
+		return start < 6 ? block : block.substring(start, block.indexOf('"', start));
+	}
+
+	/** All blocks of a section as text, in the order in which the game saves them. */
+	static String[] unpack(CompoundTag section) {
+		String[] blocks = new String[SECTION];
+		CompoundTag states = section == null ? new CompoundTag() : section.getCompoundOrEmpty("block_states");
+		ListTag palette = states.getListOrEmpty("palette");
+		long[] data = states.getLongArray("data").orElse(new long[0]);
+		String[] names = palette.stream().map(Tag::toString).toArray(String[]::new);
+		int bits = Math.max(4, 32 - Integer.numberOfLeadingZeros(Math.max(0, names.length - 1)));
+		int each = 64 / bits;
+
+		for (int i = 0; i < SECTION; i++) {
+			blocks[i] = names.length == 0 ? "{Name:\"minecraft:air\"}" : data.length == 0 ? names[0] : names[(int) (data[i / each] >>> i % each * bits & (1L << bits) - 1)];
+		}
+
+		return blocks;
+	}
+
+	List<Differences.Difference> compareEntities(Snapshot later) {
+		return compareAll(ENTITIES, later);
+	}
+
+	List<Differences.Difference> comparePlayers(Snapshot later) {
+		return compareAll(PLAYERS, later);
+	}
+
+	private List<Differences.Difference> compareAll(String part, Snapshot later) {
+		List<Differences.Difference> differences = new ArrayList<>();
+
+		for (String key : part(part).keySet()) {
+			CompoundTag before = part(part).getCompoundOrEmpty(key);
+			String name = before.getStringOr("id", "?");
+			Tag after = later.part(part).get(key);
+			differences.addAll(Differences.between(name + " " + key.substring(0, Math.min(12, key.length())), after == null ? name + " is gone" : name, before, after));
+		}
+
+		for (String key : later.part(part).keySet()) {
+			if (!part(part).contains(key)) {
+				CompoundTag after = later.part(part).getCompoundOrEmpty(key);
+				differences.add(new Differences.Difference(after.getStringOr("id", "?") + " is new", key, "nothing", after.toString()));
+			}
+		}
+
+		return differences;
+	}
+}

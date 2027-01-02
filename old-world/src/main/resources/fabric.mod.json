@@ -1,0 +1,13 @@
+{
+	"schemaVersion": 1,
+	"id": "old_world",
+	"version": "1.0.0",
+	"name": "Old World",
+	"environment": "server",
+	"entrypoints": {
+		"server": ["oldworld.OldWorld"]
+	},
+	"depends": {
+		"quality_of_life": "*"
+	}
+}

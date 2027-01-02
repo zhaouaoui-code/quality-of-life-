@@ -1,0 +1,368 @@
+package oldworld;
+
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
+
+/**
+ * Opens the world that the old version made. Once more with the old version, which shows what the game itself changes when it opens a
+ * world, and then with the new one, which may not do anything else.
+ */
+final class Opening {
+	static final BlockPos NEW_GALLERY = new BlockPos(0, 200, 256);
+	static final String LEFT = "left.nbt";
+	static final String NEW_PLACES = "new-places.txt";
+	/** How much new land comes around each piece of old land, in chunks. */
+	private static final int NEW_LAND = 6;
+	private static final int LATER = 400;
+
+	private final MinecraftServer server;
+	private final ServerLevel level;
+	private final Steps steps;
+	private final boolean isNew;
+	private final Snapshot filled = Snapshot.read(OldWorld.FILES.resolve(Fill.FILLED));
+	private final List<Land.Place> places = Land.read(OldWorld.FILES.resolve(Fill.PLACES));
+	private final Snapshot opened = Snapshot.empty();
+	/** What workers were like before they had time to do anything. */
+	private final Map<String, CompoundTag> workers = new TreeMap<>();
+
+	Opening(MinecraftServer server, Steps steps, String part) {
+		this.server = server;
+		this.level = server.overworld();
+		this.steps = steps;
+		this.isNew = part.equals("open");
+	}
+
+	private static java.nio.file.Path file(String name, boolean isNew) {
+		return OldWorld.FILES.resolve(name + (isNew ? "-new.nbt" : "-old.nbt"));
+	}
+
+	void start() {
+		this.steps.then("freeze", () -> Fill.freeze(this.server));
+		this.steps.then("open the land", this::openLand);
+		this.steps.then("open the players", this::openPlayers);
+		this.steps.then("what is known", this::compareKnown);
+
+		if (this.isNew) {
+			this.steps.then("new land", this::makeNewLand);
+			this.steps.then("borders", () -> Borders.check(this.server, this.places));
+		}
+
+		this.steps.then("go", this::letGo);
+		this.steps.until("the thrown hammer is back with its owner", LATER, () -> holdsHammer("Thrower"));
+		this.steps.until("the hammers of the dead are back", LATER, () -> holdsHammer("Dead") && holdsHammer("Risen"));
+		this.steps.until("the shroomlord goes on fighting", LATER, this::isFighting);
+		this.steps.idle(LATER);
+		this.steps.then("stop", () -> Fill.freeze(this.server));
+		this.steps.then("what happened", this::lookAround);
+		this.steps.then("chests", this::openChests);
+
+		if (this.isNew) {
+			this.steps.then("recipes", this::prepareRecipes);
+			this.steps.idle(10);
+			this.steps.then("recipes", this::compareRecipes);
+			Journeys.add(this.server, this.steps);
+			this.steps.then("new things", this::showNewThings);
+		}
+
+		this.steps.then("leave", this::leave);
+	}
+
+	private void openLand() {
+		this.places.forEach(place -> Land.hold(place.level(this.server), place.chunks()));
+		Fill.addLand(this.server, this.places, this.opened);
+		compare("land after opening it again", Snapshot::compareChunks);
+		compare("creatures after opening it again", Snapshot::compareEntities);
+	}
+
+	private interface Comparison {
+		List<Differences.Difference> compare(Snapshot one, Snapshot other);
+	}
+
+	/** What the game does to a world by itself is nobody's fault, and the old version shows what that is. */
+	private void compare(String what, Comparison comparison) {
+		if (this.isNew) {
+			Report.differences(what + ", compared with the old version", comparison.compare(Snapshot.read(file("opened", false)), this.opened), true);
+		} else {
+			Report.differences(what + ", compared with what was saved", comparison.compare(this.filled, this.opened), false);
+		}
+	}
+
+	/** They join one after the other, and what they have is compared before anything can happen to it. */
+	private void openPlayers() {
+		for (String name : this.filled.part("players").keySet()) {
+			ServerPlayer player = People.join(this.server, name);
+			this.opened.addPlayer(name, player);
+
+			if (name.startsWith(Fill.COLLECTOR) || name.startsWith(Fill.KNIGHT)) {
+				People.leave(player);
+			}
+		}
+
+		compare("players after opening it again", Snapshot::comparePlayers);
+		this.opened.write(file("opened", this.isNew));
+	}
+
+	private void compareKnown() {
+		CompoundTag before = Snapshot.read(OldWorld.FILES.resolve(Fill.KNOWN)).all();
+		CompoundTag after = Goods.describe(this.server);
+
+		for (String part : before.keySet()) {
+			List<Differences.Difference> all = Differences.between(part, part, before.get(part), after.get(part));
+			List<Differences.Difference> gone = all.stream().filter(difference -> difference.after().equals("nothing")).toList();
+			List<Differences.Difference> changed = all.stream().filter(difference -> !difference.after().equals("nothing") && !difference.before().equals("nothing")).toList();
+			Report.differences(part + " that are gone", gone, true);
+			Report.differences(part + " that are not as before", changed, false);
+			Report.note(all.size() - gone.size() - changed.size() + " new " + part);
+		}
+	}
+
+	/** Goes on around all old land, and looks whether anything reaches into it. */
+	private void makeNewLand() {
+		Map<String, Integer> counts = new TreeMap<>();
+
+		for (Land.Place place : this.places) {
+			if (place.name().equals("gallery") || place.name().equals("arena")) {
+				continue;
+			}
+
+			ServerLevel level = place.level(this.server);
+			Set<ChunkPos> all = place.bigger(NEW_LAND);
+			long start = System.nanoTime();
+			Land.hold(level, all);
+			Report.note("new land around \"" + place.name() + "\": " + (all.size() - place.chunks().size()) + " chunks in " + (System.nanoTime() - start) / 1_000_000 + " ms");
+			Set<ChunkPos> old = new HashSet<>();
+			this.places.stream().filter(other -> other.dimension().equals(place.dimension())).forEach(other -> old.addAll(other.chunks()));
+			Borders.checkPieces(level, all, old, counts);
+			counts.merge("blocks of the mod", all.stream().filter(pos -> !old.contains(pos)).mapToInt(pos -> Borders.count(level.getChunk(pos.x(), pos.z()))).sum(), Integer::sum);
+		}
+
+		Report.measured("new land has " + counts);
+		Snapshot again = Snapshot.empty();
+		Fill.addLand(this.server, this.places, again);
+		Report.differences("old land after new land came around it", this.opened.compareChunks(again), true);
+		this.places.stream().filter(place -> !place.name().equals("gallery") && !place.name().equals("arena"))
+				.forEach(place -> Land.release(place.level(this.server), place.bigger(NEW_LAND).stream().filter(pos -> !place.chunks().contains(pos)).toList()));
+	}
+
+	private void letGo() {
+		this.level.getAllEntities().forEach(entity -> {
+			if (entity instanceof Villager villager && villager.hasCustomName()) {
+				this.workers.put(villager.getCustomName().getString(), Snapshot.save(villager));
+			}
+		});
+		this.server.tickRateManager().setFrozen(false);
+		ServerPlayer dead = People.find(this.server, "Dead");
+		Report.check(dead.isDeadOrDying(), "who was dead is still dead", "they have " + People.health(dead));
+		dead.connection.handleClientCommand(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
+		ServerPlayer risen = People.find(this.server, "Dead");
+		risen.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+	}
+
+	private boolean holdsHammer(String name) {
+		ServerPlayer player = People.find(this.server, name);
+		int count = 0;
+
+		for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+			count += BuiltInRegistries.ITEM.getKey(player.getInventory().getItem(slot).getItem()).getPath().equals("thors_hammer") ? 1 : 0;
+		}
+
+		return count >= (name.equals("Thrower") ? 1 : 2);
+	}
+
+	private boolean isFighting() {
+		return Fill.lords(this.level).stream().anyMatch(lord -> ((Mob) lord).getTarget() == People.find(this.server, "Fighter") && lord.hurtTime == 0 && lord.tickCount > 100);
+	}
+
+	private void lookAround() {
+		Map<String, Integer> alive = new TreeMap<>();
+		Map<String, Villager> now = new HashMap<>();
+		this.level.getAllEntities().forEach(entity -> {
+			if (entity instanceof LivingEntity && entity.isAlive()) {
+				alive.merge(entity.getType().toShortString(), 1, Integer::sum);
+			}
+
+			if (entity instanceof Villager villager && villager.hasCustomName()) {
+				now.put(villager.getCustomName().getString(), villager);
+			}
+		});
+		Report.note("who is alive later: " + alive);
+
+		for (Map.Entry<String, CompoundTag> worker : this.workers.entrySet()) {
+			Villager villager = now.get(worker.getKey());
+
+			if (villager == null) {
+				Report.wrong(worker.getKey() + " is gone");
+				continue;
+			}
+
+			CompoundTag after = Snapshot.save(villager);
+			List<Differences.Difference> changed = new ArrayList<>();
+
+			for (String key : List.of("VillagerData", "Offers", "Xp", "CustomName", "Health")) {
+				changed.addAll(Differences.between(worker.getKey(), key, worker.getValue().get(key), after.get(key)));
+			}
+
+			Report.differences(worker.getKey() + " and the trades", changed, true);
+			boolean hadWork = worker.getValue().toString().contains("job_site");
+
+			if (hadWork) {
+				Report.check(villager.getBrain().hasMemoryValue(MemoryModuleType.JOB_SITE), worker.getKey() + " still has the same work", "it is gone");
+			}
+		}
+
+		for (int z = 4; z < 60; z += 8) {
+			BlockPos end = Fill.ARENA.offset(88, 1, z);
+			Report.check(this.level.getBlockState(end).isAir(), "the fuse " + z + " burned on until its end", "there is " + this.level.getBlockState(end));
+		}
+
+		Snapshot later = Snapshot.empty();
+		List<Land.Place> shown = this.places.stream().filter(place -> place.name().equals("gallery")).toList();
+		Fill.addLand(this.server, shown, later);
+		later.write(file("later", this.isNew));
+
+		if (this.isNew) {
+			Report.differences("the gallery " + LATER + " ticks later, compared with the old version", Snapshot.read(file("later", false)).compareChunks(later), false);
+		}
+	}
+
+	/** Chests that nobody has opened yet, in the gallery and in all old land. */
+	private void openChests() {
+		ServerPlayer player = People.find(this.server, "Risen");
+		CompoundTag loot = new CompoundTag();
+
+		for (Land.Place place : this.places) {
+			for (ChunkPos pos : place.chunks()) {
+				for (BlockEntity entity : List.copyOf(place.level(this.server).getChunk(pos.x(), pos.z()).getBlockEntities().values())) {
+					if (entity instanceof RandomizableContainerBlockEntity chest && chest.getLootTable() != null) {
+						String table = chest.getLootTable().identifier().toString();
+						chest.unpackLootTable(player);
+						CompoundTag stacks = new CompoundTag();
+
+						for (int slot = 0; slot < chest.getContainerSize(); slot++) {
+							if (!chest.getItem(slot).isEmpty()) {
+								stacks.put("" + slot, Goods.save(this.server.registryAccess(), chest.getItem(slot)));
+							}
+						}
+
+						loot.put(table + " at " + entity.getBlockPos().toShortString(), stacks);
+						Report.check(!stacks.isEmpty(), "a chest of " + table, "it is empty");
+					}
+				}
+			}
+		}
+
+		Report.measured(loot.size() + " chests opened for the first time");
+		new Snapshot(loot).write(file("loot", this.isNew));
+
+		if (this.isNew) {
+			Report.differences("what was in them, compared with the old version", Differences.between("chest", "loot", Snapshot.read(file("loot", false)).all(), loot), false);
+		}
+	}
+
+	private static String newcomer(String name) {
+		return name.replace(Fill.COLLECTOR, "Newcomer");
+	}
+
+	private List<String> collectors() {
+		return this.filled.part("players").keySet().stream().filter(name -> name.startsWith(Fill.COLLECTOR)).sorted().toList();
+	}
+
+	/** Someone who plays for the first time gets the same things as someone who has played before. */
+	private void prepareRecipes() {
+		for (String name : collectors()) {
+			ServerPlayer old = People.join(this.server, name);
+			ServerPlayer young = People.join(this.server, newcomer(name));
+
+			for (int slot = 0; slot < 36; slot++) {
+				young.getInventory().setItem(slot, old.getInventory().getItem(slot).copy());
+			}
+		}
+	}
+
+	private Set<String> recipesOf(String name) {
+		ServerPlayer player = People.find(this.server, name);
+		return this.server.getRecipeManager().getRecipes().stream().filter(recipe -> player.getRecipeBook().contains(recipe.id()))
+				.map(recipe -> recipe.id().identifier().toString()).collect(Collectors.toCollection(TreeSet::new));
+	}
+
+	private void compareRecipes() {
+		CompoundTag known = Snapshot.read(OldWorld.FILES.resolve(Fill.KNOWN)).all().getCompoundOrEmpty("recipes");
+		Set<String> unlocked = new TreeSet<>();
+
+		for (String name : collectors()) {
+			Set<String> old = recipesOf(name);
+			Set<String> missing = recipesOf(newcomer(name));
+			unlocked.addAll(old);
+			missing.removeAll(old);
+			Report.check(missing.isEmpty(), name + " knows " + old.size() + " recipes, at least as many as a new player with the same things", "these are missing: " + missing);
+		}
+
+		unlocked.removeIf(known::contains);
+		Report.measured(unlocked.size() + " new recipes are unlocked for those who played before: " + unlocked);
+		collectors().forEach(name -> {
+			People.leave(People.find(this.server, name));
+			People.leave(People.find(this.server, newcomer(name)));
+		});
+	}
+
+	/** Everything that only the new version has, for the next time that the world is opened. */
+	private void showNewThings() {
+		CompoundTag known = Snapshot.read(OldWorld.FILES.resolve(Fill.KNOWN)).all().getCompoundOrEmpty("ids");
+		Land.Place place = Gallery.place("new_gallery", NEW_GALLERY);
+		Land.hold(this.level, place.chunks());
+		place.chunks().forEach(pos -> this.level.setChunkForced(pos.x(), pos.z(), true));
+		Gallery gallery = new Gallery(this.level, NEW_GALLERY, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+		ServerPlayer fighter = People.find(this.server, "Fighter");
+		Report.measured(gallery.showCreatures(isNew(known, "minecraft:entity_type"), fighter, true) + " new creatures");
+		Report.measured(gallery.showCreatures(isNew(known, "minecraft:entity_type"), fighter, false) + " new things that fly");
+		Report.measured(gallery.showBlocks(isNew(known, "minecraft:block")) + " states of new blocks");
+		Report.measured(gallery.showItems(Goods.all(this.server, isNew(known, "minecraft:item"))) + " new kinds of stacks");
+		List<Land.Place> all = new ArrayList<>(this.places);
+		all.add(place);
+		Land.write(OldWorld.FILES.resolve(NEW_PLACES), all);
+	}
+
+	private static java.util.function.Predicate<Identifier> isNew(CompoundTag known, String registry) {
+		CompoundTag names = known.getCompoundOrEmpty(registry);
+		return id -> Goods.isOurs(id) && !names.contains(id.toString());
+	}
+
+	private void leave() {
+		Snapshot left = Snapshot.empty();
+		this.server.getPlayerList().getPlayers().forEach(player -> left.addPlayer(player.getScoreboardName(), player));
+		People.leaveAll(this.server);
+
+		if (this.isNew) {
+			Fill.addLand(this.server, Land.read(OldWorld.FILES.resolve(NEW_PLACES)), left);
+			left.write(OldWorld.FILES.resolve(LEFT));
+		}
+	}
+}
