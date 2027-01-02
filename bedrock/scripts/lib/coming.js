@@ -9,7 +9,7 @@ import { distance, dot, minus } from "./vectors.js";
 /** How far somebody gets in a tick who walks, and from how far on he comes so fast that it looks ahead of him. Who gets farther than the last was brought there. */
 const WALK = 0.2, FAST = 0.35, FASTEST = 4;
 /** How far ahead it looks then, and how often it looks where somebody is, both in ticks. */
-const AHEAD = 450, OFTEN = 20;
+const AHEAD = 750, OFTEN = 20;
 /** Somebody who is so near hears or notices it, wherever he looks. */
 const TOO_NEAR = 12;
 /** What is farther away from the middle of what he sees than this isn't on his screen: about 75 degrees. */
@@ -32,9 +32,9 @@ function travelers() {
     });
 }
 
-/** Where somebody is who doesn't get farther than that in a tick, and where he will be soon if he is fast. @param {number} [fastest] */
+/** Where somebody is who doesn't get farther than that in a tick, and where he will be soon and later if he is fast. @param {number} [fastest] */
 const spots = (fastest = Infinity) => travelers().filter(({ way }) => Math.hypot(way.x, way.z) <= fastest).flatMap(({ x, z, way }) =>
-    (Math.hypot(way.x, way.z) > FAST ? [0, AHEAD] : [0]).map((ticks) => ({ from: { x: x + way.x * ticks, z: z + way.z * ticks }, x, z, way })));
+    (Math.hypot(way.x, way.z) > FAST ? [0, AHEAD / 2, AHEAD] : [0]).map((ticks) => ({ from: { x: x + way.x * ticks, z: z + way.z * ticks }, x, z, way })));
 
 /** Whether anybody still comes to a place. Who flies has often turned away or passed it until its turn comes. @param {Place} place @param {number} far @param {number} [fastest] */
 export const isOnTheWay = ({ x, z }, far, fastest) => spots(fastest).some(({ from }) => Math.hypot(from.x - x, from.z - z) <= far);

@@ -11,8 +11,8 @@ system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => {
     if (id === "quality_of_life:land_answer" && message) busy = system.currentTick;
 }, { namespaces: ["quality_of_life"] });
 
-/** From so far away nobody has asked for the land yet, and the same for somebody who will be much nearer in 15 seconds. */
-const START = 460, AHEAD = 450, FAST = 0.35;
+/** From so far away nobody has asked for the land yet, and the same for somebody who will be much nearer in 37 seconds. */
+const START = 460, AHEAD = 750, FAST = 0.35;
 
 /**
  * Somebody comes straight to a place, from where all around him is done like for everybody who came there on his own, until something is there, and looks at it. Returns what it is, how far away he still was, and how long that took. Less than 0 blocks away means that he had arrived already.

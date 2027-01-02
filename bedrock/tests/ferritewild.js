@@ -124,7 +124,8 @@ const STANDS = 300;
 
 test("what somebody does while a cave grows stays", async (t) => {
     for (let n = 0; n < 6; n++) {
-        const place = await findNew(t), mine = [];
+        const place = await findNew(t);
+        let mine = [];
         let cave, half;
         await visit(t, place, 96, async (dimension) => {
             await t.wait(100);
@@ -152,6 +153,8 @@ test("what somebody does while a cave grows stays", async (t) => {
                 t.near(y, half.y + 2, 0.1, "the height of the player");
                 t.equal(t.health(player), 20, "health");
                 player.disconnect();
+                // Gravel and water can come in by themselves
+                mine = mine.filter(({ at, type }) => dimension.getBlock(at).typeId === type);
             }
             cave = await growing;
             // While others wait for land it gives up after a while. When it tries again, the earth looks like any other earth
@@ -162,7 +165,7 @@ test("what somebody does while a cave grows stays", async (t) => {
             for (const { at, type } of mine) {
                 const is = dimension.getBlock(at).typeId;
                 now[`${type} ${is}`] = (now[`${type} ${is}`] ?? 0) + 1;
-                // Gravel and water can come in by themselves
+                // And they can come in later
                 if (type === "minecraft:dirt" ? is !== type && !isLater : type === "minecraft:oak_planks" ? is !== type : /ferrite|thermite|cobble|ore$/.test(is)) changed++;
             }
             t.log("place", place, "cave", cave, "dug and filled", now);

@@ -78,7 +78,9 @@ async function goOn() {
     while (queue.length) {
         const first = queue.reduce((a, b) => (b.when < a.when ? b : a)), start = system.currentTick;
         queue.splice(queue.indexOf(first), 1);
-        await (first.when - start < URGENT ? hurried(first.start) : first.start());
+        const done = first.start(), clock = system.runTimeout(() => void hurried(() => done), Math.max(1, first.when - start - URGENT));
+        await done;
+        system.clearRun(clock);
         if (TESTING) console.info(`[LAND] ${notes.splice(0).join(", ") || "nothing"}, done after ${system.currentTick - start} ticks, ${first.when - system.currentTick} before somebody needs it. ${queue.length} are waiting`);
     }
     letGo();
