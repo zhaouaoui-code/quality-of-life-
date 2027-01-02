@@ -4,7 +4,7 @@ import { BlockVolume, ListBlockVolume, BlockPermutation, system, world } from "@
 import { mix } from "../ferrite/dice.js";
 import { slowly, stayAt, visited as visitedFerrite } from "../ferrite/growing.js";
 import { isCave, placesAround as ferriteAround, recall as recallFerrite } from "../ferrite/places.js";
-import { sees } from "../lib/places.js";
+import { markOfNewLand, sees } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { add, distance, middle } from "../lib/vectors.js";
 import { blocksOf, HIGH, lichenOf, nameOf, REACH, shapeOf } from "./dome.js";
@@ -133,10 +133,10 @@ async function find(place, shape) {
     }));
 }
 
-/** Writes down what became of a place. Its hidden blocks aren't needed any more. @template {Dome | null} T @param {Place} place @param {T} dome @returns {T} */
+/** Writes down what became of a place. Its hidden blocks aren't needed any more, but others still ask whether the land is new. @template {Dome | null} T @param {Place} place @param {T} dome @returns {T} */
 function finish(place, dome) {
     const dimension = overworld(), seeds = findSeeds(place), from = cornerOf(place), to = { x: from.x + WIDE - 1, y: TOP - 1, z: from.z + WIDE - 1 };
-    if (seeds.length) dimension.fillBlocks(new ListBlockVolume(seeds), "minecraft:bedrock");
+    if (seeds.length) dimension.fillBlocks(new ListBlockVolume(seeds), markOfNewLand());
     remember(place, dome ?? (dimension.containsBlock(new BlockVolume(from, to), { excludeTypes: ["minecraft:air"] }, true) ? null : false));
     return dome;
 }

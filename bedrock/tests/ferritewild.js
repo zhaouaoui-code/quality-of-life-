@@ -120,6 +120,19 @@ test("what somebody does while a cave grows stays", async (t) => {
     throw new Error("nowhere somebody could dig");
 }, { ticks: 12000, alone: true });
 
+test("all new land has a mark, also where a Colory may stand", async (t) => {
+    const marks = { bedrock: 0, colory: 0 }, half = HALF[2];
+    for (const place of places.slice(0, 12)) await visit(t, place, half, (dimension) => {
+        for (let x = place.x - half + 8; x < place.x + half; x += 16) for (let z = place.z - half + 8; z < place.z + half; z += 16) {
+            const mark = dimension.getBlock({ x, y: -64, z });
+            if (mark.typeId === "quality_of_life:colory_seed") marks.colory++;
+            else if (mark.permutation.getState("infiniburn_bit")) marks.bedrock++;
+        }
+    });
+    t.log(marks);
+    t.equal(marks.bedrock + marks.colory, 12 * (2 * half / 16) ** 2, "chunks with a mark");
+}, { ticks: 6000, alone: true });
+
 test("land that is older than the add-on stays as it is", async (t) => {
     // Far from the players of the other tests, or else a cave may grow there already
     const place = await findNew(t, places.slice(PLACES).reverse());
@@ -138,7 +151,8 @@ test("no cave digs into older land from the land beside it", async (t) => {
         const isDone = await visit(t, place, half, async (dimension) => {
             await t.wait(200);
             const seed = findSeed(place), corner = { x: place.x - 48, z: place.z + 32 }, mark = { x: corner.x + 8, y: -64, z: corner.z + 8 };
-            if (!seed) return void await visited(t, place);
+            // Where a Colory may stand is another mark
+            if (!seed || dimension.getBlock(mark).typeId !== "minecraft:bedrock") return void await visited(t, place);
             const ferrite = () => {
                 let count = 0;
                 for (let x = place.x - half; x < place.x + half; x += 32) for (let z = place.z - half; z < place.z + half; z += 32) count += inBox({ x, y: Math.max(-60, seed.y - 52), z }, { x: x + 31, y: seed.y + 30, z: z + 31 }, ["ferrite", "iron_ferrite", "thermite"].map((name) => `quality_of_life:${name}`)).length;

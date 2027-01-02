@@ -61,6 +61,13 @@ async function cave(t, { floor = 20, half = 20, aside = 0, rock = floor < 0 ? "m
 
 const visited = async (t) => (await ask(t, "visit", { place: placeOf(t) })).dome;
 const known = async (t) => (await ask(t, "recall", { place: placeOf(t) })).dome;
+/** How many chunks there count as new land. */
+const newChunks = (t) => {
+    const { x, z } = placeOf(t);
+    let count = 0;
+    for (let a = x - HALF + 8; a < x + HALF; a += 16) for (let c = z - HALF + 8; c < z + HALF; c += 16) if (t.dimension.getBlock({ x: a, y: -64, z: c }).permutation.getState("infiniburn_bit")) count++;
+    return count;
+};
 const seedsLeft = (t) => {
     const { x, z } = placeOf(t);
     return t.dimension.getBlocks(new BlockVolume({ x: x - HALF, y: -64, z: z - HALF }, { x: x + HALF - 1, y: -64, z: z + HALF - 1 }), { includeTypes: [SEED] }, true).getCapacity();
@@ -121,6 +128,7 @@ for (const [floor, rock] of [[20], [-20], [-2], [10, "quality_of_life:ferrite"]]
     const { dome, found } = await colory(t, { floor, rock });
     t.log(dome, { ...found, cells: undefined });
     t.equal(seedsLeft(t), 0, "hidden blocks that are left");
+    t.equal(newChunks(t), 36, "chunks that still count as new land");
     t.equal(dome.state, "closed", "state");
     t.ok(found.lichen >= 3 && found.lichen <= 7, `${found.lichen} glow lichens`);
     const floorCells = found.cells.hollow.filter(([, y]) => y === dome.at.y);

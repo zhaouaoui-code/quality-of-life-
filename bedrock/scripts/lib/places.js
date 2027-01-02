@@ -1,4 +1,4 @@
-import { Direction, world } from "@minecraft/server";
+import { BlockPermutation, Direction, world } from "@minecraft/server";
 
 /** @typedef {import("@minecraft/server").Dimension} Dimension */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
@@ -27,9 +27,15 @@ export function biomeAt(dimension, location) {
 }
 
 /** The bedrock that is put into every chunk of the Overworld that is made with this add-on (gen/corn.py), and where in its chunk. Nothing else looks for it, and nobody can take it away. */
-const MARK = { x: 8, y: -64, z: 8 };
+const MARK = { x: 8, y: -64, z: 8 }, INFINIBURN = "infiniburn_bit";
+export const markOfNewLand = () => BlockPermutation.resolve("minecraft:bedrock", { [INFINIBURN]: true });
+/** Where a Colory may stand there is its own hidden block instead, until the add-on was there (gen/colory.py). */
+const COLORY = "quality_of_life:colory_seed";
 /** Whether a chunk was made with this add-on. What grows by itself stays out of older ones, because somebody may have built there. @param {Dimension} dimension @param {number} x @param {number} z its corner */
-export const isNewChunk = (dimension, x, z) => blockAt(dimension, { x: x + MARK.x, y: MARK.y, z: z + MARK.z })?.permutation.getState("infiniburn_bit") === true;
+export function isNewChunk(dimension, x, z) {
+    const mark = blockAt(dimension, { x: x + MARK.x, y: MARK.y, z: z + MARK.z });
+    return mark?.typeId === COLORY || mark?.permutation.getState(INFINIBURN) === true;
+}
 
 /** Plays a sound for everybody near. @param {Dimension} dimension @param {string} sound @param {Vector3} location @param {{pitch?: number, volume?: number}} [options] */
 export function playSound(dimension, sound, location, options) {
