@@ -513,7 +513,9 @@ final class Fill {
 		if (Buckets.arePresent()) {
 			// The world remembers who came out of a bucket, so that nobody comes out twice.
 			player.getInventory().setSelectedSlot(carried.size());
-			Buckets.carry(player, villagers.getLast());
+			// Some have climbed onto the block where they work.
+			Buckets.carry(player, villagers.stream().filter(villager -> !villager.isRemoved() && this.level.getBlockState(villager.blockPosition()).isAir()
+					&& this.level.getBlockState(villager.blockPosition().below()).is(Blocks.STONE)).findFirst().orElseThrow());
 		}
 
 		move(player, ARENA.offset(70, 1, 80));

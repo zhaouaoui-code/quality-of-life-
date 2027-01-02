@@ -51,7 +51,8 @@ final class Again {
 		boolean isGame = !(difference.before() + difference.after()).contains(Goods.MOD);
 
 		try {
-			return difference.kind().endsWith("_ticks[].t") || isGame && difference.kind().endsWith("_ticks[]") || Files.readAllLines(OldWorld.FILES.resolve(Opening.USUAL)).contains(difference.kind());
+			return difference.kind().endsWith("_ticks[].t") || isGame && (difference.kind().endsWith("_ticks[]") || difference.kind().equals("chunk.PostProcessing[]"))
+					|| Files.readAllLines(OldWorld.FILES.resolve(Opening.USUAL)).contains(difference.kind());
 		} catch (IOException problem) {
 			throw new UncheckedIOException(problem);
 		}
