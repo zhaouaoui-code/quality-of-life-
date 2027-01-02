@@ -1,6 +1,7 @@
 package oldworld;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
@@ -96,6 +97,16 @@ final class Buckets {
 			player.getInventory().setSelectedSlot(Integer.parseInt(number));
 			BlockPos ground = player.blockPosition().offset(slot++ - 2, -1, 1);
 			putDown(player, ground, carried.getCompoundOrEmpty(number));
+		}
+
+		if (arePresent()) {
+			List<Villager> farmers = new ArrayList<>();
+			server.overworld().getAllEntities().forEach(entity -> {
+				if (entity instanceof Villager villager && villager.hasCustomName() && villager.getCustomName().getString().equals("Old farmer")) {
+					farmers.add(villager);
+				}
+			});
+			carry(player, farmers.getFirst());
 		}
 	}
 

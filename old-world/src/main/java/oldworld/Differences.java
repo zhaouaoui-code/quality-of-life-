@@ -7,6 +7,7 @@ import java.util.TreeSet;
 
 import net.minecraft.nbt.CollectionTag;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.FloatTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
@@ -55,7 +56,7 @@ final class Differences {
 			if (before != after) {
 				add(kind, before, after);
 			}
-		} else if (before.equals(after)) {
+		} else if (before.equals(after) || isSameAngle(kind, before, after)) {
 			return;
 		} else if (before instanceof CompoundTag one && after instanceof CompoundTag other) {
 			Set<String> keys = new TreeSet<>(one.keySet());
@@ -66,6 +67,11 @@ final class Differences {
 		} else {
 			add(kind, before, after);
 		}
+	}
+
+	/** The game loads 360 degrees as 0. */
+	private static boolean isSameAngle(String kind, Tag before, Tag after) {
+		return kind.endsWith(".Rotation[]") && before instanceof FloatTag one && after instanceof FloatTag other && (one.floatValue() - other.floatValue()) % 360.0F == 0.0F;
 	}
 
 	private void compareLists(String kind, ListTag before, ListTag after) {

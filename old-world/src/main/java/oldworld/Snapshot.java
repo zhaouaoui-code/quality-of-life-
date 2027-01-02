@@ -36,7 +36,7 @@ record Snapshot(CompoundTag all) {
 	private static final List<String> IGNORED_IN_CHUNKS = List.of("LastUpdate", "InhabitedTime", SerializableChunkData.HEIGHTMAPS_TAG, SerializableChunkData.IS_LIGHT_ON_TAG);
 	private static final int SECTION = 4096;
 	/** Names of the mod, also in the middle of a text. */
-	static final Pattern NAME = Pattern.compile("\\b" + Goods.MOD + ":[a-z0-9_/.-]+");
+	static final Pattern NAME = Pattern.compile("\\b(" + Goods.MOD + "|villagers_and_buckets):[a-z0-9_/.-]+");
 
 	static Snapshot empty() {
 		CompoundTag all = new CompoundTag();
