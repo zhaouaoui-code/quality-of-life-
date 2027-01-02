@@ -159,6 +159,9 @@ def run(server, commit):
         oldworld.activate(server / "worlds/test", lists)
         file.write_text(text + "".join(f"{key}={value}\n" for key, value in (WATCHDOG | {"script-watchdog-memory-warning": MEMORY[i]}).items()))
         profiled = i == len(ORDER)
+        if profiled:
+            # This time doesn't count, so the add-on can say which land it asks for
+            (server / "behavior_packs" / oldworld.FOLDERS["behavior"][1] / "scripts/lib/testing.js").write_text("export const TESTING = true;\n")
         said, took = play(server, f"{i + 1}: {addons[which].stem}{' with the profiler' if profiled else ''}", players, profiled)
         lines += said
         results.append((which if not profiled else "new with the profiler", took))

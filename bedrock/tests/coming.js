@@ -8,10 +8,10 @@ const MORE = 12, AHEAD = 1500, FAST = 0.35;
 
 /**
  * Somebody comes straight to a place until something is there, and looks at it. Returns what it is, how far away he still was, and how long that took. Less than 0 blocks away means that he had arrived already.
- * @param {any} t @param {{x: number, z: number}} place @param {number} speed @param {() => Promise<any>} find what is there, or undefined @param {{near?: number, ahead?: number, stays?: number}} [more] how far away the add-on begins, how many ticks ahead it looks if he is fast, and how many ticks he waits there for it
+ * @param {any} t @param {{x: number, z: number}} place @param {number} speed @param {() => Promise<any>} find what is there, or undefined @param {{near?: number, stays?: number}} [more] how far away the add-on begins, and how many ticks he waits there for it
  */
-export async function comeTo(t, place, speed, find, { near = 448, ahead = AHEAD, stays = 0 } = {}) {
-    const from = near + MORE + (speed > FAST ? ahead * speed : 0), start = system.currentTick, player = t.player(0, 0, 0, { mode: GameMode.Creative }), awayNow = () => from - (system.currentTick - start) * speed;
+export async function comeTo(t, place, speed, find, { near = 448, stays = 0 } = {}) {
+    const from = near + MORE + (speed > FAST ? AHEAD * speed : 0), start = system.currentTick, player = t.player(0, 0, 0, { mode: GameMode.Creative }), awayNow = () => from - (system.currentTick - start) * speed;
     const clock = system.runInterval(() => {
         const away = Math.max(0, awayNow());
         if (player.isValid) player.teleport({ x: place.x + 0.6 * away, y: 160, z: place.z + 0.8 * away }, { dimension: player.dimension, facingLocation: { ...place, y: 70 } });
