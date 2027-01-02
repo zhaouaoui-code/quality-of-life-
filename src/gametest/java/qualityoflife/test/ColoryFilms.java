@@ -57,6 +57,11 @@ final class ColoryFilms extends CaveFilms {
 		Vec3 show() {
 			return Colories.front(colory, 6.0, 0.0, 1.8);
 		}
+
+		/** How much higher or lower the floor in front of it is than the one inside. */
+		int step() {
+			return Math.abs(way.getLast().getY() - colory.middle().getY());
+		}
 	}
 
 	private void findScenes() {
@@ -67,15 +72,15 @@ final class ColoryFilms extends CaveFilms {
 
 		for (ColoryPiece colory : colories) {
 			Scene scene = onServer(level -> findScene(level, colory));
-			System.out.println("PLAYTHROUGH note: one sees the Colory at " + colory.middle().toShortString() + ", which looks to " + colory.way() + ", on " + scene.way.size() + " blocks of the way to it");
+			System.out.println("PLAYTHROUGH note: one sees the Colory at " + colory.middle().toShortString() + ", which looks to " + colory.way() + ", on " + scene.way.size() + " blocks of the way to it, whose end is " + (scene.way.isEmpty() ? "nowhere" : scene.step() + " blocks higher or lower"));
 			found.add(scene);
 		}
 
-		// First those without deepslate, which is so dark that one sees little, and then those that one sees from furthest away.
-		scenes = new ArrayList<>(found.stream().filter(scene -> scene.way.size() >= 12).sorted(Comparator.comparing((Scene scene) -> scene.colory.middle().getY() < STONE).thenComparing(scene -> -scene.way.size())).toList());
+		// First those without deepslate, which is so dark that one sees little, then those to which one doesn't look up, and then those that one sees from furthest away.
+		scenes = new ArrayList<>(found.stream().filter(scene -> scene.way.size() >= 12).sorted(Comparator.comparing((Scene scene) -> scene.colory.middle().getY() < STONE).thenComparing(Scene::step).thenComparing(scene -> -scene.way.size())).toList());
 		check(scenes.size() > 3, "One sees none of them from far away");
-		// The one for the fight is one into which a hole goes straight.
-		Scene straight = scenes.stream().filter(scene -> Math.abs(scene.colory.way().x * scene.colory.way().z) < 0.01).findFirst().orElse(scenes.get(1));
+		// The one for the fight is one into which a hole goes straight, and the jock sees through it who stands outside.
+		Scene straight = scenes.stream().filter(scene -> Math.abs(scene.colory.way().x * scene.colory.way().z) < 0.01 && scene.step() < 2).findFirst().orElse(scenes.get(1));
 		scenes.remove(straight);
 		scenes.add(1, straight);
 	}
