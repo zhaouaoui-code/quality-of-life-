@@ -163,6 +163,12 @@ export class Test {
         while (ready < tests.filter((entry) => entry.after).length) await system.waitTicks(1);
     }
 
+    /** Until this test is over the add-on may work so many milliseconds in a tick on things that take long. Only for tests that don't ask how long something takes. */
+    hurry(millis = 40) {
+        system.sendScriptEvent("quality_of_life:slowly_budget", `${millis}`);
+        this.cleanup.push(() => system.sendScriptEvent("quality_of_life:slowly_budget", ""));
+    }
+
     /** Something to read in the log. */
     log(...parts) {
         console.info(`[TEST] note ${this.entry.name}: ${parts.map((p) => (typeof p === "string" ? p : JSON.stringify(p))).join(" ")}`);

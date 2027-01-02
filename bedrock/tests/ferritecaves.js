@@ -67,6 +67,7 @@ const add = (counts, more) => { for (const [key, n] of Object.entries(more)) cou
 
 /** Lets caves grow, and looks at every block of them. They are also in `grown` then. @param {any} t @param {{biome: string, places: {x: number, z: number}[], shown: number, connected: number, grown: {place: {x: number, z: number}, cave: any}[]}} what */
 export async function growCaves(t, { biome, places, shown, connected: enough, grown }) {
+    t.hurry();
     const ticks = [], wrong = [], founds = [];
     for (const place of places) {
         const { cave, before, found: all, time, ticks: took } = await grow(t, place), name = `cave ${place.x} ${place.z}`;

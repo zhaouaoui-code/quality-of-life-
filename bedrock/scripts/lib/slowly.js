@@ -23,6 +23,7 @@ const jobs = new Set();
 let clock;
 /** What is left of the budget. Less than 0 if a step took too long. */
 let left = 0;
+let budget = BUDGET;
 /** How many things are done right now that a player waits for. */
 let waiting = 0;
 
@@ -48,7 +49,7 @@ function step(job) {
 }
 
 function work() {
-    left = Math.max(Math.min(left, 0) + (waiting ? HURRIED : BUDGET), -MOST_DEBT);
+    left = Math.max(Math.min(left, 0) + (waiting ? Math.max(HURRIED, budget) : budget), -MOST_DEBT);
     for (let job = next(), before = Date.now(); job && left > 0; job = next()) {
         step(job);
         const now = Date.now(), took = Math.max(0, now - before);
@@ -93,7 +94,9 @@ function note(who, took) {
 /** @param {string} [stack] */
 const callerOf = (stack = "") => stack.split("\n").map((line) => /([\w/]+\.js:\d+)/.exec(line)?.[1] ?? "").find((place) => place && !place.includes("lib/slowly.js")) ?? "";
 
-if (TESTING) system.afterEvents.scriptEventReceive.subscribe(({ id }) => {
+if (TESTING) system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => {
+    // Those who look at a hundred caves would wait for hours
+    if (id === "quality_of_life:slowly_budget") budget = Number(message) || BUDGET;
     if (id !== "quality_of_life:slowly_ask") return;
     if (notes.size) console.info(`[SLOWLY] ${JSON.stringify([...notes].sort(([, a], [, b]) => b.took - a.took))}`);
     notes.clear();

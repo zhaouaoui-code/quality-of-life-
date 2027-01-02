@@ -20,12 +20,12 @@ export const AIR = 0, ROCK = 1, SOIL = 2, WATER = 3, LAVA = 4, PLANT = 5, LEAVES
     ORE = 24;
 
 const KINDS = ORE + ORES.length;
-const IS_SOLID = new Uint8Array(KINDS).fill(1, ORE);
+export const IS_SOLID = new Uint8Array(KINDS).fill(1, ORE);
 for (const kind of [ROCK, SOIL, LOG, SOFT, BUILT, FERRITE, IRON, THERMITE, GRASS, MOSS, COBBLE, MOSSY]) IS_SOLID[kind] = 1;
 /** What counts as the ground. On it there are only trees, plants and buildings. */
 const IS_GROUND = new Uint8Array(KINDS);
 for (const kind of [ROCK, SOIL, SOFT, IRON, THERMITE]) IS_GROUND[kind] = 1;
-const IS_OPEN = new Uint8Array(KINDS);
+export const IS_OPEN = new Uint8Array(KINDS);
 for (const kind of [AIR, PLANT, LAID, CAVE, PETALS, VINE]) IS_OPEN[kind] = 1;
 /** How far one has to stay away when digging. */
 const DISTANCES = new Uint8Array(KINDS);
@@ -116,26 +116,34 @@ export class Land {
 
     /** Whether a block is at the edge of this piece of land. @param {number} i */
     isEdge(i) {
-        const { x, y, z } = this.place(i);
-        return x === 0 || y === 0 || z === 0 || x === this.wide - 1 || y === this.high - 1 || z === this.deep - 1;
+        const { high, deep } = this, y = i % high, column = (i - y) / high, z = column % deep;
+        return y === 0 || y === high - 1 || z === 0 || z === deep - 1 || column < deep || column >= this.ground.length - deep;
     }
 
     /** Works out where the ground is, and where a cave must not go. */
     * survey() {
-        const { cells, high } = this;
-        for (let column = 0; column < this.ground.length; column++) {
+        const { cells, ground, high } = this;
+        for (let column = 0; column < ground.length; column++) {
             let y = high - 1;
             const start = column * high;
             while (y > 0 && !IS_GROUND[cells[start + y]]) y--;
-            this.ground[column] = y;
-            for (let low = y; low >= 0; low--) {
-                const isDeep = low <= y - SOIL_DEPTH, kind = cells[start + low];
-                if (kind === SOFT) cells[start + low] = isDeep ? BUILT : SOIL;
-                // Lumps of dirt in the rock are as good as rock
-                else if (kind === SOIL && isDeep) cells[start + low] = ROCK;
-            }
+            ground[column] = y;
             if (column % 512 === 511) yield;
         }
+        /** @param {number} i */
+        const isDeep = (i) => i % high <= ground[Math.floor(i / high)] - SOIL_DEPTH;
+        // To look for the next one of a kind takes the game no time, but a loop over all blocks takes long
+        for (let i = cells.indexOf(SOIL), n = 0; i >= 0; i = cells.indexOf(SOIL, i + 1)) {
+            // Lumps of dirt in the rock are as good as rock
+            if (isDeep(i)) cells[i] = ROCK;
+            if (++n % 2048 === 0) yield;
+        }
+        yield;
+        for (let i = cells.indexOf(SOFT), n = 0; i >= 0; i = cells.indexOf(SOFT, i + 1)) {
+            cells[i] = isDeep(i) ? BUILT : SOIL;
+            if (++n % 2048 === 0) yield;
+        }
+        yield;
         for (let x = 1; x < this.wide - 1; x++) {
             for (let z = 1; z < this.deep - 1; z++) {
                 const column = x * this.deep + z;
@@ -145,10 +153,13 @@ export class Land {
             if (x % 16 === 15) yield;
         }
         const steps = this.steps;
-        for (let i = 0; i < cells.length; i++) {
-            const kind = cells[i];
-            if (DISTANCES[kind] && steps.some((step) => cells[i + step] !== kind)) this.forbid(i, kind);
-            if (i % 8192 === 8191) yield;
+        for (const [kind, far] of DISTANCES.entries()) {
+            if (!far) continue;
+            for (let i = cells.indexOf(kind), n = 0; i >= 0; i = cells.indexOf(kind, i + 1)) {
+                if (steps.some((step) => cells[i + step] !== kind)) this.forbid(i, kind);
+                if (++n % 256 === 0) yield;
+            }
+            yield;
         }
     }
 

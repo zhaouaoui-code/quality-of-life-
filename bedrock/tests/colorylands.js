@@ -13,6 +13,7 @@ const TIME = 13 * 60 * 1000;
 const PICTURES = 5;
 
 test("colories in real land", async (t) => {
+    t.hurry();
     t.log("seed", world.seed);
     const { places } = await ask(t, "places", { from: { x: 0, z: 0 }, far: 2400 }), domes = [], wrong = [], totals = {}, start = Date.now(), times = [], ticks = [], lichen = { counts: [0, 0, 0, 0, 0, 0], loose: 0 };
     let last = Date.now(), looked = 0, isBusy = false;

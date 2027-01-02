@@ -36,6 +36,7 @@ const realHouses = (houses, { middle }) => {
 const middleOf = (numbers) => [...numbers].sort((a, b) => a - b)[numbers.length >> 1];
 
 test("corn mazes beside villages", async (t) => {
+    t.hurry();
     t.log("seed", world.seed);
     for (let first = 0, count = 1; first < count; first += 30) {
         const answer = await ask(t, "villages", { from: { x: 0, z: 0 }, far: FAR, first });

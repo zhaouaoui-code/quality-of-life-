@@ -108,7 +108,7 @@ function* thinkOut(place, seed, number, wide, known) {
     // Before anything is dug out, so that it is known what was a cave already
     yield* rememberFloors(place, land);
     const sign = plan.mouth ?? plan.spike;
-    return { land, plan, sign, changes: yield* listChanges(land, (x, z) => sign !== undefined && Math.hypot(x - sign.x, z - sign.z) < 10) };
+    return { land, plan, sign, changes: yield* listChanges(land, sign) };
 }
 
 /** @param {Place} place @param {import("@minecraft/server").Vector3} seed @param {import("./places.js").Half} [half] @returns {Promise<Cave | null | undefined>} */

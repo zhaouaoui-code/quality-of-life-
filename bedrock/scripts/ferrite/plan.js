@@ -1,5 +1,5 @@
 // Where the rooms and tunnels of a ferrite cave are, and how one gets in. It is thought out for the land that is really there, so its tunnels lead into the normal caves around it.
-import { AIR, LAID, LEAVES, LOG, PLANT, ROCK, ROOTS, SOIL, WATER } from "./land.js";
+import { AIR, IS_OPEN, IS_SOLID, LAID, LEAVES, LOG, PLANT, ROCK, ROOTS, SOIL, WATER } from "./land.js";
 
 /** @typedef {import("./dice.js").Dice} Dice */
 /** @typedef {import("./land.js").Land} Land */
@@ -56,21 +56,30 @@ export function sizeOf(dice, last = SIZES.length - 1) {
 function* findCaves(land) {
     const { cells, ground, high, steps } = land, seen = new Uint8Array(cells.length);
     /** @param {number} i */
-    const isCave = (i) => (cells[i] === AIR || cells[i] === LAID) && i % high < ground[Math.floor(i / high)] - 4 && land.isPlace(i);
-    const caves = [];
-    for (let start = 1; start < cells.length; start++) {
-        if (start % 8192 === 8191) yield;
-        if (seen[start] || !isCave(start)) continue;
+    const isCave = (i) => (cells[i] === AIR || cells[i] === LAID) && IS_SOLID[cells[i - 1]] === 1 && IS_OPEN[cells[i + 1]] === 1 && i % high < ground[Math.floor(i / high)] - 4;
+    const caves = [], starts = [];
+    for (const kind of [AIR, LAID]) {
+        for (let i = cells.indexOf(kind, 1), n = 0; i >= 0; n++) {
+            if (n % 1024 === 1023) yield;
+            if (isCave(i)) starts.push(i);
+            // Above the ground nobody looks for caves
+            const column = Math.floor(i / high);
+            i = cells.indexOf(kind, i % high < ground[column] - 4 ? i + 1 : (column + 1) * high);
+        }
+    }
+    for (const [n, start] of starts.sort((a, b) => a - b).entries()) {
+        if (n % 1024 === 1023) yield;
+        if (seen[start]) continue;
         const found = [start];
         seen[start] = 1;
         for (let k = 0; k < found.length; k++) {
             const from = found[k];
             if (k % 384 === 383) yield;
             if (land.isEdge(from)) continue;
-            for (const side of steps.slice(0, 4)) {
+            for (let side = 0; side < 4; side++) {
                 for (let up = -1; up <= 1; up++) {
-                    const to = from + side + up;
-                    if (seen[to] || !isCave(to) || !land.isOpen((up < 0 ? to : from) + 2)) continue;
+                    const to = from + steps[side] + up;
+                    if (seen[to] || !isCave(to) || !IS_OPEN[cells[(up < 0 ? to : from) + 2]]) continue;
                     seen[to] = 1;
                     found.push(to);
                 }
@@ -235,9 +244,10 @@ class Planner {
     }
 
     /** Digs a tunnel, if there is a way. @param {Spot} from @param {Spot} to both on the floor @param {{width?: number, isWayIn?: boolean, narrows?: boolean, tries?: number}} [more] */
-    addTunnel(from, to, { width = this.dice.between(1.6, 2.7), isWayIn = false, narrows = false, tries = 8 } = {}) {
+    * addTunnel(from, to, { width = this.dice.between(1.6, 2.7), isWayIn = false, narrows = false, tries = 8 } = {}) {
         const { dice, plan } = this;
         for (let i = 0; i < tries; i++) {
+            yield;
             const spots = this.line(from, to, dice.between(0.15, 0.5 + i * 0.12) * (dice.chance(0.5) ? 1 : -1));
             if (!spots) continue;
             const waves = [dice.between(0, 7), dice.between(0, 7)], tall = dice.between(0.9, 1.35);
@@ -275,7 +285,7 @@ class Planner {
             if (plan.rooms.some((room) => Math.hypot(room.x - x, room.z - z, 1.6 * (room.y - to.y)) < (room.size + width) * 0.95)) continue;
             const balls = plan.balls.length, nodes = this.nodes.length;
             if (!this.addRoom(to, width)) continue;
-            if (this.addTunnel(from, to)) this.links.add(`${plan.rooms.indexOf(from)} ${plan.rooms.length - 1}`);
+            if (yield* this.addTunnel(from, to)) this.links.add(`${plan.rooms.indexOf(from)} ${plan.rooms.length - 1}`);
             else {
                 plan.rooms.pop();
                 plan.ends.pop();
@@ -287,24 +297,24 @@ class Planner {
     }
 
     /** Now and then a second way between rooms that lie near each other, so that one can walk in circles. */
-    addCircles() {
+    * addCircles() {
         const { dice, plan: { rooms } } = this;
         for (const [to, room] of rooms.entries()) {
             for (const [from, other] of rooms.slice(0, to).entries()) {
                 if (this.links.has(`${from} ${to}`) || Math.hypot(room.x - other.x, room.z - other.z) > CLOSE || !dice.chance(0.4)) continue;
-                this.addTunnel(other, room, { tries: 3 });
+                yield* this.addTunnel(other, room, { tries: 3 });
             }
         }
     }
 
     /** Tunnels that end somewhere in the rock. */
-    addForks() {
+    * addForks() {
         const { dice, plan, size } = this;
         for (let i = dice.whole(...SIZES[size].forks); i > 0; i--) {
             for (let k = 0; k < 8; k++) {
                 const from = dice.pick(this.nodes), turn = dice.between(0, 7), away = dice.between(9, 20);
                 const to = { x: from.x + Math.cos(turn) * away, y: from.y + away * dice.between(-0.45, 0.45), z: from.z + Math.sin(turn) * away };
-                if (!this.addTunnel(from, to, { narrows: true, tries: 2 })) continue;
+                if (!(yield* this.addTunnel(from, to, { narrows: true, tries: 2 }))) continue;
                 plan.ends.push(to);
                 break;
             }
@@ -350,7 +360,7 @@ class Planner {
                 if (taken.length >= wanted || tries > 60) break;
                 if (taken.some(({ number, to }) => number === way.number && Math.hypot(to.x - way.to.x, to.y - way.to.y, to.z - way.to.z) < apart)) continue;
                 tries++;
-                if (this.addTunnel(way.from, way.to, { tries: 3 })) {
+                if (yield* this.addTunnel(way.from, way.to, { tries: 3 })) {
                     taken.push(way);
                     plan.ends.push(way.to);
                 }
@@ -399,7 +409,7 @@ class Planner {
         }
         found.sort((a, b) => a.worse - b.worse);
         for (const { room, to } of found.slice(0, 25)) {
-            if (!this.addTunnel(room, to, { width: dice.between(2.1, 3), isWayIn: true, tries: 8 })) continue;
+            if (!(yield* this.addTunnel(room, to, { width: dice.between(2.1, 3), isWayIn: true, tries: 8 }))) continue;
             // It opens wider than it goes on
             const inner = plan.balls[plan.balls.length - 5], far = Math.hypot(to.x - inner.x, to.z - inner.z) || 1;
             for (const { x, y, z } of [inner, { ...to, y: to.y + 1 }]) plan.balls.push({ x, y, z, wide: dice.between(2.4, 3.8), deep: dice.between(2.4, 3.8), high: dice.between(3, 4.2), low: 1.6, isWayIn: true });
@@ -437,8 +447,8 @@ class Planner {
         const { dice, plan } = this, { rooms, ways } = SIZES[this.size];
         yield* this.addRooms();
         if (!plan.rooms.length) return 0;
-        this.addCircles();
-        this.addForks();
+        yield* this.addCircles();
+        yield* this.addForks();
         this.addCrack();
         const found = yield* this.addWays();
         // A cave that one can't get into from another one has to show

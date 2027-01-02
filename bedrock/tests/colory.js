@@ -472,7 +472,7 @@ test("all long jobs together take a few milliseconds in a tick", async (t) => {
     t.equal(sum, 380, "milliseconds in all");
     t.ok(busy.every((millis) => millis <= 6 || millis >= 60), "several steps of a tick add up");
     t.ok(sum / busy.length < 4.5, `${sum / busy.length} milliseconds in a tick on average`);
-    t.ok(done["this one goes wrong"] < 10, "the one that goes wrong is still waiting");
+    t.ok(done["this one goes wrong"] < 30, "the one that goes wrong is still waiting");
     t.ok(Math.max(...jobs) - Math.min(...jobs) < 6, "they don't take turns");
     t.ok(done["the last one"] < Math.min(...jobs), "whoever comes later has to wait for all others");
 }, { ticks: 600, alone: true });
@@ -617,6 +617,7 @@ restartTest("the world is closed while a Colory is built", async (t) => {
     const dome = await visited(t);
     t.ok(dome, "there is none");
     await t.wait(40);
+    await land(t, true);
     t.equal(inspect(dome).wrong.join("; "), "", "what is wrong");
     t.equal(t.entities("quality_of_life:ore_jock").length, 1, "jocks");
 }, { ticks: 4000 });

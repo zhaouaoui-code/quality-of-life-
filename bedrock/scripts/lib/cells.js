@@ -10,8 +10,8 @@ import { BlockVolume } from "@minecraft/server";
 
 /** In blocks: a section of the game, and boxes that aren't cut any more. */
 const SECTION = 16, SMALLEST = 4;
-/** With so many blocks or fewer it is faster to go through them than to cut their box. */
-const FEW = 40;
+/** To look at a few blocks takes as long as to count those in a box. With so many or fewer in each column of a box it is faster to go through them than to cut it. */
+const FEW = 3;
 /** @type {BlockFilter} */
 const AIR = { includeTypes: ["minecraft:air"] }, NO_AIR = { excludeTypes: ["minecraft:air"] };
 
@@ -50,11 +50,12 @@ class Reader {
         for (const { x, y, z } of blocks.getBlockLocationIterator()) cells[land.at(x - from.x, y - from.y, z - from.z)] = kind;
     }
 
-    /** Marks all blocks of some types. @param {Box} box @param {BlockFilter} filter @param {number} kind @returns {Generator<void, void, void>} */
+    /** Marks all blocks of some types. A whole section has to have some of them. @param {Box} box @param {BlockFilter} filter @param {number} kind @returns {Generator<void, void, void>} */
     * mark(box, filter, kind) {
         const blocks = this.dimension.getBlocks(this.volume(box), filter, true), count = blocks.getCapacity();
-        if (count === box.wide * box.high * box.deep) this.fill(box, kind);
-        else if (count > FEW && box.wide > SMALLEST) for (const part of cut(box)) yield* this.mark(part, filter, kind);
+        // Where a whole section is the same, the game lists nothing
+        if (count === box.wide * box.high * box.deep || !count && box.wide === SECTION) this.fill(box, kind);
+        else if (count > FEW * box.wide * box.deep && box.wide > SMALLEST) for (const part of cut(box)) yield* this.mark(part, filter, kind);
         else if (count) this.set(blocks, kind);
         yield;
     }
@@ -62,8 +63,9 @@ class Reader {
     /** Marks where there is air and where there isn't. @param {Box} box @param {number} air @param {number} solid @returns {Generator<void, void, void>} */
     * markAir(box, air, solid) {
         const size = box.wide * box.high * box.deep, blocks = this.dimension.getBlocks(this.volume(box), NO_AIR, true), count = blocks.getCapacity();
-        if (count === 0 || count === size) this.fill(box, count ? solid : air);
-        else if (Math.min(count, size - count) > FEW && box.wide > SMALLEST) for (const part of cut(box)) yield* this.markAir(part, air, solid);
+        if (!count && box.wide === SECTION) this.fill(box, this.dimension.containsBlock(this.volume(box), NO_AIR, true) ? solid : air);
+        else if (!count || count === size) this.fill(box, count ? solid : air);
+        else if (Math.min(count, size - count) > FEW * box.wide * box.deep && box.wide > SMALLEST) for (const part of cut(box)) yield* this.markAir(part, air, solid);
         else {
             const open = count > size / 2 ? this.dimension.getBlocks(this.volume(box), AIR, true) : undefined, isReal = open?.getCapacity() === size - count;
             this.fill(box, isReal ? solid : air);
@@ -81,7 +83,6 @@ class Reader {
  */
 export function* readCells(dimension, land, { air, rock, strange, rocks, kinds }) {
     const reader = new Reader(dimension, land), plain = { excludeTypes: [...rocks, "minecraft:air"] }, natural = { excludeTypes: [...rocks, ...kinds.flatMap(([, types]) => types), "minecraft:air"] };
-    const diag = {};
     for (let x = 0; x < land.wide; x += SECTION) {
         for (let z = 0; z < land.deep; z += SECTION) {
             for (let low = 0, next = 0; low < land.high; low = next) {
@@ -92,16 +93,7 @@ export function* readCells(dimension, land, { air, rock, strange, rocks, kinds }
                 if (!dimension.containsBlock(volume, plain, true)) continue;
                 for (const [kind, includeTypes] of kinds) if (dimension.containsBlock(volume, { includeTypes }, true)) yield* reader.mark(box, { includeTypes }, kind);
                 if (dimension.containsBlock(volume, natural, true)) yield* reader.mark(box, natural, strange);
-                if (dimension.containsBlock(volume, natural, true)) {
-                    let n = 0;
-                    const all = dimension.getBlocks(volume, natural, true), count = all.getCapacity(), every = Math.ceil(count / 20);
-                    for (const at of all.getBlockLocationIterator()) if (n++ % every === 0) {
-                        const { typeId } = dimension.getBlock(at);
-                        diag[typeId] = (diag[typeId] ?? 0) + every;
-                    }
-                }
             }
         }
     }
-    console.info(`[STRANGE] ${land.from.x} ${land.from.z} ${JSON.stringify(Object.entries(diag).sort((a, b) => b[1] - a[1]).slice(0, 30))}`);
 }

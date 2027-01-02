@@ -1,6 +1,6 @@
 // Which places are inside of a ferrite cave: those on its own floors, block by block. They are remembered when it grows. So nobody mistakes another cave for one, or a room that somebody dug beside it or built of ferrite.
 import { world } from "@minecraft/server";
-import { POOL } from "./land.js";
+import { CAVE, PETALS, POOL, VINE } from "./land.js";
 import { LONGEST, placesAround } from "./places.js";
 import { SIZES } from "./plan.js";
 
@@ -28,11 +28,13 @@ export function* rememberFloors(place, land) {
     const { changes, ground, from, high, deep } = land;
     // If the world was closed while the cave was half done, what was there already looks like any other cave now. So those that are known stay
     const floors = new Set(spaceOf(place)?.floors);
-    for (let i = 1; i < changes.length; i++) {
-        if (i % 16384 === 16383) yield;
-        const y = i % high, column = (i - y) / high;
-        // A pool gets its water last. Until then it has a floor too
-        if (changes[i] && land.isOpen(i) && (land.isSolid(i - 1) || changes[i - 1] === POOL) && y <= ground[column]) floors.add(column * HIGH + y);
+    for (const kind of [CAVE, PETALS, VINE]) {
+        for (let i = changes.indexOf(kind, 1), n = 0; i >= 0; i = changes.indexOf(kind, i + 1)) {
+            if (++n % 1024 === 0) yield;
+            const y = i % high, column = (i - y) / high;
+            // A pool gets its water last. Until then it has a floor too
+            if ((land.isSolid(i - 1) || changes[i - 1] === POOL) && y <= ground[column]) floors.add(column * HIGH + y);
+        }
     }
     // Most of them are near each other, so only how far it is to the next one is written down. Even big caves need less than half of what a property can hold
     const steps = [...floors].sort((a, b) => a - b).map((floor, n, all) => floor - (all[n - 1] ?? 0));

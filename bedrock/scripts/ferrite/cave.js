@@ -1,6 +1,6 @@
 // Makes a cave of ferrite out of its plan: which block comes where. Nothing in the world is touched here.
 import { Dice, makeNoise, mix, noiseAt } from "./dice.js";
-import { AIR, BUILT, CAVE, COBBLE, DECOR, FERRITE, GRASS, IRON, LAVA, LEAVES, LOG, MOSS, MOSSY, ORE, PETALS, PLANT, POOL, ROCK, SOIL, STRANGE, THERMITE, VINE, WATER } from "./land.js";
+import { AIR, BUILT, CAVE, COBBLE, DECOR, FERRITE, GRASS, IRON, IS_OPEN, IS_SOLID, LAVA, LEAVES, LOG, MOSS, MOSSY, ORE, PETALS, PLANT, POOL, ROCK, SOIL, STRANGE, THERMITE, VINE, WATER } from "./land.js";
 import { pickOre } from "./ores.js";
 import { APART } from "./places.js";
 import { COVER, SIZES } from "./plan.js";
@@ -23,6 +23,18 @@ const PATCH = [12, 30];
 /** How far it goes through a normal cave when it looks for the way out of it. */
 const ASTRAY = 18;
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+/** @type {Map<number, [x: number, y: number, z: number][]>} */
+const nearest = new Map();
+/** The way to all blocks that are so near on each axis, the nearest first. Up and down counts a little more. @param {number} far */
+function around(far) {
+    const known = nearest.get(far);
+    if (known) return known;
+    const steps = Array.from({ length: 2 * far + 1 }, (_, i) => i - far), all = steps.flatMap((a) => steps.flatMap((c) => steps.map((b) => /** @type {[number, number, number]} */ ([a, b, c]))));
+    const sorted = all.map((way) => ({ way, away: Math.hypot(way[0], 1.3 * way[1], way[2]) })).sort((a, b) => a.away - b.away).map(({ way }) => way);
+    nearest.set(far, sorted);
+    return sorted;
+}
 
 class Digger {
     /** @param {Land} land @param {Plan} plan @param {Dice} dice @param {number} number something that is different for every cave @param {boolean} hasEmeralds @param {Int16Array} cover the lowest ground around every column @param {Int16Array} near the same for what is right beside it */
@@ -82,7 +94,7 @@ class Digger {
 
     /** Turns the rock around it into ferrite. */
     * surround() {
-        const { land, plan, coarse, broad, fine } = this, { cells, changes, ground } = land;
+        const { land, near, plan, coarse, broad, fine } = this, { cells, changes, ground, steps, taboo } = land;
         const wide = Math.ceil(land.wide / MESH) + 1, high = Math.ceil(land.high / MESH) + 1, deep = Math.ceil(land.deep / MESH) + 1;
         const mesh = new Float32Array(wide * high * deep).fill(99);
         for (const [number, ball] of plan.balls.entries()) {
@@ -91,7 +103,7 @@ class Digger {
                 for (let c = Math.max(0, Math.floor((ball.z - ball.deep - far) / MESH)); c <= Math.min(deep - 1, (ball.z + ball.deep + far) / MESH); c++) {
                     for (let b = Math.max(0, Math.floor((ball.y - ball.low - far) / MESH)); b <= Math.min(high - 1, (ball.y + ball.high + far) / MESH); b++) {
                         const x = a * MESH - ball.x, y = b * MESH - ball.y, z = c * MESH - ball.z;
-                        const length = Math.hypot(x, y, z), q = Math.hypot(x / ball.wide, y / (y > 0 ? ball.high : ball.low), z / ball.deep);
+                        const length = Math.sqrt(x * x + y * y + z * z), q = Math.sqrt((x / ball.wide) ** 2 + (y / (y > 0 ? ball.high : ball.low)) ** 2 + (z / ball.deep) ** 2);
                         const away = q > 0.01 ? length - length / q : -least, at = (a * deep + c) * high + b;
                         if (away < mesh[at]) mesh[at] = away;
                     }
@@ -104,18 +116,19 @@ class Digger {
                 for (let b = 0; b < high - 1; b++) {
                     const at = (a * deep + c) * high + b, across = deep * high;
                     const corners = [mesh[at], mesh[at + 1], mesh[at + high], mesh[at + high + 1], mesh[at + across], mesh[at + across + 1], mesh[at + across + high], mesh[at + across + high + 1]];
-                    if (Math.min(...corners) > THICKEST) continue;
-                    for (let n = 0; n < MESH * MESH * MESH; n++) {
-                        const i = n >> 4, k = n >> 2 & 3, j = n & 3, x = a * MESH + i, y = b * MESH + j, z = c * MESH + k;
-                        if (x >= land.wide || y >= land.high || z >= land.deep || y > this.near[x * land.deep + z] - 2 && !this.isWayIn(x, z)) continue;
-                        const cell = land.at(x, y, z);
-                        if (changes[cell] || cells[cell] !== ROCK || land.taboo[cell] && this.isStrangeNear(cell)) continue;
-                        const s = i / MESH, t = k / MESH, u = j / MESH;
+                    if (corners.every((away) => away > THICKEST)) continue;
+                    for (let n = 0; n < MESH * MESH; n++) {
+                        const i = n >> 2, k = n & 3, x = a * MESH + i, z = c * MESH + k, from = b * MESH, s = i / MESH, t = k / MESH;
+                        if (x >= land.wide || z >= land.deep) continue;
+                        const column = x * land.deep + z, end = Math.min(MESH, land.high - from, this.isWayIn(x, z) ? MESH : near[column] - 1 - from);
                         const low = (corners[0] * (1 - t) + corners[2] * t) * (1 - s) + (corners[4] * (1 - t) + corners[6] * t) * s;
                         const top = (corners[1] * (1 - t) + corners[3] * t) * (1 - s) + (corners[5] * (1 - t) + corners[7] * t) * s;
-                        const noise = noiseAt(x, y, z), away = low + (top - low) * u;
-                        // Lumps and fingers, and single blocks at the very edge
-                        if (away < 2.2 || away < 4.6 + 2.6 * broad[noise] + 2.2 * coarse[noise] + 1.6 * fine[noise]) changes[cell] = FERRITE;
+                        for (let j = 0, cell = column * land.high + from, noise = noiseAt(x, from, z); j < end; j++, cell++, noise++) {
+                            if (changes[cell] || cells[cell] !== ROCK || taboo[cell] === 2) continue;
+                            const away = low + (top - low) * j / MESH;
+                            // Lumps and fingers, and single blocks at the very edge
+                            if (away < 2.2 || away < 4.6 + 2.6 * broad[noise] + 2.2 * coarse[noise] + 1.6 * fine[noise]) changes[cell] = FERRITE;
+                        }
                     }
                 }
                 if (c % 12 === 11) yield;
@@ -124,13 +137,17 @@ class Digger {
         }
         // The walls themselves are always of it, however the noise falls
         for (const [k, i] of this.dug.entries()) {
-            for (const step of land.steps) if (!changes[i + step] && cells[i + step] === ROCK && !this.isStrangeNear(i + step) && (i + step) % land.high < ground[Math.floor((i + step) / land.high)] - 1) changes[i + step] = FERRITE;
-            if (k % 2048 === 2047) yield;
+            for (let n = 0; n < 6; n++) {
+                const beside = i + steps[n];
+                if (!changes[beside] && cells[beside] === ROCK && taboo[beside] !== 2 && beside % land.high < ground[Math.floor(beside / land.high)] - 1) changes[beside] = FERRITE;
+            }
+            if (k % 1024 === 1023) yield;
         }
         // Single blocks inside of it can have been ores
-        for (let i = 0; i < cells.length; i++) {
-            if (cells[i] === ROCK && !changes[i] && changes[i + 1] === FERRITE && land.steps.every((step) => changes[i + step] === FERRITE)) changes[i] = FERRITE;
-            if (i % 32768 === 32767) yield;
+        for (let above = changes.indexOf(FERRITE, 1), n = 0; above >= 0; above = changes.indexOf(FERRITE, above + 1)) {
+            const i = above - 1;
+            if (!changes[i] && cells[i] === ROCK && steps.every((step) => changes[i + step] === FERRITE)) changes[i] = FERRITE;
+            if (++n % 2048 === 0) yield;
         }
     }
 
@@ -140,26 +157,22 @@ class Digger {
         return mouth !== undefined && Math.hypot(mouth.x - x, mouth.z - z) < 9;
     }
 
-    /** Something that is forbidden to dig may still become ferrite, as long as nobody can have built there. @param {number} i */
-    isStrangeNear(i) {
-        return this.land.taboo[i] === 2;
-    }
-
     /** Takes away what hangs in the air after the digging. */
     * dropPieces() {
-        const { land } = this, { steps, changes } = land, state = new Uint8Array(land.cells.length);
+        const { land } = this, { steps, changes, cells } = land, /** 1 where it has looked, 2 what stays where it is. */ state = new Uint8Array(cells.length);
         /** @param {number} start */
         const check = (start) => {
-            if (state[start] || !land.isSolid(start)) return;
+            if (state[start] || !IS_SOLID[changes[start] || cells[start]]) return;
+            for (let n = 0; n < 6; n++) if (state[start + steps[n]] === 2) return void (state[start] = 2);
             const piece = [start];
             state[start] = 1;
             let holds = false;
             for (let k = 0; k < piece.length && !holds; k++) {
                 if (piece.length > PIECE || land.isEdge(piece[k])) holds = true;
-                for (const step of steps) {
-                    const next = piece[k] + step, kind = land.kind(next);
+                for (let n = 0; n < 6; n++) {
+                    const next = piece[k] + steps[n], kind = changes[next] || cells[next];
                     if (state[next] === 2 || kind === LAVA || kind === LEAVES || kind === STRANGE) holds = true;
-                    if (state[next] || !land.isSolid(next) && kind !== DECOR) continue;
+                    if (state[next] || !IS_SOLID[kind] && kind !== DECOR) continue;
                     state[next] = 1;
                     piece.push(next);
                 }
@@ -174,28 +187,31 @@ class Digger {
             }
         };
         for (const [n, hole] of [...this.dug].entries()) {
-            if (n % 256 === 255) yield;
-            for (const side of steps) check(hole + side);
+            if (n % 64 === 63) yield;
+            for (let side = 0; side < 6; side++) check(hole + steps[side]);
         }
         // Rock that hung in a normal cave before doesn't become ferrite that hangs there
-        for (let i = 0; i < changes.length; i++) {
-            if (changes[i] === FERRITE) check(i);
-            if (i % 32768 === 32767) yield;
+        for (let i = changes.indexOf(FERRITE), n = 0; i >= 0; i = changes.indexOf(FERRITE, i + 1)) {
+            check(i);
+            if (++n % 1024 === 0) yield;
         }
     }
 
     /** Everywhere one gets to on foot from a place, without jumping up or down more than one block. @param {number} start */
     * walk(start) {
-        const { land } = this, { steps, high } = land, reached = new Uint8Array(land.cells.length), places = [start];
+        const { land } = this, { cells, changes, steps, high } = land, reached = new Uint8Array(cells.length), places = [start];
+        /** @param {number} i */
+        const isOpen = (i) => IS_OPEN[changes[i] || cells[i]] === 1;
         reached[start] = 1;
         for (let k = 0; k < places.length; k++) {
             const from = places[k];
             if (k % 384 === 383) yield;
             if (land.isEdge(from) || from % high > high - 5) continue;
+            const highest = isOpen(from + 2) ? 1 : 0;
             for (let side = 0; side < 4; side++) {
-                for (let up = -1; up <= 1; up++) {
+                for (let up = -1; up <= highest; up++) {
                     const to = from + steps[side] + up;
-                    if (reached[to] || !land.isPlace(to) || (up > 0 && !land.isOpen(from + 2)) || (up < 0 && !land.isOpen(to + 2))) continue;
+                    if (reached[to] || !IS_SOLID[changes[to - 1] || cells[to - 1]] || !isOpen(to) || !isOpen(to + 1) || up < 0 && !isOpen(to + 2)) continue;
                     reached[to] = 1;
                     places.push(to);
                 }
@@ -206,32 +222,27 @@ class Digger {
 
     /** Where one stands next to a spot. @param {Spot} spot @param {number} [far] */
     standAt(spot, far = 5) {
-        const { land } = this;
-        let best = -1, least = Infinity;
-        const [x, y, z] = [spot.x, spot.y, spot.z].map(Math.round);
-        for (let a = -far; a <= far; a++) {
-            for (let c = -far; c <= far; c++) {
-                for (let b = -far; b <= far; b++) {
-                    if (!land.has(x + a, y + b - 1, z + c) || !land.has(x + a, y + b + 2, z + c)) continue;
-                    const i = land.at(x + a, y + b, z + c), away = Math.hypot(a, 1.3 * b, c);
-                    if (away < least && land.isPlace(i)) [best, least] = [i, away];
-                }
-            }
+        const { land } = this, [x, y, z] = [spot.x, spot.y, spot.z].map(Math.round);
+        for (const [a, b, c] of around(far)) {
+            if (!land.has(x + a, y + b - 1, z + c) || !land.has(x + a, y + b + 2, z + c)) continue;
+            const i = land.at(x + a, y + b, z + c);
+            if (land.isPlace(i)) return i;
         }
-        return best;
+        return -1;
     }
 
     /** Makes a way from here to where one got to already, with as few blocks as possible. @param {number} start @param {Uint8Array} reached */
     * connect(start, reached) {
-        const { land } = this, { steps, high, cells } = land;
+        const { land } = this, { steps, high, deep, cells, changes } = land;
         /** @param {number} i */
-        const canDig = (i) => land.isOpen(i) || !land.taboo[i] && !land.isRoot(i) && land.isSolid(i) && cells[i] !== LOG && (cells[i] !== SOIL || this.isWayInAt(i)) && (this.isWayInAt(i) || i % high <= this.cover[Math.floor(i / high)] - COVER + 2);
+        const canDig = (i) => !land.taboo[i] && land.isSolid(i) && cells[i] !== LOG && !land.isRoot(i) && (cells[i] !== SOIL || this.isWayInAt(i)) && (i % high <= this.cover[Math.floor(i / high)] - COVER + 2 || this.isWayInAt(i));
         /** How many blocks have to be changed so that one can stand there, or Infinity. @param {number} i */
         const work = (i) => {
             let cost = 0;
-            for (let up = 0; up < 3; up++) {
-                if (!canDig(i + up)) return Infinity;
-                if (!land.isOpen(i + up)) cost += 2;
+            for (let at = i; at < i + 3; at++) {
+                if (IS_OPEN[changes[at] || cells[at]]) continue;
+                if (!canDig(at)) return Infinity;
+                cost += 2;
             }
             for (let down = 1; down <= 3 && !land.isSolid(i - down); down++) {
                 if (land.taboo[i - down] || !land.isOpen(i - down)) return Infinity;
@@ -247,9 +258,9 @@ class Digger {
         const from = land.place(start);
         /** Whether it is somewhere in a normal cave that goes on and on. There is no need to look for the way there. @param {number} i */
         const isAstray = (i) => {
-            if (land.changes[i] || cells[i] !== AIR) return false;
-            const { x, z } = land.place(i);
-            return Math.hypot(x - from.x, z - from.z) > ASTRAY;
+            if (changes[i] || cells[i] !== AIR) return false;
+            const column = Math.floor(i / high), x = Math.floor(column / deep) - from.x, z = column % deep - from.z;
+            return x * x + z * z > ASTRAY * ASTRAY;
         };
         const before = new Map([[start, -1]]), lengths = new Map([[start, 0]]), done = new Set();
         /** Places by how far they are. @type {number[][]} */
@@ -267,11 +278,11 @@ class Digger {
                 if (land.isEdge(here) || here % high > high - 6 || here % high < 6) continue;
                 for (let side = 0; side < 4; side++) {
                     for (let up = -1; up <= 1; up++) {
-                        const to = here + steps[side] + up;
-                        if (done.has(to) || isAstray(to)) continue;
+                        const to = here + steps[side] + up, known = lengths.get(to) ?? Infinity;
+                        if (known <= far || isAstray(to)) continue;
                         // Where one can walk already it costs nothing
                         const blocks = work(to), length = far + (blocks && 1 + blocks);
-                        if (length >= (lengths.get(to) ?? Infinity) || blocks && isOverItself(here, to)) continue;
+                        if (length >= known || blocks && isOverItself(here, to)) continue;
                         lengths.set(to, length);
                         before.set(to, here);
                         (queue[length] ??= []).push(to);
@@ -295,8 +306,8 @@ class Digger {
 
     /** @param {number} i */
     isWayInAt(i) {
-        const { x, z } = this.land.place(i);
-        return this.isWayIn(x, z);
+        const { high, deep } = this.land, column = Math.floor(i / high);
+        return this.isWayIn(Math.floor(column / deep), column % deep);
     }
 
     /** Sees to it that one can walk everywhere. */
@@ -403,7 +414,7 @@ class Digger {
                     taken.push(spot);
                     found.push(i);
                 }
-                if (n % 128 === 127) yield;
+                if (n % 16 === 15) yield;
             }
         }
         return found;
@@ -527,8 +538,11 @@ class Digger {
         const { changes, cells, high, ground } = land;
         /** @type {Set<number>} */
         const lit = new Set();
-        const columns = new Set(this.dug.filter((i) => this.isWayInAt(i)).map((i) => Math.floor(i / high)));
-        yield;
+        const columns = new Set();
+        for (const [k, i] of this.dug.entries()) {
+            if (k % 2048 === 2047) yield;
+            if (this.isWayInAt(i)) columns.add(Math.floor(i / high));
+        }
         for (const column of columns) {
             const from = column * high;
             let top = Math.min(high - 1, ground[column] + 1);
@@ -610,7 +624,7 @@ class Digger {
         const pillars = plan.rooms.flatMap((room) => room.pillars.map((pillar) => ({ ...pillar })));
         for (const [k, ball] of plan.balls.entries()) {
             this.hollow(ball, pillars.filter((pillar) => Math.hypot(pillar.x - ball.x, pillar.z - ball.z) < ball.wide + 3));
-            if (k % 4 === 3) yield;
+            yield;
         }
         yield* this.surround();
         yield* this.dropPieces();

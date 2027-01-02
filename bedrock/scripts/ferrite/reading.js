@@ -70,30 +70,36 @@ const MOST = 512;
 
 /** How many of the places that one sees are looked at, above and below. */
 const LOOKS = 24;
+/** How far around its opening or its spike one sees from above what a cave changes. */
+const SHOWN = 10;
 
 /**
  * Everything that a cave changes.
  * all: the blocks of each kind, first those that one sees from above. visible: places in the world right beside some of them, in the open. Whoever sees one of those would see it change.
- * @param {Land} land @param {(x: number, z: number) => boolean} isAbove
+ * @param {Land} land @param {{x: number, z: number}} [sign] where one sees from above that there is a cave
  */
-export function* listChanges(land, isAbove) {
-    const { changes, from, high, deep, steps } = land;
+export function* listChanges(land, sign) {
+    const { changes, from, high, deep, steps } = land, parts = new Uint8Array(land.ground.length).fill(1);
+    if (sign) for (let a = -SHOWN; a <= SHOWN; a++) for (let c = -SHOWN; c <= SHOWN; c++) if (Math.hypot(a, c) < SHOWN) parts[Math.round(sign.x + a) * deep + Math.round(sign.z + c)] = 0;
     /** @type {Map<number, number[]>[]} */
     const all = [new Map(), new Map()];
     /** @type {number[][]} */
     const beside = [[], []];
-    for (let column = 0; column < land.ground.length; column++) {
-        const part = isAbove((column - column % deep) / deep, column % deep) ? 0 : 1;
+    for (const [kind] of BLOCKS) {
+        /** @type {number[][]} */
+        const lists = [[], []];
         // From the top down. Otherwise gravel falls into what is half dug, and stands on the floor in the end
-        for (let i = column * high + high - 1; i >= column * high; i--) {
-            if (!changes[i]) continue;
-            const list = all[part].get(changes[i]);
-            if (list) list.push(i);
-            else all[part].set(changes[i], [i]);
+        for (let i = changes.lastIndexOf(kind), n = 0; i > 0; i = changes.lastIndexOf(kind, i - 1)) {
+            const part = parts[Math.floor(i / high)];
+            lists[part].push(i);
+            if (++n % 1024 === 0) yield;
+            // There are so many below that a few of them are enough
+            if (part && n % 8) continue;
             const open = steps.find((step) => !changes[i + step] && land.isOpen(i + step));
             if (open) beside[part].push(i + open);
         }
-        if (column % 128 === 127) yield;
+        for (const [part, list] of lists.entries()) if (list.length) all[part].set(kind, list);
+        yield;
     }
     return { all, visible: beside.flatMap((list) => list.filter((_, n) => n % Math.ceil(list.length / LOOKS) === 0)).map((i) => middle(add(land.place(i), from))) };
 }
