@@ -32,6 +32,7 @@ import net.minecraft.world.phys.Vec3;
 
 import qualityoflife.colory.ColoryCheck;
 import qualityoflife.colory.ColoryPiece;
+import qualityoflife.colory.ColoryTimes;
 import qualityoflife.ferrite.FerriteCavePiece;
 
 /** Looks for Colories in real worlds, and at what has become of them there: how many there are and where, whether they are whole, who lives in them, and how one gets there. */
@@ -51,6 +52,12 @@ public class ColoryPlaythroughTest extends Playthrough {
 		}
 
 		this.context = context;
+
+		if (isOnlyTimes()) {
+			measureTimes();
+			return;
+		}
+
 		step("the films", () -> new ColoryFilms().runTest(context));
 
 		for (String seed : SEEDS) {
@@ -89,6 +96,80 @@ public class ColoryPlaythroughTest extends Playthrough {
 		finish();
 	}
 
+	/** While the search is made faster. */
+	private static boolean isOnlyTimes() {
+		try {
+			return java.nio.file.Files.readString(java.nio.file.Path.of(System.getenv("GITHUB_EVENT_PATH"))).contains("[only times]");
+		} catch (java.io.IOException problem) {
+			throw new java.io.UncheckedIOException(problem);
+		}
+	}
+
+	private void measureTimes() {
+		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+			this.world = singleplayer;
+			context.waitTicks(100);
+			step("old filter", () -> server(ColoryPlaythroughTest::tryOldFilter));
+
+			for (var kind : List.of(net.minecraft.world.level.levelgen.NoiseGeneratorSettings.AMPLIFIED, net.minecraft.world.level.levelgen.NoiseGeneratorSettings.LARGE_BIOMES)) {
+				ColoryTimes times = onServer(ColoryTimes::new);
+				System.out.println("PLAYTHROUGH measured: now " + kind.identifier());
+
+				for (long seed : new long[] {1, 42, 7}) {
+					step("times in " + seed + kind.identifier(), () -> server(level -> times.run((net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator) Structures.World.of(level, kind, Structures.World.overworld(level, seed).generator().getBiomeSource(), seed).generator(), seed, 200)));
+				}
+
+				times.print();
+			}
+		}
+
+		finish();
+	}
+
+	private static void tryOldFilter(ServerLevel level) {
+		var biomes = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.BIOME);
+		var savanna = biomes.getOrThrow(net.minecraft.world.level.biome.Biomes.SAVANNA);
+		var plains = biomes.getOrThrow(net.minecraft.world.level.biome.Biomes.PLAINS);
+		var added = biomes.getOrThrow(net.minecraft.world.level.biome.Biomes.BASALT_DELTAS);
+
+		for (var mod : List.of(added, savanna)) {
+			Structures.World world = Structures.World.overworld(level, 1L);
+			var source = world.generator().getBiomeSource();
+			BiomeMod.change(source, mod == added ? List.of(added) : List.of(), (x, y, z, biome) -> Math.floorMod((x >> 8) + 2 * (z >> 8), 4) == 0 && biome == plains ? mod : biome);
+			var climate = world.random().createClimateSampler(net.minecraft.world.level.levelgen.densityfunction.SamplerContext.EMPTY_UNCACHED);
+			var resolver = source.createResolver(climate);
+			HolderSet<net.minecraft.world.level.biome.Biome> right = HolderSet.direct(savanna, added);
+			var old = new OldBiomeFilter(level.registryAccess(), source, climate, right);
+			var now = new qualityoflife.building.BiomeFilter(level.registryAccess(), source, climate, right);
+			Random random = new Random(1L);
+			int all = 0;
+			int oldWrong = 0;
+			int nowWrong = 0;
+
+			for (int i = 0; i < 20000; i++) {
+				int x = random.nextInt(-100000, 100000);
+				int z = random.nextInt(-100000, 100000);
+				boolean isRight = right.contains(resolver.getNoiseBiome(x >> 2, 319 >> 2, z >> 2));
+				all += isRight ? 1 : 0;
+				oldWrong += old.isThere(x, 319, z) != isRight ? 1 : 0;
+				nowWrong += now.isThere(x, 319, z) != isRight ? 1 : 0;
+			}
+
+			System.out.println("PLAYTHROUGH measured: a mod puts " + (mod == added ? "a new biome" : "savannas") + " where the list has plains: right at " + all + " of 20000 places, the old filter is wrong at " + oldWrong + ", the new one at " + nowWrong);
+		}
+
+		for (int i = 0; i < 12; i++) {
+			Structures.World world = Structures.World.overworld(level, 100L + i);
+			var climate = world.random().createClimateSampler(net.minecraft.world.level.levelgen.densityfunction.SamplerContext.EMPTY_UNCACHED);
+			var groves = Structures.get(level, "ferrite_cave").value().biomes();
+			long start = System.nanoTime();
+			new qualityoflife.building.BiomeFilter(level.registryAccess(), world.generator().getBiomeSource(), climate, groves);
+			long middle = System.nanoTime();
+			new OldBiomeFilter(level.registryAccess(), world.generator().getBiomeSource(), climate, groves);
+			System.out.println("PLAYTHROUGH measured: filter for new world " + i + ": " + (middle - start) / 1000 + " microseconds, the old one " + (System.nanoTime() - middle) / 1000);
+		}
+	}
+
 	/** In new land the game asks for them by itself, without anybody having asked before. They are the ones that the search names. */
 	private void compare() {
 		List<ChunkPos> places = onServer(level -> IntStream.range(0, 36).mapToObj(i -> Colories.place(Caves.world(level), i % 6 - 3, i / 6 - 3)).toList());
@@ -109,9 +190,11 @@ public class ColoryPlaythroughTest extends Playthrough {
 		int side = 2 * RADIUS * onServer(level -> Structures.placement(level, "colories").spacing()) * 16;
 		double nearest = colories.stream().flatMapToDouble(one -> colories.stream().filter(other -> other != one).mapToDouble(other -> Math.hypot(one.middle().getX() - other.middle().getX(), one.middle().getZ() - other.middle().getZ()))).min().orElse(0.0);
 		double[] gaps = colories.stream().mapToDouble(one -> colories.stream().filter(other -> other != one).mapToDouble(other -> Math.hypot(one.middle().getX() - other.middle().getX(), one.middle().getZ() - other.middle().getZ())).min().orElse(0.0)).sorted().toArray();
-		System.out.println("PLAYTHROUGH measured: " + colories.size() + " of " + found.asked() + " in " + side + " x " + side + " blocks, one in " + (int) Math.sqrt((double) side * side / colories.size()) + " squared, the next one is "
+		int each = (int) Math.sqrt((double) side * side / colories.size());
+		System.out.println("PLAYTHROUGH measured: " + colories.size() + " of " + found.asked() + " in " + side + " x " + side + " blocks, one in " + each + " squared, the next one is "
 				+ (int) gaps[gaps.length / 2] + " blocks away, at least " + (int) nearest + ", heights " + colories.stream().map(colory -> colory.middle().getY()).sorted().toList() + ", " + found.time() / 1000000 / found.asked() + " ms each with all processors");
 		check(nearest >= 300.0, "Two are only " + nearest + " blocks apart");
+		check(each >= 550 && each <= 680, "There is one in " + each + " x " + each + " blocks");
 	}
 
 	/** They notice everything else that the game builds around them, and none of it comes near them. */

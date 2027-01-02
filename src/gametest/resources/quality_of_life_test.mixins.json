@@ -5,6 +5,7 @@
 	"mixins": [
 		"DepositMixin",
 		"FerriteCaveStructureMixin",
+		"MultiNoiseBiomeSourceMixin",
 		"ServerLevelMixin"
 	],
 	"injectors": {

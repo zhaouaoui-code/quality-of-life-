@@ -3,8 +3,11 @@ package qualityoflife.building;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import com.google.common.collect.MapMaker;
@@ -30,6 +33,11 @@ public final class BiomeFilter {
 	private static final long MARGIN = 500L;
 	/** A number that says yes more often than this is not worth asking for. */
 	private static final double MAX_YES = 0.8;
+	/** At so many places, up to so many blocks away to each side, it is tried out once whether a world has the biomes of its list. */
+	private static final int PLACES = 400;
+	private static final int FAR = 30000;
+	/** High in the air, because caves have biomes of their own. */
+	private static final int HEIGHT = 319;
 
 	/**
 	 * One number of the climate.
@@ -40,25 +48,58 @@ public final class BiomeFilter {
 	private record Question(Function<Climate.Sampler, DensitySampler.Bound> number, long[] lowest, long[] highest, double yes) {
 	}
 
-	/** To find them takes longer than thousands of answers. The keys are weak, so that closed worlds are forgotten. */
-	private static final Map<BiomeSource, Map<List<Holder<Biome>>, List<Question>>> KNOWN = new MapMaker().weakKeys().makeMap();
+	/**
+	 * What is known about a world.
+	 *
+	 * @param list the climates of all its biomes, or nothing if they don't follow from a list that the game knows
+	 * @param questions those for each group of right biomes. To find them takes longer than thousands of answers.
+	 */
+	private record World(List<Pair<Climate.ParameterPoint, Holder<Biome>>> list, Map<List<Holder<Biome>>, List<Question>> questions) {
+	}
+
+	/** The keys are weak, so that closed worlds are forgotten. */
+	private static final Map<BiomeSource, World> KNOWN = new MapMaker().weakKeys().makeMap();
 
 	private final HolderSet<Biome> right;
 	private final BiomeResolver biomes;
-	/** Those that say no most often come first. None if the biomes of this world are not those of a list that the game knows, or if the right ones are everywhere. */
+	/** Those that say no most often come first. None if the biomes of this world don't follow from a list that the game knows, or if the right ones are everywhere. */
 	private final List<Question> questions;
 	private final List<DensitySampler.Bound> numbers;
 
 	public BiomeFilter(RegistryAccess registries, BiomeSource source, Climate.Sampler climate, HolderSet<Biome> right) {
 		this.right = right;
 		biomes = source.createResolver(climate);
-		questions = KNOWN.computeIfAbsent(source, any -> new ConcurrentHashMap<>()).computeIfAbsent(right.stream().toList(), any -> findQuestions(registries, source, right));
+		World world = KNOWN.computeIfAbsent(source, any -> new World(findList(registries, source, climate), new ConcurrentHashMap<>()));
+		questions = world.questions.computeIfAbsent(right.stream().toList(), any -> findQuestions(world.list, right));
 		numbers = questions.stream().map(question -> question.number.apply(climate)).toList();
 	}
 
-	private static List<Question> findQuestions(RegistryAccess registries, BiomeSource source, HolderSet<Biome> right) {
-		List<Pair<Climate.ParameterPoint, Holder<Biome>>> all = source instanceof MultiNoiseBiomeSource noise ? registries.lookupOrThrow(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST).listElements()
-				.filter(list -> noise.stable(list.key())).findFirst().map(list -> list.value().parameters().values()).orElse(List.of()) : List.of();
+	private static List<Pair<Climate.ParameterPoint, Holder<Biome>>> findList(RegistryAccess registries, BiomeSource source, Climate.Sampler climate) {
+		return source instanceof MultiNoiseBiomeSource noise ? registries.lookupOrThrow(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST).listElements().filter(list -> noise.stable(list.key())).findFirst()
+				.map(list -> list.value().parameters().values()).filter(list -> isTrue(list, source, climate)).orElse(List.of()) : List.of();
+	}
+
+	/** Whether the world has the biomes of its list where the list says. Other mods add some without writing them there, or put them somewhere else. */
+	private static boolean isTrue(List<Pair<Climate.ParameterPoint, Holder<Biome>>> list, BiomeSource source, Climate.Sampler climate) {
+		if (!list.stream().map(Pair::getSecond).collect(Collectors.toSet()).equals(source.possibleBiomes())) {
+			return false;
+		}
+
+		BiomeResolver biomes = source.createResolver(climate);
+		Random random = new Random(0L);
+		return IntStream.range(0, PLACES).allMatch(i -> {
+			int x = QuartPos.fromBlock(random.nextInt(-FAR, FAR));
+			int y = QuartPos.fromBlock(HEIGHT);
+			int z = QuartPos.fromBlock(random.nextInt(-FAR, FAR));
+			Climate.TargetPoint here = climate.sample(x, y, z);
+			Holder<Biome> biome = biomes.getNoiseBiome(x, y, z);
+			// On the edge between two biomes both are right.
+			long nearest = list.stream().mapToLong(one -> one.getFirst().fitness(here)).min().orElseThrow();
+			return list.stream().anyMatch(one -> one.getSecond().equals(biome) && one.getFirst().fitness(here) == nearest);
+		});
+	}
+
+	private static List<Question> findQuestions(List<Pair<Climate.ParameterPoint, Holder<Biome>>> all, HolderSet<Biome> right) {
 		// Without the depth, because caves have biomes of their own.
 		return all.isEmpty() ? List.of() : Stream.of(question(all, right, Climate.Sampler::temperature, Climate.ParameterPoint::temperature), question(all, right, Climate.Sampler::humidity, Climate.ParameterPoint::humidity),
 				question(all, right, Climate.Sampler::continentalness, Climate.ParameterPoint::continentalness), question(all, right, Climate.Sampler::erosion, Climate.ParameterPoint::erosion),

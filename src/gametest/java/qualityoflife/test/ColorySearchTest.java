@@ -25,6 +25,8 @@ import qualityoflife.mixin.StructurePalettesAccessor;
 
 /** How a place for a Colory is looked for, in worlds that nobody has built yet. */
 public class ColorySearchTest {
+	private static final List<ResourceKey<NoiseGeneratorSettings>> NORMAL = List.of(NoiseGeneratorSettings.OVERWORLD, NoiseGeneratorSettings.LARGE_BIOMES, NoiseGeneratorSettings.AMPLIFIED);
+
 	/** The command works out several places at the same time, and then many of them ask the same templates. */
 	@GameTest
 	public void templatesAnswerManyAtOnce(GameTestHelper helper) {
@@ -43,25 +45,27 @@ public class ColorySearchTest {
 		helper.succeed();
 	}
 
-	/** Worlds can be higher or lower, or look quite different, and the game asks for Colories in all of them. */
-	@GameTest(maxTicks = 100)
+	/** Worlds can be higher or lower, or look quite different, and the game asks for Colories in all of them. In those of the normal kinds there are about as many everywhere. */
+	@GameTest(maxTicks = 200)
 	public void looksForThemInAllKindsOfWorlds(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		BiomeSource biomes = Structures.World.overworld(level, 3L).generator().getBiomeSource();
-		Map<String, Integer> found = new TreeMap<>();
+		Map<String, String> found = new TreeMap<>();
 
 		for (ResourceKey<NoiseGeneratorSettings> key : List.of(NoiseGeneratorSettings.OVERWORLD, NoiseGeneratorSettings.LARGE_BIOMES, NoiseGeneratorSettings.AMPLIFIED, NoiseGeneratorSettings.CAVES, NoiseGeneratorSettings.FLOATING_ISLANDS)) {
 			Structures.World world = Structures.World.of(level, key, biomes, 3L);
 			NoiseSettings noise = ((NoiseBasedChunkGenerator) world.generator()).generatorSettings().value().noiseSettings();
 
 			for (LevelHeightAccessor height : List.of(LevelHeightAccessor.create(noise.minY(), noise.height()), LevelHeightAccessor.create(0, 48))) {
-				Colories.Found colories = Colories.in(new Structures.World(level, world.generator(), world.random(), world.seed(), height).forgetful(), 1);
-				found.put(key.identifier().getPath() + " up to " + height.getMaxY(), colories.starts().size());
+				boolean isNormal = NORMAL.contains(key) && height.getHeight() == noise.height();
+				Colories.Found colories = Colories.in(new Structures.World(level, world.generator(), world.random(), world.seed(), height).forgetful(), isNormal ? 3 : 1);
+				found.put(key.identifier().getPath() + " up to " + height.getMaxY(), colories.starts().size() + " at " + colories.asked() + " places");
+				helper.assertTrue(!isNormal || 3 * colories.starts().size() >= colories.asked(), "Only " + colories.starts().size() + " at " + colories.asked() + " places in " + key.identifier());
 				helper.assertTrue(colories.starts().stream().map(start -> ColoryPiece.of(start).getBoundingBox()).noneMatch(box -> height.isOutsideBuildHeight(box.minY()) || height.isOutsideBuildHeight(box.maxY())), "One is partly outside of " + key.identifier() + " up to " + height.getMaxY());
 			}
 		}
 
-		System.out.println("PLAYTHROUGH measured: among 4 places in each kind of world there are Colories " + found);
+		System.out.println("PLAYTHROUGH measured: in each kind of world there are Colories " + found);
 		helper.succeed();
 	}
 }
