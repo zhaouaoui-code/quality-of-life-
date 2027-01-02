@@ -1789,8 +1789,9 @@ test("looting of a katana that is put away", async (t) => {
         t.entities("minecraft:item").forEach((item) => item.remove());
     }
     t.log("rotten flesh of sixty husks who bleed to death, with Looting", found);
-    t.ok(found["in the main hand"] > 90, "looting for who bleeds to death");
-    t.ok(found["in the main hand, put away"] < 90 && found["in the other hand, put away"] < 90, "looting of a katana that isn't there any more");
+    // About 65 without it and 118 with it, and by chance that can be 30 less or more
+    t.ok(found["in the main hand"] > 75, "looting for who bleeds to death");
+    t.ok(found["in the main hand, put away"] < 100 && found["in the other hand, put away"] < 100, "looting of a katana that isn't there any more");
 }, { ticks: 3000 });
 
 test("friends", async (t) => {
