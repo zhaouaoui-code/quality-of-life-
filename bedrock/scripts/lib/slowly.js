@@ -17,10 +17,10 @@ const SHORT = { when: 0 };
 const BUDGET = 4;
 /** And how long while a player waits, or will be there in fewer ticks than this. */
 const HURRIED = 5, URGENT = 600;
-/** When a tick began so late, in milliseconds after the one before, the game has more to do than it can. For so many ticks they only work that long then, unless a player waits. */
-const LATE = 75, CALM = 20, LITTLE = 3;
-/** Who waits for something short gets it sooner: so many milliseconds more in a tick until so many are used up, and so many of those come back in each tick. */
-const MORE = 5, SPARE = 50, BACK = 0.5;
+/** They only work that long, unless a player waits, while ticks take longer than this on average: the game has more to do than it can. A single one that is late means nothing. */
+const LITTLE = 3, LATE = 60, TICK = 50, SMOOTH = 8;
+/** Who waits for something short gets it sooner: so many milliseconds more in a tick until so many are used up. So many of those come back in each tick, and until all are back the others only get little. */
+const MORE = 10, SPARE = 100, BACK = 1;
 /** What a step took too long is taken off the next ticks, but never more than this. A phone that was asleep would work on nothing for hours. */
 const MOST_DEBT = 1000;
 /** Every step counts a little, because the clock only knows whole milliseconds. */
@@ -32,8 +32,8 @@ const jobs = new Set();
 let clock;
 /** What is left of the budget. Less than 0 if a step took too long. */
 let left = 0;
-/** When the last tick began, and until which one the game has too much to do. */
-let last = Infinity, calm = 0;
+/** When the last tick began, or 0 if nothing was done then, and how long a tick takes on average. */
+let last = 0, pace = TICK;
 /** What is left for those who wait, and since when. */
 let spare = SPARE, since = 0;
 /** For the tests: how long they may always work. */
@@ -71,12 +71,12 @@ function budget() {
         spare -= more;
         return HURRIED + more;
     }
-    return now < calm ? LITTLE : soon.length ? HURRIED : BUDGET;
+    return pace > LATE || spare < SPARE ? LITTLE : soon.length ? HURRIED : BUDGET;
 }
 
 function work() {
     const start = Date.now();
-    if (start - last > LATE) calm = system.currentTick + CALM;
+    if (last) pace += (start - last - pace) / SMOOTH;
     last = start;
     for (const job of jobs) job.when = job.need.when;
     left = Math.max(Math.min(left, 0) + Math.max(least, budget()), -MOST_DEBT);
@@ -91,7 +91,7 @@ function work() {
     if (jobs.size || clock === undefined) return;
     system.clearRun(clock);
     clock = undefined;
-    last = Infinity;
+    last = 0;
 }
 
 /** Does a long job a little in every tick, and returns what comes out of it. @template T @param {Steps<T>} steps @param {Need} [need] @returns {Promise<T>} */

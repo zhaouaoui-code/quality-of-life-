@@ -470,7 +470,7 @@ test("all long jobs together take a few milliseconds in a tick", async (t) => {
     const { busy, done } = await ask(t, "jobs", {}), sum = busy.reduce((all, millis) => all + millis, 0), jobs = [0, 1, 2, 3, 4].map((i) => done[`job ${i}`]);
     t.log("milliseconds in each tick", busy.join(" "), "done after so many ticks", done);
     t.equal(sum, 480, "milliseconds in all");
-    t.ok(busy.every((millis, tick) => millis <= (tick < 40 || tick > done["somebody waits"] ? 7 : 11) || millis >= 60), "several steps of a tick add up");
+    t.ok(busy.every((millis, tick) => millis <= (tick < 40 || tick > done["somebody waits"] ? 7 : 17) || millis >= 60), "several steps of a tick add up");
     t.ok(sum / busy.length < 4.5, `${sum / busy.length} milliseconds in a tick on average`);
     t.ok(done["this one goes wrong"] < 30, "the one that goes wrong is still waiting");
     t.ok(Math.max(...jobs) - Math.min(...jobs) < 6, "they don't take turns");

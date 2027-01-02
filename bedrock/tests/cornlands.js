@@ -200,7 +200,10 @@ test("a corn maze grows by itself, and only one, when two players ride there fro
 test("no corn maze appears as long as somebody looks at its place", async (t) => {
     let maze;
     for (let n = 0; n < 6 && !maze; n++) {
-        const place = places.shift(), at = { x: place.x - 30, y: 190, z: place.z }, somebody = watch(t, at, { ...place, y: 64 }), start = system.currentTick;
+        let place = places.shift();
+        // Those who came by before have passed some
+        while ((await ask(t, "recall", { place })).maze !== undefined) place = places.shift();
+        const at = { x: place.x - 30, y: 190, z: place.z }, somebody = watch(t, at, { ...place, y: 64 }), start = system.currentTick;
         const later = async () => {
             await t.wait(10);
             ({ maze } = await ask(t, "recall", { place }));
