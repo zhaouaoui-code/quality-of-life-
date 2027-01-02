@@ -5,6 +5,10 @@
 #   old-world/run.sh client <jar of the old version> <jar of the new one>
 #   old-world/run.sh speed <jar of the old version> <jar of the new one>
 #
+# The first two need about ten minutes, the last one half an hour. "speed" prints the middle one of several rounds for each version, all
+# rounds in brackets, and in what parts of the mod the time goes. "without_colories" is the new version without them, so how much faster
+# that is shows what they cost.
+#
 # Of what the server says, only the lines of the small mod "old-world" and problems are printed.
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
