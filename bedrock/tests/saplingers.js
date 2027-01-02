@@ -21,7 +21,7 @@ const KINDS = {
     chorus: { ground: "end_stone", treat: "chorus_fruit", drop: "chorus_fruit", trunk: 1, log: "chorus_plant", leaves: ["chorus_flower"], blocks: [150, 500], tall: [12, 46] },
 };
 const TREES = Object.keys(KINDS).filter((kind) => KINDS[kind].treat === "carrot");
-const isPassable = (typeId) => /(air|water|vines?|hanging_moss|short_grass|fern|dandelion|snow_layer|fence_gate|propagule|moss_carpet)$/.test(typeId);
+const isPassable = (typeId) => /(air|water|seagrass|vines?|hanging_moss|short_grass|fern|dandelion|snow_layer|fence_gate|propagule|moss_carpet)$/.test(typeId);
 const COFFEE_LEAVES = "quality_of_life:coffee_leaves";
 /** The names here are short for blocks of the game. */
 const full = (name) => (name.includes(":") ? name : `minecraft:${name}`);
@@ -632,6 +632,7 @@ test("who comes back inside a trunk gets out", async (t) => {
     t.ok(Math.max(Math.abs(at.x - 0.5), Math.abs(at.z - 0.5)) > 2 && at.y > -0.1, "beside the trunk");
 });
 
+// A restart takes the plants of all other tests back a little too, so these run alone.
 for (const kind of ["birch", "mangrove", "coffee"]) {
     test(`a ${kind} plant goes on growing after a restart`, async (t) => {
         const player = t.player(0, 0, 12);
@@ -647,7 +648,7 @@ for (const kind of ["birch", "mangrove", "coffee"]) {
         t.log(half, all, found);
         t.ok(half < 0.92 * KINDS[kind].blocks[0] && all >= KINDS[kind].blocks[0], "the rest came after the restart");
         for (const type of [...KINDS[kind].leaves, ...KINDS[kind].also ?? []]) t.ok(found[type] > 0, `has no ${type}`);
-    }, { ticks: 1200 });
+    }, { ticks: 1200, alone: true });
 }
 
 test("a plant waits while nobody is near", async (t) => {
