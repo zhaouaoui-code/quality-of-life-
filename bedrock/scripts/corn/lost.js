@@ -4,7 +4,7 @@ import { findGround } from "../lib/buildings.js";
 import { blockAt } from "../lib/places.js";
 import { isSafe } from "../lib/room.js";
 import { SIDES, add, distance, floor } from "../lib/vectors.js";
-import { GROUND, isGround } from "./ground.js";
+import { GROUND, isSoil } from "./ground.js";
 import { MIDDLE, SIZE } from "./maze.js";
 import { STALKS } from "./stalks.js";
 import { isMaze, recall, villagesAround } from "./villages.js";
@@ -50,7 +50,7 @@ function* placesBeside(dimension, { feet, middle }) {
     for (let side = -far; side < far; side += APART) for (const [x, z] of [[side, far], [far, -side], [-side, -far], [-far, side]]) places.push({ x: middle.x + x, y: feet.y, z: middle.z + z });
     for (const place of places.sort((a, b) => distance(a, feet) - distance(b, feet))) {
         const ground = dimension.isChunkLoaded(place) ? findGround(dimension, place) : undefined;
-        if (ground && isGround(blockAt(dimension, add(ground, SIDES.down))?.typeId ?? "")) yield ground;
+        if (ground && isSoil(blockAt(dimension, add(ground, SIDES.down))?.typeId ?? "")) yield ground;
     }
 }
 

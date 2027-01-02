@@ -5,7 +5,7 @@ import { visit } from "./ferriteland.js";
 import { test } from "./harness.js";
 
 /** How far from the middle of the world it looks, how long that may take in milliseconds, and how many mazes are written down. */
-const FAR = 9000, TIME = 14 * 60 * 1000, PICTURES = 4;
+const FAR = 9000, TIME = 60 * 1000, PICTURES = 4;
 const HALF = 96, LOW = 50, TOP = 160;
 const round = (n) => Math.round(n * 10) / 10;
 /** What grew in the first test, and the villages where nobody was, for the others. @type {{place: {x: number, z: number}, maze: any}[]} */
@@ -115,7 +115,7 @@ test("boulders of old growth taigas are no village", async (t) => {
             await t.wait(1);
             if (!near) continue;
             for (const [x, z] of (await ask(t, "villages", { from: { x: near.x, z: near.z }, far: 700 })).places) {
-                const at = biomeNear({ x: x + 8, z: z + 8 }, biome, 64);
+                const at = biomeNear({ x: x + 8, z: z + 8 }, biome, 128);
                 if (at && Math.hypot(at.x - x - 8, at.z - z - 8) < 9) found.set(`${x} ${z}`, { x, z });
             }
         }
@@ -162,7 +162,7 @@ const grownAt = (place) => {
 };
 
 /** How far away the players start, how near they come, and how far a horse gets in a tick. */
-const START = 470, END = 60, RIDE = 0.6;
+const START = 600, END = 60, RIDE = 0.6;
 
 test("a corn maze grows by itself, and only one, when two players ride there from two sides", async (t) => {
     let maze, place;
@@ -213,17 +213,21 @@ test("villagers don't stay in a corn maze for good", async (t) => {
         table.setType("minecraft:crafting_table");
         atHome.addEffect("slowness", 20000, { amplifier: 255 });
         // Some go in once more later
-        const counts = [], out = new Set();
-        for (let n = 0; n < 38 && (n < 26 || out.size < all.length); n++) {
-            await t.wait(100);
+        const counts = [], out = new Set(), at = ({ location: { x, y, z } }) => `${round(x - maze.middle.x)} ${round(y - maze.middle.y)} ${round(z - maze.middle.z)}`, from = new Map(still.map((one) => [one.id, at(one)])), track = new Map(all.map((one) => [one.id, []]));
+        for (let n = 0; n < 190 && (n < 130 || out.size < all.length); n++) {
+            await t.wait(20);
             const inside = all.filter((one) => one.isValid && isInside(one));
-            counts.push(inside.length);
+            if (n % 5 === 4) counts.push(inside.length);
             for (const one of all) if (!inside.includes(one)) out.add(one.id);
+            if (n % 5 === 4) for (const one of all) track.get(one.id).push(one.isValid ? at(one) : "gone");
         }
         t.log("how many of 4 were in the maze every 5 seconds", counts, "the one with a name", isInside(named), "the one beside a table", isInside(atHome));
         const left = still.filter(isInside);
-        t.log(still.length, "stood still,", left.length, "of them are still there", left.map(({ location: { x, y, z } }) => `${round(x - maze.middle.x)} ${round(y - maze.middle.y)} ${round(z - maze.middle.z)}`));
-        for (const one of all) if (!out.has(one.id)) t.log(one.typeId, "is still at", one.location, "the middle is", maze.middle);
+        t.log(still.length, "stood still,", left.length, "of them are still there", left.map((one) => `${at(one)}, before ${from.get(one.id)}`));
+        for (const one of all) if (!out.has(one.id)) {
+            const near = new BlockVolume({ x: one.location.x - 3, y: one.location.y, z: one.location.z - 3 }, { x: one.location.x + 3, y: one.location.y + 1, z: one.location.z + 3 }), types = [...overworld().getBlocks(near, {}, true).getBlockLocationIterator()].map((at) => overworld().getBlock(at).typeId);
+            t.log(one.typeId, "is still at", at(one), "was at", track.get(one.id), "around him", [...new Set(types)]);
+        }
         t.equal(out.size, all.length, "how many came out of the maze");
         t.ok(still.length > 20 && !left.length, `${left.length} of ${still.length} who stood still are still there`);
         t.ok(all.slice(0, 3).every((one) => one.isValid), "somebody is gone");

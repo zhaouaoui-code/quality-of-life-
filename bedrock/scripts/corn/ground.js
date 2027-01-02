@@ -16,6 +16,8 @@ const PLANTS = words(`
 /** @param {string} type */
 export const isGround = (type) => GROUND.has(type);
 /** @param {string} type */
+export const isSoil = (type) => SOIL.has(type);
+/** @param {string} type */
 export const isPlant = (type) => PLANTS.has(type);
 /** Coffee trees have crops and data of their own, so they count as something that somebody built. @param {string} type */
 export const isLog = (type) => type.startsWith("minecraft:") && type.endsWith("_log") && !type.includes("stripped");

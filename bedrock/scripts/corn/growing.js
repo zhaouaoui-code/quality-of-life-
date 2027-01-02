@@ -15,8 +15,8 @@ import { STARTS, isHalf, isMaze, recall, remember, unfinished, villagesAround } 
 /** @typedef {import("./villages.js").Plan} Plan */
 /** @typedef {import("./villages.js").Maze} Maze */
 
-/** How near somebody has to be, in blocks. Farther than most see, and it takes longer to get there than the maze needs. */
-const NEAR = 320;
+/** How near somebody has to be, in blocks. Farther than most see, and on a horse it takes longer to get there than most mazes need. */
+const NEAR = 448;
 /** How far from the start of a village the land is looked at. A village can't be wider. */
 const HALF = 96;
 /** When a village can be tried again after its land didn't come. */

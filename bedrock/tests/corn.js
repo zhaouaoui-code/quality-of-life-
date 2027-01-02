@@ -844,7 +844,7 @@ test("boulders of mossy cobblestone are no village", async (t) => {
     t.log("land with 3 houses and 8 boulders", some, beside);
     t.equal(none.houses, 0, "columns of houses in land with boulders");
     t.equal(maze, null, "the maze in land with boulders");
-    t.equal(some.houses, 147, "columns of houses beside boulders");
+    t.equal(some.houses, 135, "columns of houses beside boulders, without their corners");
     const { feet, sight } = beside, far = { x: Math.max(village.x - feet.x, 0, feet.x - village.x - 27), z: Math.max(village.z - feet.z, 0, feet.z - village.z - 7) };
     t.ok(Math.hypot(far.x, far.z) <= 40, `the nearest house is ${Math.hypot(far.x, far.z)} blocks from the entrance`);
     t.ok((feet.x - sight.x) * (village.x + 13 - feet.x) + (feet.z - sight.z) * (village.z + 3 - feet.z) > 0, "the entrance looks away from the houses");
@@ -891,6 +891,7 @@ test("nobody who was lost in a corn maze comes out in a wall, in lava or in fron
                 const one = lost[name], health = one.isValid ? t.health(one) : 0, blocks = one.isValid ? [0.1, 0.9, 1.6].map((up) => blockAt(one.location.x, one.location.y + up, one.location.z).typeId) : [];
                 t.log(name, "came out at", places[i], "and is at", at(one), "health", health, "of", full[name], "in", blocks);
                 if (health < full[name] || blocks.some((type) => type !== "minecraft:air")) wrong.push(`${name}: has ${health} of ${full[name]} health in ${blocks.join()}`);
+                else if (one.location.y !== feet.y) wrong.push(`${name}: stands ${one.location.y - feet.y} blocks above the ground`);
             }
         };
         fill(feet, [-2, 0, -2, 2, 4, 2], "minecraft:stone");
