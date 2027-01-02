@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Name | Armors, Mushrooms, and Conveniences |
-| Summary | Mushroom huts with a boss, grazes and waves, shulker bullets, Thor's Hammer, lightning power, ore gremlins, mushroom creatures, walking saplings that turn into trees, shuriken, dynamite, smoke bombs, gunpowder fuses, coffee, corn mazes, and armor alloys. |
+| Summary | Mushroom huts with a boss, katanas, Thor's Hammer, lightning power, ferrite caves, ore gremlins, walking saplings, grazes and waves, shuriken, dynamite, smoke bombs, cafés, coffee trees, corn mazes, purest iron apples, and armor alloys. |
 | Project type | Mod |
 | Loader | Fabric |
 | Game version | 26.3 |

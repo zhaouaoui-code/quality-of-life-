@@ -5,7 +5,7 @@ For CurseForge (game: Minecraft Bedrock, class: Addons).
 | Field | Value |
 | --- | --- |
 | Name | Armors, Mushrooms, and Conveniences |
-| Summary | A mushroom boss, Thor's Hammer, lightning power, ore gremlins, walking saplings that grow into giant trees, shuriken, dynamite, smoke bombs, coffee and armor alloys. No experiments needed. |
+| Summary | A mushroom boss, katanas, Thor's Hammer, lightning power, ferrite caves, ore gremlins, walking saplings, shuriken, dynamite, smoke bombs, cafés, coffee trees, corn mazes, popcorn and armor alloys. No experiments needed. |
 | Logo | `src/main/resources/assets/quality_of_life/icon.png` (512×512) |
 | Game version | 26.70 |
 | Version | 1.12.0, release |
