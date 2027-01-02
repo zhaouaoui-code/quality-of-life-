@@ -137,8 +137,8 @@ export function heightOf(block, dx = 0.5, dz = 0.5) {
     return hit.face === Direction.Up && hit.faceLocation.y > 0 ? hit.faceLocation.y : 1;
 }
 
-/** Just inside the corners of a block. */
-const CORNERS = [[0.03, 0.03], [0.97, 0.03], [0.03, 0.97], [0.97, 0.97]];
+/** Just inside the corners of a block. A chest is a little smaller. */
+const CORNERS = [[0.01, 0.01], [0.99, 0.01], [0.01, 0.99], [0.99, 0.99]];
 /** Farmland, paths and mud are a little lower than a whole block. */
 const ALMOST_WHOLE = 0.85;
 /** Whether a root can stand on what is at a place, unlike on a torch, a fence or a slab. @param {Dimension} dimension @param {Vector3} at */

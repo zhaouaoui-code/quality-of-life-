@@ -314,7 +314,7 @@ test("what is in the way of somebody", async (t) => {
         air: 0, water: 0, white_carpet: 0, snow_layer: 0, vine: 0, wooden_door: 0, trapdoor: 0, short_grass: 0, torch: 0, ladder: 0, pale_hanging_moss: 0, weeping_vines: 0, stone_pressure_plate: 0, sweet_berry_bush: 0, moss_carpet: 0, mangrove_propagule: 0, waterlily: 0, red_mushroom: 0,
     };
     // What a root of a mangrove can stand on
-    const firm = ["dirt", "oak_log", "oak_leaves", "farmland", "glass", "soul_sand", "grass_path", "mangrove_roots", "mud", "quality_of_life:coffee_log", "quality_of_life:coffee_wood", COFFEE_LEAVES];
+    const firm = ["dirt", "oak_log", "oak_leaves", "farmland", "glass", "soul_sand", "grass_path", "mangrove_roots", "mud", "chorus_flower", "quality_of_life:coffee_log", "quality_of_life:coffee_wood", COFFEE_LEAVES];
     for (const [i, [type, expected]] of Object.entries(types).entries()) {
         // Both below the open sky and between two blocks of stone
         t.fill(i, 2, 3, i, 4, 3, "minecraft:stone");
@@ -523,6 +523,9 @@ test("somebody in a boat between the roots has room", async (t) => {
 for (const kind of ["mangrove", "acacia", "coffee"]) {
     test(`a ${kind} grows beside an older one and leaves its wood alone`, async (t) => {
         const player = t.player(0, 0, 16);
+        // Or the planted propagule may grow into a tree of the game
+        t.dimension.runCommand("gamerule randomtickspeed 0");
+        t.cleanup.push(() => t.dimension.runCommand("gamerule randomtickspeed 1"));
         const isWood = (typeId) => /(_log|_wood|_roots)$/.test(typeId);
         // Somebody has planted this one, so it stays
         t.set(0, -1, 9, "minecraft:mud");
@@ -540,8 +543,10 @@ for (const kind of ["mangrove", "acacia", "coffee"]) {
             t.equal(wood.filter(({ location, typeId }) => t.dimension.getBlock(location).typeId !== typeId).length, 0, "wood of the older one that is gone");
         }
         t.equal(t.block(0, 0, 9).typeId, "minecraft:mangrove_propagule", "a planted propagule");
-        t.equal(t.entities("minecraft:item").length, 0, "nothing lies around");
-    }, { ticks: 1800 });
+        // A ripe propagule falls if the leaf that it hangs from becomes wood.
+        const fallen = t.entities("minecraft:item").map((item) => item.getComponent("minecraft:item").itemStack.typeId).filter((typeId) => typeId !== "minecraft:mangrove_propagule");
+        t.equal(fallen.join(), "", "what lies around");
+    }, { ticks: 1800, alone: true });
 }
 
 test("somebody in a boat has room too", async (t) => {
