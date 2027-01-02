@@ -33,7 +33,7 @@ client.on("play_status", ({ status }) => {
 client.on("resource_packs_info", ({ texture_packs: packs = [] }) => say("is told to take", packs.map(({ uuid, version }) => `${uuid} ${version}`).join(", ") || "no packs"));
 
 const NONE = { x: 0, y: 0, z: 0 };
-let position = { ...NONE }, yaw = 0, pitch = 0, tick = 0n, isMoved = false, inventory = [];
+let position = { ...NONE }, yaw = 0, pitch = 0, tick = 0n, isMoved = false, runs = false, wasRunning = false, inventory = [];
 const isMe = (id) => String(id) === String(client.entityId);
 const loaded = (id) => { for (const type of [1, 2]) client.write("serverbound_loading_screen", { type, loading_screen_id: id }); };
 client.on("start_game", (packet) => void (position = { ...packet.player_position }));
@@ -56,13 +56,16 @@ client.on("spawn", () => {
     loaded(undefined);
     setInterval(() => {
         if (client.status === 0) return;
-        const still = { x: 0, z: 0 };
+        const still = { x: 0, z: 0 }, does = ["block_breaking_delay_enabled"];
+        if (isMoved) does.push("handled_teleport");
+        if (runs) does.push("sprint_down", "sprinting");
+        if (runs !== wasRunning) does.push(runs ? "start_sprinting" : "stop_sprinting");
         client.write("player_auth_input", {
-            pitch, yaw, position, move_vector: still, head_yaw: yaw, input_data: [...(isMoved ? ["handled_teleport"] : []), "block_breaking_delay_enabled"], input_mode: "mouse", play_mode: "screen", interaction_model: "crosshair",
+            pitch, yaw, position, move_vector: still, head_yaw: yaw, input_data: does, input_mode: "mouse", play_mode: "screen", interaction_model: "crosshair",
             interact_rotation: still, tick: tick++, delta: NONE, transaction: undefined, item_stack_request: undefined, block_action: undefined, vehicle_rotation: undefined, predicted_vehicle: undefined,
             analogue_move_vector: still, camera_orientation: { x: 0, y: 0, z: 1 }, raw_move_vector: still,
         });
-        isMoved = false;
+        [isMoved, wasRunning] = [false, runs];
     }, 50);
 });
 
@@ -77,6 +80,8 @@ const does = {
         const [x, y, z] = where.split(" ").map(Number);
         use({ action_type: "click_block", block_position: { x, y, z }, face: 2, click_pos: { x: 0.5, y: 0.5, z: 0 } });
     },
+    run: () => void (runs = true),
+    walk: () => void (runs = false),
     respawn: () => client.write("respawn", { position: NONE, state: 2, runtime_entity_id: client.entityId }),
     leave,
 };

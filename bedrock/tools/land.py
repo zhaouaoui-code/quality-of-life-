@@ -2,6 +2,7 @@
 
     python3 bedrock/tools/land.py <folder db of the older copy> <folder db of the world>
 """
+import re
 import struct
 import sys
 import zlib
@@ -10,8 +11,12 @@ from pathlib import Path
 
 import numpy as np
 
-SUBCHUNK, FINISHED = 47, 54
-OURS = "quality_of_life:"
+SUBCHUNK, BLOCK_ENTITIES, FINISHED = 47, 49, 54
+# What the game does by itself in a world that is open for a while: grass spreads and dies, and water, lava, sand and plants come and go. Everything else is the work of somebody.
+SOIL = r"grass_block|dirt|grass_path|farmland|podzol|mycelium"
+COMES_AND_GOES = (r"air|(flowing_)?(water|lava)|(red_)?sand|gravel|(small|medium|large)_amethyst_bud|amethyst_cluster|(brown|red)_mushroom|(short|tall)_grass|(large_)?fern|deadbush|glow_lichen|snow_layer"
+                  r"|vine|cave_vines\w*|seagrass|kelp|reeds|cactus|bamboo|sweet_berry_bush|wheat|carrots|potatoes|beetroot")
+BY_ITSELF = re.compile(rf"minecraft:({SOIL}) minecraft:({SOIL})|minecraft:({COMES_AND_GOES}) minecraft:({COMES_AND_GOES})")
 
 
 def varint(data, at):
@@ -85,19 +90,19 @@ def journal(data):
 
 
 def chunks(folder):
-    """The pieces of 16 x 16 x 16 blocks of all land of the Overworld that is finished, each as it is saved."""
+    """All land of the Overworld that is finished, as it is saved: the pieces of 16 x 16 x 16 blocks, what else is known about some of their blocks, and the names of the chunks."""
     newest = {}
     for file in sorted(Path(folder).iterdir()):
         if file.suffix not in (".ldb", ".log"):
             continue
         for key, value in (table if file.suffix == ".ldb" else journal)(file.read_bytes()):
             name, (number,) = key[:-8], struct.unpack("<Q", key[-8:])
-            if len(name) == 10 and name[8] == SUBCHUNK or len(name) == 9 and name[8] == FINISHED:
+            if len(name) == 10 and name[8] == SUBCHUNK or len(name) == 9 and name[8] in (BLOCK_ENTITIES, FINISHED):
                 if name not in newest or newest[name][0] < number:
                     newest[name] = number, value
     lives = {name: value for name, (number, value) in newest.items() if number & 1}
-    done = {name[:8] for name, value in lives.items() if len(name) == 9 and struct.unpack("<I", value)[0] == 2}
-    return {name: value for name, value in lives.items() if len(name) == 10 and name[:8] in done}, done
+    done = {name[:8] for name, value in lives.items() if name[8:] == bytes([FINISHED]) and struct.unpack("<I", value)[0] == 2}
+    return {name: value for name, value in lives.items() if len(name) == 10 and name[:8] in done}, {name[:8]: value for name, value in lives.items() if name[8:] == bytes([BLOCK_ENTITIES]) and name[:8] in done}, done
 
 
 def states(folder):
@@ -157,10 +162,22 @@ def skip(data, at, kind):
     return "", at + 4 + count * {7: 1, 11: 4, 12: 8}[kind]
 
 
+def boxes(data):
+    """What is in the chests and the like of a chunk, by their places."""
+    at, all = 0, {}
+    while at < len(data):
+        size, = struct.unpack_from("<H", data, at + 1)
+        found, at = skip(data, at + 3 + size, 10)
+        # Those that nobody has opened yet only know what they will have
+        if inside := {key: value for key, value in found.items() if key in ("Items", "LootTable", "LootTableSeed")}:
+            all[tuple(struct.unpack("<i", bytes.fromhex(found[axis]))[0] for axis in "xyz")] = f"{found['id']} {inside}"
+    return all
+
+
 def blocks(piece):
-    """The names of the blocks in a piece, and for each place which of them it is."""
+    """The blocks in a piece, as names and states, and for each place which of them it is."""
     if not piece[1]:
-        return ["minecraft:air"], np.zeros(4096, int)
+        return [("minecraft:air", "")], np.zeros(4096, int)
     at = 3 if piece[0] == 9 else 2
     bits = piece[at] >> 1
     at += 1
@@ -177,15 +194,15 @@ def blocks(piece):
     names = []
     for _ in range(count):
         found, at = skip(piece, at + 3, 10)
-        names.append(found["name"])
+        names.append((found["name"], " ".join(f"{key}={value}" for key, value in sorted(found["states"].items()))))
     return names, places
 
 
 def compare(before, after):
-    """What is in the land of the older copy now. Returns how many pieces of 16 x 16 blocks there are, and for each kind of change how often it is there and where first."""
-    (old, done), (new, _) = chunks(before), chunks(after)
-    changes, first = Counter(), {}
-    lost = [name for name in done if name not in {key[:8] for key in new}]
+    """What is in the land of the older copy now. Returns how many chunks there are, how many of them are lost, for each kind of change how often it is there and where first, the same for blocks that only have other states, and how many chests and the like there are and which of them have something else in them."""
+    (old, had, done), (new, has, still) = chunks(before), chunks(after)
+    changes, states, first = Counter(), Counter(), {}
+    lost = done - still
     for name in {*old, *(key for key in new if key[:8] in done)}:
         if old.get(name) == new.get(name) or name[:8] in lost:
             continue
@@ -198,20 +215,26 @@ def compare(before, after):
                 continue
             where = np.flatnonzero(pairs == pair)
             x, z, y = *struct.unpack("<ii", name[:8]), struct.unpack("b", name[9:])[0]
-            changes[a, b] += len(where)
-            first.setdefault((a, b), (x * 16 + int(where[0] >> 8), y * 16 + int(where[0] & 15), z * 16 + int(where[0] >> 4 & 15)))
-    return len(done), len(lost), changes, first
+            found, what = (changes, (a[0], b[0])) if a[0] != b[0] else (states, (" ".join(a), " ".join(b)))
+            found[what] += len(where)
+            first.setdefault(what, (x * 16 + int(where[0] >> 8), y * 16 + int(where[0] & 15), z * 16 + int(where[0] >> 4 & 15)))
+    count, other = 0, []
+    for name in done - lost:
+        kept, now = boxes(had.get(name, b"")), boxes(has.get(name, b""))
+        count += len(kept)
+        other += [f"{place}: {text} -> {now.get(place)}" for place, text in kept.items() if now.get(place) != text]
+    return len(done), len(lost), changes, states, first, count, other
 
 
 def report(before, after):
     """Prints what is different, and returns what should not be."""
     show(before)
-    count, lost, changes, first = compare(before, after)
-    print(f"{count} finished chunks in the old land, {lost} of them lost, {sum(changes.values())} blocks that are different")
-    for (a, b), often in changes.most_common(40):
+    count, lost, changes, states, first, filled, other = compare(before, after)
+    print(f"{count} finished chunks in the old land, {lost} of them lost, {sum(changes.values())} blocks that are different, {sum(states.values())} that only have other states, {filled} chests and the like, {len(other)} of them with something else in them")
+    for (a, b), often in (changes + states).most_common(80):
         print(f"  {often} {a} -> {b}, first at {first[a, b]}")
-    wrong = [f"{often} blocks of the old land changed from {a} to {b}, first at {first[a, b]}" for (a, b), often in changes.items() if OURS in a + b]
-    return wrong + ([f"{lost} chunks of the old land are lost"] if lost else [])
+    wrong = [f"{often} blocks of the old land changed from {a} to {b}, first at {first[a, b]}" for (a, b), often in changes.items() if not BY_ITSELF.fullmatch(f"{a} {b}")]
+    return wrong + [f"Something else is in what stands at {line[:600]}" for line in other] + ([f"{lost} chunks of the old land are lost"] if lost else [])
 
 
 if __name__ == "__main__":

@@ -1,9 +1,9 @@
 // What a world remembers: blocks, items, mobs, and what players have. All of it is compared completely, with what was written down right before the world was closed.
-import { BlockTypes, BlockVolume, Direction, EntityTypes, EquipmentSlot, ItemStack, StructureSaveMode, world } from "@minecraft/server";
+import { BlockTypes, BlockVolume, Direction, EntityTypes, EquipmentSlot, ItemStack, ItemTypes, StructureSaveMode, system, world } from "@minecraft/server";
 import { CLOSING, canSimulate, restartTest as twoParts } from "./harness.js";
 import { Q, blockText, contents, differences, mobParts, ownItems, permutations, read, stackText, stacksOf, write } from "./oldthings.js";
 
-export const AGAIN = { times: 2, ticks: 2400 }, LAST = 2;
+export const AGAIN = { times: 2, ticks: 4800 }, LAST = 2;
 export const M = "minecraft:";
 /** These go away on their own. */
 const PASSING = /fading_soul_fire|gremlin_glow|_roots/;
@@ -371,4 +371,81 @@ restartTest("what players have", async (t) => {
     t.log("the hammer of who died", stackText(kept));
     t.ok(kept?.typeId === `${Q}thors_hammer_charged` && kept.nameTag === "The hammer of Dead" && kept.getComponent("minecraft:durability").damage === 7, "it is another hammer");
     return { ...before, flying: 0 };
+}, { times: 2, ticks: 4800 });
+
+/** Whether the version of the add-on that runs is the new one. */
+const isNew = () => ItemTypes.get(`${Q}coffee_berries`) !== undefined;
+const speedOf = (name) => find(name).getComponent("minecraft:movement").currentValue;
+const speeds = (names) => names.map((name) => `${name} ${speedOf(name).toFixed(5)}`).join(", ");
+const SWIFT = `${Q}swift_iron_chestplate`, COMERS = ["Comer1", "Comer2", "Comer3", "Comer4"];
+/**
+ * How fast they have to be. The comers left and came back again and again with the armor on, which could make them faster each time with 1.11.1.
+ * Somebody else has become faster that way on two evenings, somebody then took the armor off, two have drunk a potion, and one runs when the world is closed.
+ */
+const FAST = { ...Object.fromEntries(COMERS.map((name) => [name, 0.11])), Twice: 0.11, Bare: 0.1, Drinker: 0.132, Bold: 0.12, Runner: 0.11 };
+restartTest("how fast players are who came back often", async (t) => {
+    const all = Object.keys(FAST), seen = new Map(), early = [], start = system.currentTick;
+    // Whoever is about to join already counts as a player
+    const watch = system.runInterval(() => { for (const { name } of world.getAllPlayers()) if (!seen.has(name)) seen.set(name, system.currentTick); });
+    const spawned = world.afterEvents.playerSpawn.subscribe(({ player: { name }, initialSpawn }) => { if (initialSpawn && all.includes(name)) early.push(system.currentTick - (seen.get(name) ?? system.currentTick)); });
+    t.cleanup.push(() => system.clearRun(watch), () => world.afterEvents.playerSpawn.unsubscribe(spawned));
+    await come(t, all);
+    t.log("the speed of players", speeds(all), "normally", find("Bare").getComponent("minecraft:movement").defaultValue);
+    for (const [i, name] of all.entries()) find(name).teleport(t.at(i * 2 - 8, 0, 0));
+    for (const name of all) if (name !== "Bold") t.wear(find(name), "Chest", SWIFT);
+    for (const name of ["Drinker", "Bold"]) find(name).addEffect("speed", 200000, { showParticles: false });
+    await t.wait(20);
+    t.log("with the armor", speeds(all));
+    // That is how fast they are after the first time
+    for (const name of ["Twice", "Bare"]) find(name).getComponent("minecraft:movement").setCurrentValue(0.121);
+    await t.wait(20);
+    find("Bare").getComponent("minecraft:equippable").setEquipment(EquipmentSlot.Chest);
+    const tooFast = () => COMERS.filter((name) => speedOf(name) > 0.1101);
+    for (let i = 0; i < 20 && system.currentTick - start < 2400 && tooFast().length < 2; i++) {
+        for (const name of COMERS) tell(find(name), "leave");
+        await t.until(() => !COMERS.some(find), 200, "they leave");
+        for (const name of COMERS) seen.delete(name);
+        await come(t, COMERS);
+    }
+    t.log("ticks between being a player and being there", early);
+    t.log("who came back with 1.11.1", speeds(COMERS), "after", system.currentTick - start, "ticks");
+    // Running makes it right
+    const [runner] = tooFast();
+    if (runner) {
+        tell(find(runner), "run");
+        await t.wait(20);
+        t.log(runner, "runs", find(runner).isSprinting, speedOf(runner));
+        tell(find(runner), "walk");
+        await t.wait(20);
+        t.log(runner, "walks again", find(runner).isSprinting, speedOf(runner));
+    }
+    await t.together();
+    tell(find("Runner"), "run");
+    await t.wait(20);
+    t.log("before the world is closed", speeds(all));
+    await t.wait(CLOSING - 20);
+}, async (t) => {
+    const all = Object.keys(FAST), check = (when, expected = FAST) => {
+        t.log(when, speeds(Object.keys(expected)));
+        const wrong = Object.entries(expected).filter(([name, speed]) => Math.abs(speedOf(name) - speed) > 0.0002).map(([name, speed]) => `${name} ${speedOf(name)} instead of ${speed}`);
+        t.equal(wrong.join(", "), "", `too fast or too slow ${when}`);
+    };
+    await come(t, all);
+    t.log("who came back", speeds(all));
+    // The old version is still the active one
+    if (!isNew()) return;
+    check("after the update");
+    for (const name of all) tell(find(name), "leave");
+    await t.until(() => !all.some(find), 200, "they leave");
+    await come(t, all);
+    check("when they come back");
+    if (t.round < LAST) return;
+    for (const name of [...COMERS, "Twice", "Runner"]) find(name).getComponent("minecraft:equippable").setEquipment(EquipmentSlot.Chest);
+    for (const name of ["Drinker", "Bold"]) find(name).removeEffect("speed");
+    tell(find("Bare"), "run");
+    await t.wait(20);
+    check("without the armor, without the potion, and while somebody runs", { ...Object.fromEntries([...COMERS, "Twice", "Runner", "Bold"].map((name) => [name, 0.1])), Drinker: 0.11, Bare: 0.13 });
+    tell(find("Bare"), "walk");
+    await t.wait(20);
+    check("walking again", { Bare: 0.1 });
 }, { times: 2, ticks: 4800 });

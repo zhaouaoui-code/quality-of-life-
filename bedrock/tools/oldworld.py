@@ -45,14 +45,14 @@ def build_release(commit, work):
     return addon
 
 
-def put_in(server, addon, only=None):
-    """Puts an add-on, or only one of its packs, into the folders of the packs, in the place of the one that is there. That is what the game does with a file that has a higher version and the same ids. Returns the lists that name its packs."""
+def put_in(server, addon, only=None, beside=""):
+    """Puts an add-on, or only one of its packs, into the folders of the packs, in the place of the one that is there. That is what the game should do with a file that has a higher version and the same ids. Or beside it, in folders with another ending. Returns the lists that name its packs."""
     lists = {}
     with zipfile.ZipFile(addon) as bundle:
         for kind, (inside, name) in FOLDERS.items():
             if only not in (None, kind):
                 continue
-            target = server / f"{kind}_packs" / name
+            target = server / f"{kind}_packs" / (name + beside)
             shutil.rmtree(target, ignore_errors=True)
             for entry in bundle.namelist():
                 if entry.startswith(inside + "/"):
@@ -149,11 +149,13 @@ def open_world(server, name, players, lines, tests=True):
 
 
 # What the packs are like each time that the world is opened again: the new ones, the old ones, or none. Somebody may have forgotten one of them, or both.
+# Beside: the old ones are still installed beside the new ones and active, and then somebody picks the new ones.
 OPENINGS = {
     None: [("new", "new"), ("new", "new")],
     "forgotten": [(None, None), ("new", "new"), ("new", "new")],
     "behavior": [("new", "old"), ("new", "new")],
     "resource": [("old", "new"), ("new", "new")],
+    "beside": [("old", "old"), ("new", "new")],
 }
 EXPECTED = "not as it should be"
 MISSING = re.compile(r"Configured pack|depend", re.I)
@@ -174,13 +176,16 @@ def run(server, commit):
         return wrong + ["The world was never closed"], lines
     if bedrock.wants_land():
         shutil.copytree(world / "db", work / "db")
-    for i, kinds in enumerate(OPENINGS[bedrock.asked_for("opened")], 1):
+    opened = bedrock.asked_for("opened")
+    for i, kinds in enumerate(OPENINGS[opened], 1):
         has_all = kinds == ("new", "new")
         lists = {"behavior": [], "resource": []}
         for kind, which in zip(FOLDERS, kinds):
             shutil.rmtree(server / f"{kind}_packs" / FOLDERS[kind][1], ignore_errors=True)
             if which:
                 lists |= put_in(server, addons[which], kind)
+                if opened == "beside":
+                    put_in(server, addons["old" if which == "new" else "new"], kind, "_beside")
         if any(kinds):
             put_tests(server, lists)
         activate(world, lists)
