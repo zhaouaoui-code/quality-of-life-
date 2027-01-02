@@ -15,7 +15,7 @@ const MUSHROOMS = new Map([
 ]);
 
 /** One in this many broken mushrooms turns into a mushling. */
-let odds = 10;
+let odds = 5;
 
 world.beforeEvents.playerBreakBlock.subscribe((event) => {
     const { dimension, location, typeId } = event.block;

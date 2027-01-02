@@ -36,6 +36,10 @@ The server looks for exactly the version that stands there. If it still says `[1
 
 Armor of a swift alloy could make you a little faster each time you joined with 1.11.1, until you ran or a potion ended. Now you have the right speed as soon as you join, and the normal one when you take the armor off.
 
+## Old spores
+
+Mushlings drop finished spore balls now. Spores that you still have stay where they are: put one alone into the crafting grid, and it becomes a ball.
+
 ## Where the new things are
 
 - Land in which something has changed stays as it is. Mushroom huts, coffee trees, cafés, ferrite caves, Colories and corn mazes come on new land, so walk or fly to where you haven't been yet. With cheats on, the commands of each of them find places on new land.

@@ -73,13 +73,13 @@ test("mushlings have the health, the size and the babies of a chicken", async (t
     }
 });
 
-test("a broken mushroom turns into a mushling 1 time in 10", async (t) => {
+test("a broken mushroom turns into a mushling 1 time in 5", async (t) => {
     const player = t.player(0, 0, -2, { mode: GameMode.Survival });
     t.set(0, -1, 0, "minecraft:mycelium");
     await t.wait(10);
     const kinds = Object.entries(KINDS);
     const made = { brown: 0, red: 0, warped: 0, crimson: 0 };
-    const rounds = 260;
+    const rounds = 500;
     for (let i = 0; i < rounds; i++) {
         const [, mushroom] = kinds[i % 4];
         t.set(0, 0, 0, `minecraft:${mushroom}`);
@@ -97,18 +97,23 @@ test("a broken mushroom turns into a mushling 1 time in 10", async (t) => {
     const all = Object.values(made).reduce((a, b) => a + b);
     const items = Object.values(KINDS).reduce((n, type) => n + t.dropped(`minecraft:${type}`) + t.carried(player, `minecraft:${type}`), 0);
     t.log("mushlings", made, "items", items);
-    t.ok(all >= 8 && all <= 50, `${all} of ${rounds} turned into mushlings`);
+    t.ok(all >= 70 && all <= 135, `${all} of ${rounds} turned into mushlings`);
     t.equal(items, rounds - all, "the others dropped their item");
 }, { ticks: 2400 });
 
-test("mushlings drop spores, and sometimes caps and tissue", async (t) => {
+test("mushlings drop spore balls, and sometimes caps and tissue", async (t) => {
     const player = t.player(0, 0, -2);
-    for (let i = 0; i < 160; i++) t.spawn("quality_of_life:warped_mushling", i % 5 - 2, 0, 4).kill();
-    await t.wait(40);
-    const caps = t.dropped("quality_of_life:warped_mushroom_cap");
+    const kinds = Object.keys(KINDS);
+    const drops = (what) => kinds.map((kind) => t.dropped(`quality_of_life:${kind}_${what}`));
+    for (const [i, kind] of kinds.entries()) {
+        for (let n = 0; n < 40; n++) t.spawn(`quality_of_life:${kind}_mushling`, n % 5 - 2, 0, 4).kill();
+        await t.wait(30);
+        t.equal(drops("spore_ball").join(), kinds.map((_, other) => (other <= i ? 40 : 0)).join(), `balls after 40 ${kind} ones`);
+    }
+    const caps = drops("mushroom_cap").reduce((a, b) => a + b);
     const tissue = t.dropped("quality_of_life:mushroom_tissue");
-    t.equal(t.dropped("quality_of_life:warped_spores"), 160, "spores");
-    t.log("of 160: caps", caps, "tissue", tissue);
+    t.equal(drops("spores").join(), "0,0,0,0", "spores");
+    t.log("of 160: caps", drops("mushroom_cap"), "tissue", tissue);
     t.ok(caps >= 4 && caps <= 35, `${caps} caps`);
     t.ok(tissue >= 4 && tissue <= 35, `${tissue} pieces of tissue`);
     for (const item of t.entities("minecraft:item")) item.remove();
@@ -116,15 +121,15 @@ test("mushlings drop spores, and sometimes caps and tissue", async (t) => {
     sword.getComponent("minecraft:enchantable").addEnchantment({ type: new EnchantmentType("looting"), level: 3 });
     player.setItem(sword, 0, true);
     for (let i = 0; i < 20; i++) {
-        const mob = t.spawn("quality_of_life:warped_mushling", 0, 0, 0);
+        const mob = t.spawn(`quality_of_life:${kinds[i % 4]}_mushling`, 0, 0, 0);
         await t.wait(1);
         player.attackEntity(mob);
         await t.wait(12);
         if (mob.isValid) mob.remove();
     }
-    const more = t.dropped("quality_of_life:warped_spores") + t.carried(player, "quality_of_life:warped_spores");
-    t.log("spores of 20 with Looting III", more);
-    t.ok(more > 28 && more <= 80, `${more} spores of 20 mushlings with Looting III`);
+    const more = drops("spore_ball").map((n, i) => n + t.carried(player, `quality_of_life:${kinds[i]}_spore_ball`)), all = more.reduce((a, b) => a + b);
+    t.log("balls of 20 with Looting III", more);
+    t.ok(all > 28 && all <= 80 && more.every((n) => n >= 5 && n <= 20), `${more} balls of 20 mushlings with Looting III`);
 }, { ticks: 900 });
 
 test("a mushroom cap goes onto the head", async (t) => {
@@ -484,10 +489,33 @@ test("a bucket of water washes roots away", async (t) => {
     t.equal(t.entities("minecraft:item").length, 0, "items");
 });
 
-test("spore balls can be crafted", async (t) => {
-    const player = t.player(0, 0, 0);
+test("each old spore turns into a ball, and the old recipes are gone", async (t) => {
+    const player = t.player(0, 0, 6);
     await t.wait(5);
-    for (const kind of Object.keys(KINDS)) t.equal(player.runCommand(`recipe give @s quality_of_life:${kind}_spore_ball`).successCount, 1, `recipe of the ${kind} ball`);
+    const beside = { brown: "apple", red: "apple", warped: "copper_ingot", crimson: "gunpowder" };
+    const crafters = Object.entries(beside).flatMap(([kind, item]) => [[`quality_of_life:${kind}_spores`], [`quality_of_life:${kind}_spores`, item]]);
+    const made = crafters.map(() => "");
+    for (const [i, items] of crafters.entries()) {
+        const { x, y, z } = t.at(i * 4 - 14, 0, 0);
+        t.set(i * 4 - 14, 0, 0, "minecraft:crafter", { orientation: "north_up" });
+        await t.wait(2);
+        items.forEach((item, slot) => t.dimension.runCommand(`replaceitem block ${x} ${y} ${z} slot.container ${slot} ${item} 1`));
+        await t.wait(2);
+        t.set(i * 4 - 14, 1, 0, "minecraft:redstone_block");
+        await t.wait(15);
+        made[i] = t.dimension.getEntities({ type: "minecraft:item", location: { x: x + 0.5, y, z: z - 1 }, maxDistance: 1.9 }).map((e) => e.getComponent("minecraft:item").itemStack).map((s) => `${s.amount} ${s.typeId}`).join();
+    }
+    t.equal(made.join("; "), Object.keys(beside).map((kind) => `1 quality_of_life:${kind}_spore_ball; `).join("; "), "what comes out of spores, and of spores with the other item of the old recipe");
+    const knows = (recipe) => { try { return player.runCommand(`recipe take @s quality_of_life:${recipe}`).successCount === 1; } catch { return false; } };
+    for (const [kind, item] of Object.entries(beside)) {
+        const recipes = [`${kind}_spore_ball`, `${kind}_spore_ball_from_spores`];
+        player.setItem(new ItemStack(`minecraft:${item}`), 0);
+        await t.wait(10);
+        t.equal(recipes.map(knows).join(), "false,false", `recipes of the ${kind} ball in the book of somebody with ${item}`);
+        player.setItem(new ItemStack(`quality_of_life:${kind}_spores`), 0);
+        await t.wait(10);
+        t.equal(recipes.map(knows).join(), "false,true", `recipes of the ${kind} ball in the book of somebody with spores`);
+    }
 });
 
 test("small mushlings follow a big one", async (t) => {

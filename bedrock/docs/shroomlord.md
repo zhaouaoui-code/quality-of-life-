@@ -3,7 +3,7 @@
 ## Mushroom hut and the Shroomlord
 
 Almost every mushroom island that you haven't explored yet has a **mushroom hut**, a house in a giant red mushroom.
-Its chests hold spores, spore balls and some everyday loot. Nothing in it comes from the Nether.
+Its chests hold brown and red spore balls and some everyday loot. Nothing in it comes from the Nether.
 
 - With cheats on, `/quality_of_life:mushroom_hut` (or `/mushroom_hut`) brings you to the door of the nearest one. This takes a few seconds, because the game has to look for the islands first.
 - In the middle stands a T of mushroom stems with a **Spore Heart** in it, a block that is found nowhere else. Put any mushroom cap on top
@@ -18,7 +18,7 @@ The Shroomlord has 180 health, between an iron golem and a wither, and can be be
 - He calls 3 or 4 small angry mushlings now and then. They drop nothing, and wither when he dies.
 - If you hide from him, he digs his way to you.
 - When a quarter of his health is left, he stands still, swells up, and after 2 seconds green spores burst out of him, but only once. They do 6 damage right beside him and less further away, down to 2, and make everyone within 8 blocks dizzy for about 10 seconds. A wall keeps them off.
-- He always drops a **Spore Chestplate**, and a few spores and mushrooms.
+- He always drops a **Spore Chestplate**, 2 to 4 spore balls of each kind, and a few mushrooms.
 
 ## Spore Chestplate
 

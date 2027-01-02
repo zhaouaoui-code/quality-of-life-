@@ -2,25 +2,25 @@
 
 ## Mushlings
 
-Breaking a brown mushroom, red mushroom, warped fungus or crimson fungus has a 1 in 10 chance to turn
+Breaking a brown mushroom, red mushroom, warped fungus or crimson fungus has a 1 in 5 chance to turn
 it into a **mushling** instead of dropping the item. Mushlings have the health and speed of a chicken
 and run away from players.
 
 - Nothing tempts them, and they can't be bred. Only breaking mushrooms gives you more of them.
-- They drop 1 spore of their kind, and possibly more with Looting.
+- They drop 1 **spore ball** of their kind, and possibly more with Looting.
 - 1 in 10 also drops its **mushroom cap**, which you can wear on your head. It does nothing but look silly.
 - 1 in 10 also drops a piece of **mushroom tissue**, which repairs a quarter of a Spore Chestplate in an anvil.
 
 ## Spore balls
 
-Craft spores with one other item, then throw the ball.
+Mushlings drop them, and so does the [Shroomlord](shroomlord.md). The chests in his hut have some too. Just throw them.
 
-| Ball | Craft with | Where it lands |
-| --- | --- | --- |
-| Warped | Copper ingot | Thorny roots cover the ground, slow whoever walks through them and hurt them all the time, a heart per second |
-| Crimson | Gunpowder | A giant crimson fungus and small plants of the Nether grow on natural ground, with a few flames between them |
-| Red | Apple | Random oak, birch, spruce or acacia trees, crops, flowers and berries grow on natural ground |
-| Brown | Apple | Roots cover the ground and slow anything that walks through them |
+| Ball | Where it lands |
+| --- | --- |
+| Warped | Thorny roots cover the ground, slow whoever walks through them and hurt them all the time, a heart per second |
+| Crimson | A giant crimson fungus and small plants of the Nether grow on natural ground, with a few flames between them |
+| Red | Random oak, birch, spruce or acacia trees, crops, flowers and berries grow on natural ground |
+| Brown | Roots cover the ground and slow anything that walks through them |
 
 - Thorny roots hurt you too, and pets and villagers. Bosses and near-bosses (ender dragon, wither, warden, elder guardian,
   ravager and breeze) are neither hurt nor slowed down by them.

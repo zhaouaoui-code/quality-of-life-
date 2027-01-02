@@ -768,7 +768,10 @@ test("how he dies", async (t) => {
     const carried = (type) => t.carried(player, type) + t.dropped(type);
     t.log("loot", items, "experience", t.entities("minecraft:xp_orb").length, player.getTotalXp());
     t.equal(carried(CHESTPLATE), 1, "chestplates");
-    for (const kind of KINDS) t.ok(carried(`quality_of_life:${kind}_spores`) >= 2 && carried(`quality_of_life:${kind}_spores`) <= 5, `${kind} spores`);
+    for (const kind of KINDS) {
+        t.ok(carried(`quality_of_life:${kind}_spore_ball`) >= 2 && carried(`quality_of_life:${kind}_spore_ball`) <= 4, `${kind} spore balls`);
+        t.equal(carried(`quality_of_life:${kind}_spores`), 0, `${kind} spores`);
+    }
     for (const kind of ["red", "brown"]) t.ok(carried(`minecraft:${kind}_mushroom`) >= 3 && carried(`minecraft:${kind}_mushroom`) <= 6, `${kind} mushrooms`);
     await t.wait(60);
     t.ok(player.getTotalXp() > 0 || t.entities("minecraft:xp_orb").length, "no experience");

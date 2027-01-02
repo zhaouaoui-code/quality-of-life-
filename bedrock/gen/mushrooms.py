@@ -3,13 +3,8 @@ from . import mushrooms_looks as looks
 from .lib import NS, Model, block_model, full
 from .parts import ALONE, LETS_RAIN_THROUGH
 
-# The mushroom that a mushling comes out of, what its spores are crafted with, and the color of its spores.
-TYPES = {
-    "brown": {"craft": "apple", "color": 0xA8836A},
-    "red": {"craft": "apple", "color": 0xD84840},
-    "warped": {"craft": "copper_ingot", "color": 0x269C94},
-    "crimson": {"craft": "gunpowder", "color": 0xB02C32},
-}
+# The mushroom that a mushling comes out of, and the color of its spores.
+TYPES = {"brown": 0xA8836A, "red": 0xD84840, "warped": 0x269C94, "crimson": 0xB02C32}
 ROOTS = ("slowing_roots", "thorny_roots")
 SPORE_CHESTPLATE_HELP = f"item.{NS}.mushroom_tissue.help"
 
@@ -177,11 +172,11 @@ def scare(pack):
 
 
 def loot(kind):
-    """One spore, more with Looting, and sometimes the cap or some tissue."""
+    """One spore ball, more with Looting, and sometimes the cap or some tissue."""
     def sometimes(item):
         return {"rolls": 1, "conditions": [{"condition": "random_chance", "chance": .1}], "entries": [{"type": "item", "name": full(item), "weight": 1}]}
     return {"pools": [
-        {"rolls": 1, "entries": [{"type": "item", "name": full(f"{kind}_spores"), "weight": 1, "functions": [
+        {"rolls": 1, "entries": [{"type": "item", "name": full(f"{kind}_spore_ball"), "weight": 1, "functions": [
             {"function": "looting_enchant", "count": {"min": 0, "max": 1}}]}]},
         sometimes(f"{kind}_mushroom_cap"),
         sometimes("mushroom_tissue"),
@@ -191,7 +186,10 @@ def loot(kind):
 # items
 
 def spores(pack, kind):
-    pack.item(f"{kind}_spores", {"max_stack_size": 64}, category="nature")
+    """Nobody finds them any more. Those from before version 1.12.0 turn into balls."""
+    pack.item(f"{kind}_spores", {"max_stack_size": 64}, hidden=True)
+    # Not the name of the old recipe: whoever once had an apple has that one in the recipe book
+    pack.shapeless(f"{kind}_spore_ball_from_spores", [full(f"{kind}_spores")], f"{kind}_spore_ball")
 
 
 def ball(pack, kind):
@@ -201,7 +199,6 @@ def ball(pack, kind):
         "throwable": {"do_swing_animation": True},
         "projectile": {"projectile_entity": full(name)},
     }, category="equipment")
-    pack.shapeless(name, [full(f"{kind}_spores"), TYPES[kind]["craft"]], name)
     looks.ball(pack, kind)
     pack.name(f"entity.{full(name)}.name", pack.java_name("item", name))
     pack.behavior(f"entities/{name}.json", {

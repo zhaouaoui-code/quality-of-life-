@@ -73,7 +73,9 @@ test("huts stand on dry land", async (t) => {
     }
     t.equal(loot.length, 18, "chests");
     t.equal(new Set(loot).size, 18, "different chests");
-    t.ok(loot.every((items) => items.includes("spores")), "chests without spores");
+    const balls = (items, kind) => items.split(", ").filter((item) => item.endsWith(` ${kind}_spore_ball`)).reduce((n, item) => n + parseInt(item), 0);
+    t.ok(loot.every((items) => ["brown", "red"].every((kind) => balls(items, kind) >= 3 && balls(items, kind) <= 6)), "chests without 3 to 6 brown and red spore balls");
+    t.ok(!loot.some((items) => /_spores|warped|crimson/.test(items)), "chests with spores or things of the Nether");
 }, { ticks: 6000, alone: true });
 
 for (const [from, x, z, command] of /** @type {[string, number, number, string][]} */ ([["overworld", 4000, 10000, "quality_of_life:mushroom_hut"], ["nether", 0, 0, "mushroom_hut"]])) {

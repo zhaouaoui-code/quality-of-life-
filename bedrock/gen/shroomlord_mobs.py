@@ -32,7 +32,7 @@ def sounds(pack):
 def lord(pack):
     pack.behavior("loot_tables/quality_of_life/entities/shroomlord.json", {"pools": [
         {"rolls": 1, "entries": [{"type": "item", "name": full("spore_chestplate")}]},
-        *({"rolls": 1, "entries": [{"type": "item", "name": full(f"{kind}_spores"), "functions": count(2, 5)}]} for kind in KINDS),
+        *({"rolls": 1, "entries": [{"type": "item", "name": full(f"{kind}_spore_ball"), "functions": count(2, 4)}]} for kind in KINDS),
         *({"rolls": 1, "entries": [{"type": "item", "name": f"minecraft:{kind}_mushroom", "functions": count(3, 6)}]} for kind in ("red", "brown")),
     ]})
     pack.behavior("entities/shroomlord.json", {"format_version": FORMAT, "minecraft:entity": {

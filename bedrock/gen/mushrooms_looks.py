@@ -221,8 +221,8 @@ def effect(pack, name, count, offset, size, uv, color, life, speed, motion, text
 
 def particles(pack, types):
     """The same numbers, sizes, colors and speeds as the particles that the Java mod sends."""
-    for kind, about in types.items():
-        red, green, blue = (round((about["color"] >> shift & 255) / 255, 4) for shift in (16, 8, 0))
+    for kind, color in types.items():
+        red, green, blue = (round((color >> shift & 255) / 255, 4) for shift in (16, 8, 0))
         # every speck has a slightly different shade
         shade = "(variable.particle_random_2 * 0.4 + 0.6)"
         color = [f"{part} * (variable.particle_random_{i} * 0.2 + 0.8) * {shade}" for part, i in ((red, 1), (green, 3), (blue, 4))] + [1]
