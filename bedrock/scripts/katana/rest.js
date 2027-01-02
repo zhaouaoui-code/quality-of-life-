@@ -65,11 +65,11 @@ export class Rest {
             else if (until <= now) {
                 this.#resting.delete(id);
                 player.setDynamicProperty(property, undefined);
-                // With what is still gray the game does nothing
+                // Nobody can use what is still gray
                 if (player.getItemCooldown(cooldown) > 0) player.startItemCooldown(cooldown, 0);
                 if (isAlive(player)) player.playSound("quality_of_life.katanas.ready", { pitch });
-            } else if ((until - now) % 20 === 0) {
-                player.setDynamicProperty(property, until - now);
+            } else {
+                if ((until - now) % 20 === 0) player.setDynamicProperty(property, until - now);
                 // While somebody goes to another dimension, what is shown stands still
                 if (Math.abs(player.getItemCooldown(cooldown) - (until - now)) > SHOWN_LATE) player.startItemCooldown(cooldown, until - now);
             }
