@@ -472,14 +472,19 @@ public class CafeTest {
 			helper.assertTrue(isBehindTheCounter(cafe, barista), "It got out to " + barista.position().subtract(Vec3.atLowerCornerOf(cafe.middle())));
 			zombies.forEach(zombie -> helper.assertFalse(isBehindTheCounter(cafe, zombie), (zombie.isBaby() ? "A small" : "A") + " zombie got in"));
 
+			// Those with spears hit each other. Whoever is angry with another one for it turns back to the barista.
+			if (helper.getTick() % 20 == 0) {
+				zombies.stream().filter(zombie -> zombie.isAlive() && zombie.getTarget() instanceof Zombie).forEach(zombie -> zombie.setTarget(barista));
+			}
+
 			if (zombies.stream().anyMatch(zombie -> zombie.isAlive() && zombie.getTarget() == barista)) {
 				wanted[0]++;
 			}
 		});
 		helper.runAfterDelay(1200, () -> {
 			isOver.set(true);
-			// Those with spears hit each other, and the last ones can be busy with that.
-			System.out.println("Café: " + zombies.stream().filter(Zombie::isAlive).count() + " of " + zombies.size() + " zombies with " + weapon + " are left, and somebody wanted the barista for " + wanted[0] + " ticks");
+			List<String> left = zombies.stream().filter(Zombie::isAlive).map(zombie -> zombie.position().subtract(Vec3.atLowerCornerOf(cafe.middle())) + " wants " + (zombie.getTarget() == null ? null : zombie.getTarget().getType().toShortString())).toList();
+			System.out.println("Café: " + left.size() + " of " + zombies.size() + " zombies with " + weapon + " are left, and somebody wanted the barista for " + wanted[0] + " ticks: " + left);
 			helper.assertTrue(wanted[0] > 600, "Somebody wanted the barista for only " + wanted[0] + " ticks");
 			end(helper, cafe);
 		});
