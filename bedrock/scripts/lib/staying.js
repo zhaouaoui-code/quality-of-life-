@@ -14,8 +14,8 @@ const WAIT = 600, SHORT = 100;
 const PATIENCE = 2400, STUCK = 200;
 /** How many pieces of land there are at the same time: one that is worked on, and the next one, so that its land is there already. One more is only for what somebody needs before those. */
 const MOST = 2;
-/** What nobody needs in so many ticks only gets land while nothing else has any. It doesn't count then, and if what is needed sooner finds no room because of it, it begins again later. */
-const LONG = 1500;
+/** What nobody needs in so many ticks only gets land while nothing else has any. It doesn't count then, and if something finds no room because of it that is needed soon, it begins again later. */
+const LONG = 1500, SOON = 600;
 /** The next one leaves room for so many chunks, for a player who waits. */
 const FREE = 36;
 /** Land stays for so many ticks after something was built there. The game isn't done with light, water and what falls yet, and land that goes at that moment and comes back right away is not safe with it. */
@@ -90,8 +90,9 @@ export class Turn {
                 return true;
             }
             if (count > most) [most, since] = [count, n];
-            const isFull = areas.chunkCount + chunks.length + FREE > areas.maxChunkCount, late = Math.max(this.when, system.currentTick + LONG);
-            if (!name && isFull) for (const turn of turns) if (turn.when > late) turn.isInTheWay = true;
+            const isFull = areas.chunkCount + chunks.length + FREE > areas.maxChunkCount, now = system.currentTick;
+            // Land that is loaded twice takes twice as long, so this is only for what can't wait
+            if (!name && isFull && this.when < now + SOON) for (const turn of turns) if (turn.when > now + LONG) turn.isInTheWay = true;
             // And when it gets stuck all the same, it has to be asked for again
             if (name && n - since >= STUCK) {
                 areas.removeTickingArea(name);
