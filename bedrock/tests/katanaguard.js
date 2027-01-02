@@ -886,7 +886,8 @@ test("how far the shove gets", async (t) => {
     // Nobody is in the way of somebody else
     const places = [[0, 4.2, true], [-35, 4.6, false], [45, 2, true], [85, 3.2, true], [-85, 3.2, true], [100, 2, false], [-100, 2, false], [180, 1.5, false], [-20, 1.2, true]];
     await cross(t, player);
-    const husks = places.map(([angle, far]) => t.dimension.spawnEntity("minecraft:husk", at(Number(angle), Number(far))));
+    // A few young husks look for somebody to ride on, and fly along with them
+    const husks = places.map(([angle, far]) => t.dimension.spawnEntity("minecraft:husk", at(Number(angle), Number(far)), { spawnEvent: "minecraft:as_adult" }));
     for (const husk of husks) for (const effect of ["slowness", "weakness"]) husk.addEffect(effect, 20000, { amplifier: 250, showParticles: false });
     const moved = await letDown(t, player, husks, () => husks.forEach((husk, n) => husk.teleport(at(Number(places[n][0]), Number(places[n][1])))));
     t.log("how far the husks flew", places.map(([angle, far], n) => [angle, far, moved[n]]));
