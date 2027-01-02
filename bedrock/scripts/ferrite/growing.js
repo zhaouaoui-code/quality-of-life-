@@ -18,7 +18,7 @@ import { listChanges, readLand, writeLand } from "./reading.js";
 /** @typedef {import("./plan.js").Plan} Plan */
 
 /** How near somebody has to be, in blocks. Farther than one sees, and it takes longer to get there than the cave needs. */
-const NEAR = 384;
+const NEAR = 448;
 /** When a place can be tried again after the land didn't come, or after somebody was in the way all the time. */
 const LATER = 1200;
 /** How far below the hidden block, and how far above the highest ground, the land is looked at. */

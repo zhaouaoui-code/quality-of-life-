@@ -126,11 +126,11 @@ test("what somebody does while a cave grows stays", async (t) => {
                 if (now.cave === "half") half = now.room;
             }
             if (half) {
-                // Somebody digs a tunnel right through the biggest room and its walls, closes it with earth here and there, and stands in it
+                // Somebody digs a tunnel right through the biggest room and its walls, closes it with earth or planks here and there, and stands in it
                 for (let x = half.x - 16; x <= half.x + 16; x++) for (const y of [half.y + 2, half.y + 3]) {
                     const block = dimension.getBlock({ x, y, z: half.z });
                     if (!ROCK.includes(block.typeId)) continue;
-                    const type = [-11, -7, -3, 4, 8, 12].includes(x - half.x) ? "minecraft:dirt" : "minecraft:air";
+                    const type = [-11, -3, 8].includes(x - half.x) ? "minecraft:dirt" : [-7, 4, 12].includes(x - half.x) ? "minecraft:oak_planks" : "minecraft:air";
                     block.setType(type);
                     mine.push({ at: block.location, type });
                 }
@@ -145,15 +145,16 @@ test("what somebody does while a cave grows stays", async (t) => {
                 player.disconnect();
             }
             cave = await growing;
-            // While others wait for land it gives up after a while. Later it grows around whatever is there then, and that includes the earth
-            if (half && !cave) return;
+            // While others wait for land it gives up after a while. When it tries again, the earth looks like any other earth
+            const isLater = cave === undefined;
+            if (isLater) cave = await inTheEnd(t, place, visited(t, place));
             const now = {};
             let changed = 0;
             for (const { at, type } of mine) {
                 const is = dimension.getBlock(at).typeId;
                 now[`${type} ${is}`] = (now[`${type} ${is}`] ?? 0) + 1;
                 // Gravel and water can come in by themselves
-                if (type === "minecraft:dirt" ? is !== type : /ferrite|thermite|cobble|ore$/.test(is)) changed++;
+                if (type === "minecraft:dirt" ? is !== type && !isLater : type === "minecraft:oak_planks" ? is !== type : /ferrite|thermite|cobble|ore$/.test(is)) changed++;
             }
             t.log("place", place, "cave", cave, "dug and filled", now);
             t.equal(changed, 0, "blocks that somebody dug or put there and that the cave changed");

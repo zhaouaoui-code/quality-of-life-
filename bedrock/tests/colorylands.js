@@ -33,6 +33,8 @@ test("colories in real land", async (t) => {
         if (dome === undefined) wrong.push(`nothing is known about ${x} ${z}`);
         if (!dome) continue;
         await visit(t, { x: Math.floor(dome.at.x / 16) * 16, z: Math.floor(dome.at.z / 16) * 16 }, 48, async (dimension) => {
+            // The mobs of a chunk come a little later than its blocks
+            for (let n = 0; n < 40 && guestsOf(dome).length < 4; n += 2) await t.wait(2);
             const found = inspect(dome), { at } = dome;
             domes.push({ dome, found });
             const { counts, loose } = wildLichen(dome);
