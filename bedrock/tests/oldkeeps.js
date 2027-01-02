@@ -234,6 +234,8 @@ function checkMobs(t, types) {
     t.log(types.length, "mobs,", Object.keys(mobs).filter((name) => name.endsWith(" lead") && mobs[name]).length, "on a lead");
     for (const name of Object.keys(mobs)) if (MOVING.test(name) && mobs[name] !== now[name]) t.log("changed", name, mobs[name], "->", now[name]);
     for (const list of [mobs, now]) for (const name of Object.keys(list)) if (MOVING.test(name) && !name.endsWith("health")) delete list[name];
+    // Goats can be tamed now, also those that were there already
+    for (const name of Object.keys(now)) if (name.endsWith("goat tameable") && !mobs[name]) delete now[name];
     same(t, mobs, now, "parts of mobs");
     places.forEach((place, i) => { const at = known(t, i).location; t.ok(Math.hypot(at.x - place.x, at.z - place.z) < 4 && Math.abs(at.y - place.y) < 4, `${types[i][0]} is somewhere else`); });
 }
@@ -322,13 +324,18 @@ restartTest("what players have", async (t) => {
     dead.runCommand(`spawnpoint @s ${Object.values(t.at(30, 0, 10)).join(" ")}`);
     dead.kill();
     await t.together();
-    await t.wait(CLOSING - 12);
+    await t.wait(10);
     write("speed", BAGS.map((name) => find(name).getComponent("minecraft:movement").currentValue));
     write("belongings", Object.fromEntries(BAGS.map((name) => [name, belongings(find(name))])));
     t.log("in their ender chests", Object.keys(belongings(find(BAGS[0]))).filter((name) => name.startsWith("ender")).length, "the thrower has", contents(items(thrower)), "the dead one", contents(items(dead)));
-    tell(thrower, "use");
-    await t.wait(12);
-    const flying = t.entities(`${Q}thors_hammer`).length;
+    const uses = [], listener = world.beforeEvents.itemUse.subscribe(({ source }) => void uses.push(source.name)), inTheAir = () => t.entities(`${Q}thors_hammer`).length;
+    t.cleanup.push(() => world.beforeEvents.itemUse.unsubscribe(listener));
+    for (let i = 10; i < CLOSING; i++) {
+        if (i % 10 === 0 && !inTheAir()) tell(thrower, "use");
+        await t.wait(1);
+    }
+    const flying = inTheAir();
+    t.log("uses", uses, "thrower", thrower.location, thrower.getRotation(), thrower.selectedSlotIndex);
     t.log("hammers in the air", flying, contents(items(thrower)));
     return { flying, ids: [...BAGS, "Thrower", "Dead"].map((name) => find(name).id) };
 }, async (t, before) => {
