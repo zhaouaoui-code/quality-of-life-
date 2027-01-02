@@ -280,6 +280,7 @@ public class ColoryTest {
 		ServerPlayer player = visitor(helper, colory, 11.0);
 		Vec3 hole = Colories.front(colory, 5.0, 0.0, 0.0);
 		int[] came = {-1};
+		int[] wanted = {-1};
 		double[] nearest = {Double.MAX_VALUE};
 		helper.runAtTickTime(40, () -> open(level, colory, 1, 2));
 		helper.onEachTick(() -> {
@@ -298,6 +299,7 @@ public class ColoryTest {
 				jock.snapTo(middle.x, middle.y, middle.z);
 			} else if (came[0] < 0 && jock.getTarget() == player) {
 				came[0] = tick;
+				wanted[0] = tick;
 			}
 
 			helper.assertTrue(tick < 400 || came[0] >= 0, "It didn't notice the hole" + (jock.isResting() ? " at all" : ""));
@@ -308,9 +310,15 @@ public class ColoryTest {
 
 			nearest[0] = Math.min(nearest[0], jock.position().distanceTo(hole));
 
+			// Beside the hole it loses sight of somebody, and after a while it forgets them like every monster.
+			if (jock.getTarget() == player || !jock.hasLineOfSight(player)) {
+				wanted[0] = tick;
+			}
+
+			helper.assertTrue(tick - wanted[0] < 60, "It gave up, though it sees somebody");
+
 			if (tick == came[0] + 240) {
 				System.out.println("PLAYTHROUGH measured: the jock wanted to come at " + came[0] + " and stood " + nearest[0] + " blocks from the small hole");
-				helper.assertTrue(!jock.isResting() && jock.getTarget() == player, "It gave up");
 				helper.assertTrue(nearest[0] < 3.0, "It was never nearer to the hole than " + nearest[0]);
 				player.discard();
 				discardAll(level, colory);

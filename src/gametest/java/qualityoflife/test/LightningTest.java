@@ -88,7 +88,8 @@ import static qualityoflife.lightning.WireSide.SIDE;
 import static qualityoflife.lightning.WireSide.UP;
 
 public class LightningTest {
-	private static final Block COPPER = Blocks.COPPER_BLOCK.weathering().unaffected();
+	/** With wax, because one of many blocks can begin to weather within half a minute, and then it conducts no longer. */
+	private static final Block COPPER = Blocks.COPPER_BLOCK.waxed().unaffected();
 	private static final Block ROD = Blocks.LIGHTNING_ROD.weathering().unaffected();
 	private static final List<WeatheringCopperCollection<Block>> FLOORS = List.of(Blocks.COPPER_BLOCK, Blocks.CUT_COPPER, Blocks.CHISELED_COPPER, Blocks.COPPER_GRATE, Blocks.COPPER_BULB);
 	private static final List<Block> METALS = List.of(Blocks.IRON_BLOCK, Blocks.GOLD_BLOCK, Blocks.NETHERITE_BLOCK, Blocks.RAW_IRON_BLOCK, Blocks.RAW_GOLD_BLOCK, Blocks.RAW_COPPER_BLOCK);
