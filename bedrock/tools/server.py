@@ -28,7 +28,7 @@ def settings(server, seed, players):
     file = server / "server.properties"
     wanted = {"level-name": "test", "level-seed": seed, "gamemode": "survival", "difficulty": "normal", "allow-cheats": "true", "online-mode": "false", "allow-list": "false",
               "content-log-file-enabled": "true", "content-log-console-output-enabled": "true", "content-log-level": "info", "enable-lan-visibility": "false",
-              "view-distance": "10", "tick-distance": "6", "max-threads": "0", "default-player-permission-level": players,
+              "view-distance": "10", "tick-distance": "6", "max-threads": "0", "max-players": "40", "default-player-permission-level": players,
               "script-watchdog-enable-shutdown": "false", "script-watchdog-hang-threshold": "60000", "script-watchdog-spike-threshold": "5000"}
     text = file.read_text()
     for key, value in wanted.items():
@@ -186,6 +186,10 @@ def main():
     if not started:
         sys.exit("The server does not start at all")
     change_world(folder, tests)
+    if tests and asked_for("release"):
+        # A world of an older release, which this one is put into
+        import oldworld
+        report(*oldworld.run(folder, asked_for("release")))
     install(folder, tests)
     server = Server(folder)
     wrong = []
@@ -214,7 +218,12 @@ def main():
                 wrong.append(line)
         elif BAD.search(line) and not IGNORED.search(line):
             wrong.append(line)
-    passed = sum("[TEST] ok" in line for line in server.lines)
+    report(wrong, server.lines)
+
+
+def report(wrong, lines):
+    """Ends with what went wrong."""
+    passed = sum("[TEST] ok" in line for line in lines)
     print("=" * 30, "RESULT", "=" * 30)
     for line in list(dict.fromkeys(wrong))[:200]:
         print("WRONG", line)

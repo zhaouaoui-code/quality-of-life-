@@ -50,5 +50,6 @@
   "blocksredstone": ["blocks"],
   "leaving": ["blocks"],
   "restart": [],
-  "play": []
+  "play": [],
+  "oldworld": []
 }
