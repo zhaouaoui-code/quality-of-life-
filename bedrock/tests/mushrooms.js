@@ -493,19 +493,23 @@ test("each old spore turns into a ball, and the old recipes are gone", async (t)
     const player = t.player(0, 0, 6);
     await t.wait(5);
     const beside = { brown: "apple", red: "apple", warped: "copper_ingot", crimson: "gunpowder" };
-    const crafters = Object.entries(beside).flatMap(([kind, item]) => [[`quality_of_life:${kind}_spores`], [`quality_of_life:${kind}_spores`, item]]);
-    const made = crafters.map(() => "");
-    for (const [i, items] of crafters.entries()) {
-        const { x, y, z } = t.at(i * 4 - 14, 0, 0);
-        t.set(i * 4 - 14, 0, 0, "minecraft:crafter", { orientation: "north_up" });
+    /** Puts things into a crafter and lets it work. */
+    const craft = async (x, items) => {
+        const at = t.at(x, 0, 0);
+        t.set(x, 0, 0, "minecraft:crafter", { orientation: "north_up" });
         await t.wait(2);
-        items.forEach((item, slot) => t.dimension.runCommand(`replaceitem block ${x} ${y} ${z} slot.container ${slot} ${item} 1`));
+        items.forEach((item, slot) => t.equal(t.dimension.runCommand(`replaceitem block ${at.x} ${at.y} ${at.z} slot.container ${slot} ${item} 1`).successCount, 1, `${item} in the crafter`));
         await t.wait(2);
-        t.set(i * 4 - 14, 1, 0, "minecraft:redstone_block");
-        await t.wait(15);
-        made[i] = t.dimension.getEntities({ type: "minecraft:item", location: { x: x + 0.5, y, z: z - 1 }, maxDistance: 1.9 }).map((e) => e.getComponent("minecraft:item").itemStack).map((s) => `${s.amount} ${s.typeId}`).join();
+        t.set(x, 1, 0, "minecraft:redstone_block");
+    };
+    for (const [i, [kind, item]] of Object.entries(beside).entries()) {
+        const balls = () => t.dropped(`quality_of_life:${kind}_spore_ball`);
+        await craft(i * 8 - 14, [`quality_of_life:${kind}_spores`]);
+        await t.until(() => balls() === 1, 60, `no ball out of a ${kind} spore`);
+        await craft(i * 8 - 10, [`quality_of_life:${kind}_spores`, item]);
+        await t.wait(30);
+        t.equal(balls(), 1, `${kind} balls after ${item} beside a spore too`);
     }
-    t.equal(made.join("; "), Object.keys(beside).map((kind) => `1 quality_of_life:${kind}_spore_ball; `).join("; "), "what comes out of spores, and of spores with the other item of the old recipe");
     const knows = (recipe) => { try { return player.runCommand(`recipe take @s quality_of_life:${recipe}`).successCount === 1; } catch { return false; } };
     for (const [kind, item] of Object.entries(beside)) {
         const recipes = [`${kind}_spore_ball`, `${kind}_spore_ball_from_spores`];

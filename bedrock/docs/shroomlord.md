@@ -3,7 +3,7 @@
 ## Mushroom hut and the Shroomlord
 
 Almost every mushroom island that you haven't explored yet has a **mushroom hut**, a house in a giant red mushroom.
-Its chests hold brown and red spore balls and some everyday loot. Nothing in it comes from the Nether.
+Each of its chests holds 3 to 6 brown and 3 to 6 red spore balls, and some everyday loot. Nothing in it comes from the Nether.
 
 - With cheats on, `/quality_of_life:mushroom_hut` (or `/mushroom_hut`) brings you to the door of the nearest one. This takes a few seconds, because the game has to look for the islands first.
 - In the middle stands a T of mushroom stems with a **Spore Heart** in it, a block that is found nowhere else. Put any mushroom cap on top

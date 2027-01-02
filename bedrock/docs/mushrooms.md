@@ -7,13 +7,13 @@ it into a **mushling** instead of dropping the item. Mushlings have the health a
 and run away from players.
 
 - Nothing tempts them, and they can't be bred. Only breaking mushrooms gives you more of them.
-- They drop 1 **spore ball** of their kind, and possibly more with Looting.
+- They drop 1 **spore ball** of their kind, and up to 1 more for each level of Looting.
 - 1 in 10 also drops its **mushroom cap**, which you can wear on your head. It does nothing but look silly.
 - 1 in 10 also drops a piece of **mushroom tissue**, which repairs a quarter of a Spore Chestplate in an anvil.
 
 ## Spore balls
 
-Mushlings drop them, and so does the [Shroomlord](shroomlord.md). The chests in his hut have some too. Just throw them.
+Mushlings drop them, ready to throw. The [Shroomlord](shroomlord.md) has some too, and so do the chests in his hut.
 
 | Ball | Where it lands |
 | --- | --- |
@@ -31,6 +31,7 @@ Mushlings drop them, and so does the [Shroomlord](shroomlord.md). The chests in 
 - Both kinds of roots wither away after 20 to 30 seconds, counted from the last ball that landed there. Breaking one takes about 4½ seconds, whatever you hold. Water washes them away.
 - Balls do not work on the surface of water or lava.
 - In adventure mode, and for visitors of a world, balls burst, but nothing grows.
+- Spores are gone, but those from older worlds still work: each one becomes a ball of its kind in the crafting grid.
 
 ## Different from Java
 

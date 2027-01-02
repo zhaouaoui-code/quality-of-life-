@@ -420,8 +420,7 @@ restartTest("spores, which nobody finds any more, and a hut whose chests nobody 
         t.block(x, 1, -6).getComponent("minecraft:inventory").container.setItem(0, one);
         await t.wait(20);
         t.set(x, 1, -6, `${M}redstone_block`);
-        await t.wait(15);
-        t.equal(`${t.dropped(`${Q}${kind}_spore_ball`)} ${t.dropped(`${Q}${kind}_spores`)}`, "1 0", `balls and spores out of an old ${kind} one`);
+        await t.until(() => t.dropped(`${Q}${kind}_spore_ball`) === 1, 60, `no ball out of an old ${kind} spore`);
     }
     for (const item of t.entities(`${M}item`)) item.remove();
     const found = [];

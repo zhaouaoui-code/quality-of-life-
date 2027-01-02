@@ -166,8 +166,8 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 - New: thermite. Burning gunpowder, lava or other burning thermite lights it, and it turns into lava.
 - New: 21 blocks for building out of ferrite: polished ferrite, bricks, cracked bricks, roof tiles, a pillar, chiseled ferrite with crossed katanas, ironbound ferrite, stairs, slabs and walls, a button and a pressure plate.
 - Everything that grows or is built by itself in new land (ferrite caves, corn mazes, Colories, cafés and huts) takes turns now and only uses a small part of each tick, so it runs smoothly on phones too.
-- Changed: mushlings and the Shroomlord drop finished spore balls instead of spores, and the chests of mushroom huts hold some. You don't have to craft them any more.
-- Changed: 1 in 5 broken mushrooms and nether fungi turns into a mushling, instead of 1 in 10.
+- Changed: mushlings drop finished spore balls, so you don't craft them any more, and 1 in 5 broken mushrooms and nether fungi becomes a mushling instead of 1 in 10. The chests of mushroom huts and the Shroomlord give balls instead of spores too.
+- Changed: spores can't be found any more. Each one that you still have becomes a ball in the crafting grid.
 - Fixed: a strong hit right after a weaker one did nothing to players, ore jocks and the Shroomlord. Now it adds what it is stronger, as in the normal game.
 - Fixed: the Shroomlord could die while he still had some health left.
 - Fixed: snow lay in the air above copper wire, lines of gunpowder, resistors, batteries, tesla coils, Thor's Hammer and chipped obsidian.

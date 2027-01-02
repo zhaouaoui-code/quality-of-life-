@@ -24,7 +24,6 @@ const leave = () => {
     setTimeout(() => process.exit(0), 300);
 };
 process.on("SIGTERM", leave);
-client.on("unlocked_recipes", ({ unlock_type: type, recipes }) => say("recipes", type, recipes.length, recipes.filter((one) => one.includes("spore"))));
 client.on("error", (error) => say("error", String(error.message ?? error).slice(0, 300)));
 client.on("close", () => process.exit(isThere ? 0 : 1));
 client.enableEncryption = () => {};
