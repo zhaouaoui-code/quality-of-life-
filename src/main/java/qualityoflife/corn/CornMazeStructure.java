@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import com.google.common.collect.MapMaker;
 import com.mojang.serialization.MapCodec;
@@ -40,6 +41,7 @@ import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.TerrainAdjustment;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
+import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement;
 import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
 import org.jspecify.annotations.Nullable;
 
@@ -73,6 +75,12 @@ public class CornMazeStructure extends Structure implements Findable {
 	private static final int START_REACH = 8;
 	/** How many chunks away everything else that stands on the ground has to be. */
 	private static final int OTHER_DISTANCE = 3;
+	/** How many chunks away other villages have to start, which reach up to 6 chunks far. */
+	private static final int OTHER_VILLAGE = 8;
+	/** How many blocks nearer a maze is to its own village than to any other. So the mazes of two villages never meet, wherever each of them stands. */
+	private static final int NEARER = 52;
+	/** Villages that start so many chunks away from its own are too far to matter for a maze. */
+	private static final int NO_MATTER = 24;
 
 	/** What is known about the chunks of each world that were asked, because to work out a village takes long. The keys are weak, so that closed worlds are forgotten. */
 	private final Map<RandomState, Map<ChunkPos, Optional<CornMazePiece>>> mazes = new MapMaker().weakKeys().makeMap();
@@ -162,6 +170,7 @@ public class CornMazeStructure extends Structure implements Findable {
 		private final GenerationContext context;
 		private final List<BoundingBox> village;
 		private final List<BoundingBox> houses;
+		private final List<ChunkPos> otherVillages;
 		private final BiomeResolver biomes;
 		private final RandomSource random;
 		/** The topmost block of the land where somebody has already looked. */
@@ -186,6 +195,9 @@ public class CornMazeStructure extends Structure implements Findable {
 			village = pieces.stream().map(StructurePiece::getBoundingBox).toList();
 			houses = pieces.stream().filter(piece -> piece instanceof PoolElementStructurePiece part && part.getElement().getProjection() == StructureTemplatePool.Projection.RIGID)
 					.map(StructurePiece::getBoundingBox).filter(box -> Math.min(box.getXSpan(), box.getZSpan()) >= HOUSE).toList();
+			// To work them out as well would take long. It is enough that the game asks for one there.
+			otherVillages = context.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).get(BuiltinStructureSets.VILLAGES).stream().flatMap(set -> starts(set.value().placement(), context.chunkPos(), NO_MATTER))
+					.filter(start -> !start.equals(context.chunkPos())).toList();
 			// The one of the context is made for the surroundings of a single chunk.
 			biomes = context.biomeSource().createUncachedResolver(context.randomState());
 		}
@@ -211,7 +223,7 @@ public class CornMazeStructure extends Structure implements Findable {
 			return build(new Land(place, smooth(place), 0.0));
 		}
 
-		/** All places beside the village that touch nothing of it, the nearest ones first. */
+		/** All places beside the village that touch nothing of it or of another one, the nearest ones first. */
 		private List<Place> findPlaces() {
 			List<Place> places = new ArrayList<>();
 			int middleX = context.chunkPos().getMiddleBlockX();
@@ -223,7 +235,7 @@ public class CornMazeStructure extends Structure implements Findable {
 					BoundingBox box = new Place(x, z, 0).box();
 					int distance = houses.stream().mapToInt(house -> distance(box, house)).min().orElse(Integer.MAX_VALUE);
 
-					if (distance <= FURTHEST && village.stream().allMatch(part -> distance(box, part) > GAP)) {
+					if (distance <= FURTHEST && village.stream().allMatch(part -> distance(box, part) > GAP) && isFarFromOthers(x, z)) {
 						places.add(new Place(x, z, distance));
 					}
 				}
@@ -231,6 +243,16 @@ public class CornMazeStructure extends Structure implements Findable {
 
 			places.sort(Comparator.comparingInt(Place::distance).thenComparingInt(Place::x).thenComparingInt(Place::z));
 			return places;
+		}
+
+		/** Whether no other village and no maze of one can be there. */
+		private boolean isFarFromOthers(int x, int z) {
+			double own = distanceTo(context.chunkPos(), x, z);
+			return otherVillages.stream().allMatch(other -> other.getChessboardDistance(x >> 4, z >> 4) >= OTHER_VILLAGE && distanceTo(other, x, z) >= own + NEARER);
+		}
+
+		private static double distanceTo(ChunkPos chunk, int x, int z) {
+			return Math.hypot(chunk.getMiddleBlockX() - x, chunk.getMiddleBlockZ() - z);
 		}
 
 		/** From wall to wall, over the corner if need be. */
@@ -311,8 +333,8 @@ public class CornMazeStructure extends Structure implements Findable {
 
 		/** Whether another building may be next to this chunk. It is enough that the game asks for one there. */
 		private boolean hasNeighbor(ChunkPos chunk) {
-			return context.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).listElements().anyMatch(set -> !set.is(BuiltinStructureSets.VILLAGES) && set.value().placement() instanceof RandomSpreadStructurePlacement placement
-					&& set.value().structures().stream().anyMatch(entry -> isOnSameLand(entry.structure().value())) && isNear(placement, chunk));
+			return context.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).listElements().anyMatch(set -> !set.is(BuiltinStructureSets.VILLAGES)
+					&& set.value().structures().stream().anyMatch(entry -> isOnSameLand(entry.structure().value())) && starts(set.value().placement(), chunk, OTHER_DISTANCE).findAny().isPresent());
 		}
 
 		private boolean isOnSameLand(Structure other) {
@@ -320,20 +342,16 @@ public class CornMazeStructure extends Structure implements Findable {
 			return other != CornMazeStructure.this && isOnTheGround && other.biomes().stream().anyMatch(biomes()::contains);
 		}
 
-		private boolean isNear(RandomSpreadStructurePlacement placement, ChunkPos chunk) {
-			int spacing = placement.spacing();
-
-			for (int x = Math.floorDiv(chunk.x() - OTHER_DISTANCE, spacing); x <= Math.floorDiv(chunk.x() + OTHER_DISTANCE, spacing); x++) {
-				for (int z = Math.floorDiv(chunk.z() - OTHER_DISTANCE, spacing); z <= Math.floorDiv(chunk.z() + OTHER_DISTANCE, spacing); z++) {
-					ChunkPos other = placement.getPotentialStructureChunk(context.seed(), x * spacing, z * spacing);
-
-					if (other.getChessboardDistance(chunk) <= OTHER_DISTANCE && placement.applyAdditionalChunkRestrictions(other.x(), other.z(), context.seed())) {
-						return true;
-					}
-				}
+		/** The chunks around this one in which the game asks for something. */
+		private Stream<ChunkPos> starts(StructurePlacement structures, ChunkPos chunk, int distance) {
+			if (!(structures instanceof RandomSpreadStructurePlacement placement)) {
+				return Stream.empty();
 			}
 
-			return false;
+			int spacing = placement.spacing();
+			return IntStream.rangeClosed(Math.floorDiv(chunk.x() - distance, spacing), Math.floorDiv(chunk.x() + distance, spacing)).boxed()
+					.flatMap(x -> IntStream.rangeClosed(Math.floorDiv(chunk.z() - distance, spacing), Math.floorDiv(chunk.z() + distance, spacing)).mapToObj(z -> placement.getPotentialStructureChunk(context.seed(), x * spacing, z * spacing)))
+					.filter(start -> start.getChessboardDistance(chunk) <= distance && placement.applyAdditionalChunkRestrictions(start.x(), start.z(), context.seed()));
 		}
 
 		private CornMazePiece build(Land land) {

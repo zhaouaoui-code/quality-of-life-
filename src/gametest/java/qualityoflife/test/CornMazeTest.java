@@ -634,6 +634,7 @@ public class CornMazeTest {
 		List<Integer> slopes = new ArrayList<>();
 		List<Double> times = new ArrayList<>();
 		List<Integer> fromStart = new ArrayList<>();
+		List<Integer> reach = new ArrayList<>();
 		Map<String, Integer> neighbors = new TreeMap<>();
 		helper.assertTrue(mazes.spacing() == villages.spacing() && mazes.separation() == villages.separation(), "It asks every " + mazes.spacing() + " chunks");
 
@@ -662,6 +663,7 @@ public class CornMazeTest {
 					String kind = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getKey(village.getStructure()).getPath();
 					counts.merge(kind, 1, Integer::sum);
 					times.add(milliseconds);
+					reach.add(village.getPieces().stream().map(StructurePiece::getBoundingBox).mapToInt(box -> Stream.of(new ChunkPos(box.minX() >> 4, box.minZ() >> 4), new ChunkPos(box.maxX() >> 4, box.maxZ() >> 4)).mapToInt(chunk::getChessboardDistance).max().orElseThrow()).max().orElseThrow());
 
 					if (maze == null) {
 						continue;
@@ -699,7 +701,8 @@ public class CornMazeTest {
 		}
 
 		System.out.println("CORN villages " + counts + ", with a maze " + withMaze + ". To the next house " + spread(toHouse) + " blocks, to anything of the village " + spread(toVillage) + ", to where it starts " + spread(fromStart)
-				+ ". It goes up and down by " + spread(slopes) + ". To ask for one takes " + spread(times) + " ms. Around these " + toHouse.size() + " mazes there are " + neighbors);
+				+ ". It goes up and down by " + spread(slopes) + ". To ask for one takes " + spread(times) + " ms. Villages reach " + spread(reach) + " chunks far. Around these " + toHouse.size() + " mazes there are " + neighbors);
+		helper.assertTrue(Collections.max(reach) <= 6, "A village reaches " + Collections.max(reach) + " chunks far");
 		int plains = counts.get("village_plains");
 		int taiga = counts.get("village_taiga");
 		helper.assertTrue(withMaze.getOrDefault("village_plains", 0) * 10 > plains * 5 && withMaze.getOrDefault("village_plains", 0) * 10 < plains * 8, "Of " + plains + " villages in plains " + withMaze + " have one");
@@ -740,76 +743,42 @@ public class CornMazeTest {
 		}
 	}
 
-	/** Looks for pairs of villages that start close together, and how close their mazes come to the other one. */
-	@GameTest(maxTicks = 600)
-	public void searchClosePairs(GameTestHelper helper) {
+	/**
+	 * Villages that start as close together as the game allows. In the first three worlds here a maze once stood in the other
+	 * village or in its maze, and in the others close to it.
+	 */
+	@GameTest(maxTicks = 200)
+	public void keepsAwayFromOtherVillages(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		Structure structure = Mazes.structure(level).value();
-		RandomSpreadStructurePlacement villages = (RandomSpreadStructurePlacement) level.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).getOrThrow(BuiltinStructureSets.VILLAGES).value().placement();
-		long end = System.nanoTime() + 170_000_000_000L;
-		record Pair(ChunkPos one, ChunkPos other) {
-		}
+		Structures.World world = Structures.World.overworld(level, 1L);
+		ChunkGeneratorStructureState state = state(world);
+		List<Integer> toVillage = new ArrayList<>();
+		List<Integer> between = new ArrayList<>();
 
-		for (long seed : new long[] {1L, 42L}) {
-			Structures.World world = Structures.World.overworld(level, seed);
-			ChunkGeneratorStructureState state = state(world);
-			List<Pair> pairs = new ArrayList<>();
+		for (ChunkPos[] pair : new ChunkPos[][] {{new ChunkPos(1793, 3013), new ChunkPos(1802, 3012)}, {new ChunkPos(-3681, -130), new ChunkPos(-3672, -129)}, {new ChunkPos(3527, -3158), new ChunkPos(3539, -3159)},
+				{new ChunkPos(24, 260), new ChunkPos(35, 262)}, {new ChunkPos(1929, 2789), new ChunkPos(1938, 2795)}}) {
+			List<Map<Structure, StructureStart>> starts = Stream.of(pair).map(chunk -> starts(world, state, chunk)).toList();
 
-			for (int x = -110; x <= 110; x++) {
-				for (int z = -110; z <= 110; z++) {
-					ChunkPos one = villages.getPotentialStructureChunk(seed, x * villages.spacing(), z * villages.spacing());
+			for (int i = 0; i < 2; i++) {
+				StructureStart maze = starts.get(i).get(structure);
+				StructureStart other = village(level, starts.get(1 - i));
+				helper.assertTrue(other != null, "There is no village at " + pair[1 - i]);
 
-					for (int[] side : new int[][] {{1, 0}, {0, 1}, {1, 1}, {1, -1}}) {
-						ChunkPos other = villages.getPotentialStructureChunk(seed, (x + side[0]) * villages.spacing(), (z + side[1]) * villages.spacing());
-
-						if (one.getChessboardDistance(other) <= 12) {
-							pairs.add(new Pair(one, other));
-						}
-					}
+				if (maze != null) {
+					BoundingBox corn = Mazes.corn(CornMazePiece.of(maze));
+					toVillage.add(other.getPieces().stream().mapToInt(part -> distance(corn, part.getBoundingBox())).min().orElseThrow());
 				}
 			}
 
-			pairs.sort(Comparator.comparingInt(pair -> pair.one.getChessboardDistance(pair.other)));
-			int looked = 0;
-			int both = 0;
-			int mazes = 0;
-
-			for (Pair pair : pairs) {
-				if (System.nanoTime() > end) {
-					break;
-				}
-
-				looked++;
-				Map<Structure, StructureStart> one = starts(world, state, pair.one);
-				StructureStart first = village(level, one);
-
-				if (first == null) {
-					continue;
-				}
-
-				Map<Structure, StructureStart> other = starts(world, state, pair.other);
-				StructureStart second = village(level, other);
-
-				if (second == null) {
-					continue;
-				}
-
-				both++;
-				StructureStart firstMaze = one.get(structure);
-				StructureStart secondMaze = other.get(structure);
-				mazes += (firstMaze == null ? 0 : 1) + (secondMaze == null ? 0 : 1);
-				int toSecond = firstMaze == null ? 999 : second.getPieces().stream().mapToInt(part -> distance(Mazes.corn(CornMazePiece.of(firstMaze)), part.getBoundingBox())).min().orElseThrow();
-				int toFirst = secondMaze == null ? 999 : first.getPieces().stream().mapToInt(part -> distance(Mazes.corn(CornMazePiece.of(secondMaze)), part.getBoundingBox())).min().orElseThrow();
-				int between = firstMaze == null || secondMaze == null ? 999 : distance(Mazes.corn(CornMazePiece.of(firstMaze)), Mazes.corn(CornMazePiece.of(secondMaze)));
-
-				if (Math.min(between, Math.min(toFirst, toSecond)) <= 24) {
-					System.out.println("CORN pair " + seed + " " + pair + " to the second " + toSecond + " to the first " + toFirst + " between " + between);
-				}
+			if (starts.stream().allMatch(all -> all.containsKey(structure))) {
+				between.add(distance(Mazes.corn(CornMazePiece.of(starts.getFirst().get(structure))), Mazes.corn(CornMazePiece.of(starts.getLast().get(structure)))));
 			}
-
-			System.out.println("CORN pairs in " + seed + ": " + looked + " of " + pairs.size() + ", two villages " + both + ", mazes " + mazes);
 		}
 
+		System.out.println("CORN where villages are close together, mazes are " + toVillage + " blocks from the other village and " + between + " from each other");
+		helper.assertTrue(toVillage.size() >= 5 && !between.isEmpty(), "There are only " + toVillage.size() + " mazes");
+		helper.assertTrue(Stream.concat(toVillage.stream(), between.stream()).allMatch(distance -> distance > FAR), "They are " + toVillage + " blocks from the other village and " + between + " from each other");
 		helper.succeed();
 	}
 

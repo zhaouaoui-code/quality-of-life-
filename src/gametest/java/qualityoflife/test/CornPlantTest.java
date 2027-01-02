@@ -468,17 +468,15 @@ public class CornPlantTest {
 	/** In a field of both, at the time of day when they work: they harvest the wheat and plant it again, and the corn beside it stays as it is. */
 	@GameTest(maxTicks = 8000, environment = QualityOfLifeTests.WORK)
 	public void farmersOnlyHarvestTheWheat(GameTestHelper helper) {
-		List<BlockPos> composters = List.of(PLACE, PLACE.offset(1, 0, 1));
 		List<BlockPos> wheat = new ArrayList<>();
 		List<BlockPos> corn = new ArrayList<>();
 		field(helper);
 
 		for (BlockPos pos : BlockPos.betweenClosedStream(0, 1, 0, 7, 1, 7).map(BlockPos::immutable).toList()) {
 			if (Math.min(pos.getX(), pos.getZ()) == 0 || Math.max(pos.getX(), pos.getZ()) == 7) {
-				helper.setBlock(pos, Blocks.GLASS);
+				// Not on the field, because whoever jumps down from a composter tramples what is there.
+				helper.setBlock(pos, pos.getX() == 3 ? Blocks.COMPOSTER : Blocks.GLASS);
 				helper.setBlock(pos.above(), Blocks.GLASS);
-			} else if (composters.contains(pos)) {
-				helper.setBlock(pos, Blocks.COMPOSTER);
 			} else if ((pos.getX() + pos.getZ()) % 2 == 0) {
 				helper.setBlock(pos, Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, CropBlock.MAX_AGE));
 				wheat.add(pos);
@@ -490,14 +488,17 @@ public class CornPlantTest {
 		}
 
 		// Somebody has lost something there.
-		helper.spawnItem(Corn.CORN, PLACE.north());
-		helper.spawnItem(Corn.KERNELS, PLACE.north());
-		List<Villager> farmers = List.of(helper.spawn(EntityTypes.VILLAGER, PLACE.west()), helper.spawn(EntityTypes.VILLAGER, PLACE.offset(2, 0, 1)));
+		helper.spawnItem(Corn.CORN, PLACE);
+		helper.spawnItem(Corn.KERNELS, PLACE);
+		List<Villager> farmers = List.of(helper.spawn(EntityTypes.VILLAGER, PLACE.north()), helper.spawn(EntityTypes.VILLAGER, PLACE.south()));
 		Set<BlockPos> harvested = new HashSet<>();
 		Set<BlockPos> reached = new HashSet<>();
+		Map<BlockPos, String> gone = new LinkedHashMap<>();
 		int[] ticks = {0};
 		helper.onEachTick(() -> {
 			wheat.stream().filter(pos -> !helper.getBlockState(pos).is(Blocks.WHEAT) || helper.getBlockState(pos).getValue(CropBlock.AGE) < CropBlock.MAX_AGE).forEach(harvested::add);
+			corn.stream().filter(pos -> !gone.containsKey(pos) && !helper.getBlockState(pos).equals(crop(CornCropBlock.MAX_AGE))).forEach(pos -> gone.put(pos, "after " + helper.getTick() + " ticks there is " + helper.getBlockState(pos) + " on "
+					+ helper.getBlockState(pos.below()) + ", and the farmers are at " + farmers.stream().map(farmer -> helper.relativeVec(farmer.position())).toList()));
 
 			for (Villager farmer : farmers) {
 				if (farmer.getVillagerData().profession().is(VillagerProfession.FARMER) && farmer.getBrain().isActive(Activity.WORK)) {
@@ -508,15 +509,14 @@ public class CornPlantTest {
 				}
 			}
 		});
-		helper.startSequence().thenWaitUntil(() -> {
-			corn.forEach(pos -> assertAge(helper, pos, CornCropBlock.MAX_AGE));
-			helper.assertTrue(harvested.size() >= wheat.size() / 2 && reached.size() >= corn.size() / 2 && ticks[0] >= 1000, "They harvested " + harvested.size() + " of " + wheat.size() + " plants of wheat, and were beside " + reached.size() + " of " + corn.size() + " of corn for " + ticks[0] + " ticks");
-		}).thenExecute(() -> {
+		helper.startSequence().thenWaitUntil(() -> helper.assertTrue(!gone.isEmpty() || harvested.size() >= wheat.size() / 2 && reached.size() >= corn.size() / 2 && ticks[0] >= 1000,
+				"They harvested " + harvested.size() + " of " + wheat.size() + " plants of wheat, and were beside " + reached.size() + " of " + corn.size() + " of corn for " + ticks[0] + " ticks")).thenExecute(() -> {
 			System.out.println("CORN farmers harvested " + harvested.size() + " of " + wheat.size() + " plants of wheat after " + helper.getTick() + " ticks, and were beside " + reached.size() + " of " + corn.size() + " of corn for " + ticks[0] + " ticks");
 			Map<Item, Integer> items = CoffeeTest.items(helper);
-			helper.assertTrue(items.getOrDefault(Corn.CORN, 0) == 1 && items.getOrDefault(Corn.KERNELS, 0) == 1, "On the field there is " + items);
 			farmers.forEach(Villager::discard);
 			CoffeeTest.clearItems(helper);
+			helper.assertTrue(gone.isEmpty(), "Corn is gone: " + gone + ", and on the field there is " + items);
+			helper.assertTrue(items.getOrDefault(Corn.CORN, 0) == 1 && items.getOrDefault(Corn.KERNELS, 0) == 1, "On the field there is " + items);
 		}).thenSucceed();
 	}
 
