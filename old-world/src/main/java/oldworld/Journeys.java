@@ -9,10 +9,8 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.phys.Vec3;
@@ -69,7 +67,7 @@ final class Journeys {
 		server.getCommands().performPrefixedCommand(Fill.operator(player).withSource(listener), "teleport " + name);
 		long time = (System.nanoTime() - start) / 1_000_000;
 		BlockPos pos = player.blockPosition();
-		StructureStart near = findNear(server.overworld(), pos, structure);
+		StructureStart near = Borders.startAround(server.overworld(), pos, structure);
 		boolean isThere = near != null;
 		Report.check(isThere && player.position().distanceTo(before) > 1.0, "\"/teleport " + name + "\" out of old land",
 				"the player is at " + pos.toShortString() + ", and the answer was " + answers);
@@ -80,22 +78,6 @@ final class Journeys {
 			Report.check(player.level().noCollision(player) && !player.level().getBlockState(pos.below()).isAir() || player.isInWater(), "there is a good place to stand for " + name,
 					"at " + pos.toShortString() + " in " + player.level().getBlockState(pos) + " on " + player.level().getBlockState(pos.below()));
 		}
-	}
-
-	private static StructureStart findNear(ServerLevel level, BlockPos pos, Structure structure) {
-		ChunkPos middle = ChunkPos.containing(pos);
-
-		for (int x = middle.x() - 4; x <= middle.x() + 4; x++) {
-			for (int z = middle.z() - 4; z <= middle.z() + 4; z++) {
-				StructureStart start = Borders.start(level, new ChunkPos(x, z), structure);
-
-				if (start != null && start.getBoundingBox().inflatedBy(24).isInside(pos)) {
-					return start;
-				}
-			}
-		}
-
-		return null;
 	}
 
 	/** Who works in the café. With the small mod they can be carried away like every villager. */

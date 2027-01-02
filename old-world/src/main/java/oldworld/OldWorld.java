@@ -22,6 +22,11 @@ public final class OldWorld implements DedicatedServerModInitializer {
 					+ (FabricLoader.getInstance().isModLoaded("villagers_and_buckets") ? ", with the villager buckets" : ""));
 			Steps steps = new Steps(server);
 
+			// Before anything moves, so that what is compared is really what was saved.
+			if (!part.equals("ticks")) {
+				server.tickRateManager().setFrozen(true);
+			}
+
 			switch (part) {
 				case "scout" -> Borders.scout(server, steps);
 				case "fill" -> new Fill(server, steps).start();

@@ -8,8 +8,8 @@ import java.util.TreeMap;
 /** What the job prints. The lines look like those of the playthroughs, so the same scripts can read them. */
 final class Report {
 	/** So many examples of each kind of difference are enough. */
-	private static final int EXAMPLES = 3;
-	private static final int KINDS = 40;
+	private static final int EXAMPLES = 2;
+	private static final int KINDS = 25;
 
 	private Report() {
 	}

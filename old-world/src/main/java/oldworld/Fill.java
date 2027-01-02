@@ -86,11 +86,7 @@ final class Fill {
 		this.gallery = new Gallery(this.level, GALLERY, Blocks.STONE.defaultBlockState());
 	}
 
-	/** Everything stands still, and nobody comes along by chance. */
-	static void freeze(MinecraftServer server) {
-		server.tickRateManager().setFrozen(true);
-	}
-
+	/** Nobody comes along by chance. */
 	static void setRules(MinecraftServer server) {
 		GameRules rules = server.getGameRules();
 		rules.set(GameRules.SPAWN_MOBS, false, server);
@@ -105,10 +101,7 @@ final class Fill {
 	}
 
 	void start() {
-		this.steps.then("rules", () -> {
-			freeze(this.server);
-			setRules(this.server);
-		});
+		this.steps.then("rules", () -> setRules(this.server));
 		this.steps.then("places", this::findPlaces);
 		this.steps.then("pens", this::buildPens);
 		this.steps.then("machines", this::buildMachines);
@@ -119,7 +112,7 @@ final class Fill {
 		this.steps.idle(FIGHT_TICKS / 2 - BURNING_TICKS);
 		this.steps.then("light the fuses", this::lightFuses);
 		this.steps.idle(BURNING_TICKS);
-		this.steps.then("stop", () -> freeze(this.server));
+		this.steps.then("stop", () -> this.server.tickRateManager().setFrozen(true));
 		this.steps.then("gallery", this::buildGallery);
 		this.steps.then("collectors", this::equipCollectors);
 		this.steps.then("knights", this::equipKnights);
@@ -443,7 +436,7 @@ final class Fill {
 
 	/** Somebody carries villagers around, with the villager buckets and with one from the time before them. */
 	private void fillBuckets() {
-		ServerPlayer player = People.join(this.server, Buckets.CARRIER, this.level, Vec3.atBottomCenterOf(ARENA.offset(70, 1, 58)));
+		ServerPlayer player = People.join(this.server, Buckets.CARRIER, this.level, Vec3.atBottomCenterOf(ARENA.offset(70, 1, 80)));
 		player.setGameMode(GameType.SURVIVAL);
 		List<Villager> villagers = new ArrayList<>();
 		this.level.getAllEntities().forEach(entity -> {
@@ -462,7 +455,7 @@ final class Fill {
 		}
 
 		new Snapshot(carried).write(Buckets.file());
-		move(player, ARENA.offset(70, 1, 58));
+		move(player, ARENA.offset(70, 1, 80));
 	}
 
 	static CommandSourceStack operator(ServerPlayer player) {

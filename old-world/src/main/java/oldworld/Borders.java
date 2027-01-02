@@ -31,8 +31,12 @@ import net.minecraft.world.level.levelgen.structure.StructureStart;
 final class Borders {
 	static final String SCOUTED = "scouted.nbt";
 	/** When a chunk is finished, the game has decided about all buildings that begin this many chunks away. */
-	private static final int DECIDED = 11;
+	private static final int DECIDED = 12;
 	private static final int RADIUS = 6;
+	/** How far away from their beginning buildings can be, in chunks. */
+	private static final int REACH = 8;
+	/** In blocks. */
+	private static final int MARGIN = 24;
 	private static final List<BlockPos> ORIGINS = List.of(new BlockPos(0, 64, 0), new BlockPos(2500, 64, 2500));
 	private static final List<String> SIDES = List.of("beside", "through");
 
@@ -48,7 +52,6 @@ final class Borders {
 		ServerLevel level = server.overworld();
 		List<Land.Place> places = new ArrayList<>();
 		CompoundTag scouted = new CompoundTag();
-		steps.then("freeze", () -> Fill.freeze(server));
 
 		for (Holder.Reference<Structure> structure : structures(server)) {
 			String name = structure.key().identifier().getPath();
@@ -59,7 +62,7 @@ final class Borders {
 				steps.then("find " + name, () -> {
 					long begin = System.nanoTime();
 					BlockPos pos = level.findNearestMapStructure(HolderSet.direct(structure), origin, 100, false);
-					StructureStart start = pos == null ? null : start(level, ChunkPos.containing(pos), structure.value());
+					StructureStart start = pos == null ? null : startAround(level, pos, structure.value());
 
 					if (start == null) {
 						Report.wrong("there is no " + name + " around " + origin);
@@ -94,6 +97,14 @@ final class Borders {
 	static StructureStart start(ServerLevel level, ChunkPos pos, Structure structure) {
 		StructureStart start = level.getChunk(pos.x(), pos.z(), ChunkStatus.STRUCTURE_STARTS).getStartForStructure(structure);
 		return start == null || !start.isValid() ? null : start;
+	}
+
+	/** What stands at this place. Some are found by their middle, which is not in the chunk in which they begin. */
+	static StructureStart startAround(ServerLevel level, BlockPos pos, Structure structure) {
+		ChunkPos middle = ChunkPos.containing(pos);
+		return Land.Place.around("", "overworld", middle, REACH).chunks().stream().map(chunk -> start(level, chunk, structure))
+				.filter(start -> start != null && start.getBoundingBox().inflatedBy(MARGIN).isInside(pos.atY(start.getBoundingBox().getCenter().getY())))
+				.min(java.util.Comparator.comparingInt(start -> start.getChunkPos().getChessboardDistance(middle))).orElse(null);
 	}
 
 	/** In the old world: what would have been cut is not there at all, and what begins far enough away is whole. */

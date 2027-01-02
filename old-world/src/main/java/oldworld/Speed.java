@@ -76,7 +76,6 @@ final class Speed {
 
 	static void land(MinecraftServer server, Steps steps) {
 		ServerLevel level = server.overworld();
-		steps.then("freeze", () -> Fill.freeze(server));
 		// The first chunks are always slow.
 		steps.then("warm up", () -> Land.hold(level, Land.Place.around("warm", "overworld", new ChunkPos(-400, -400), LAND_RADIUS).chunks()));
 		land(steps, level, "cherry_grove", biome -> biome.is(Biomes.CHERRY_GROVE));
@@ -112,7 +111,6 @@ final class Speed {
 	static void findSites(MinecraftServer server, Steps steps) {
 		ServerLevel level = server.overworld();
 		steps.then("sites", () -> {
-			Fill.freeze(server);
 			List<Site> sites = new ArrayList<>();
 			sites.add(site(level, "plains", find(level, biome -> biome.is(Biomes.PLAINS))));
 			sites.add(site(level, "ocean", find(level, biome -> biome.is(BiomeTags.IS_OCEAN))));
@@ -123,7 +121,7 @@ final class Speed {
 
 			server.registryAccess().lookupOrThrow(Registries.STRUCTURE).listElements().filter(structure -> Goods.isOurs(structure.key().identifier())).forEach(structure -> {
 				BlockPos pos = level.findNearestMapStructure(HolderSet.direct(structure), BlockPos.ZERO, 100, false);
-				StructureStart start = pos == null ? null : Borders.start(level, ChunkPos.containing(pos), structure.value());
+				StructureStart start = pos == null ? null : Borders.startAround(level, pos, structure.value());
 
 				if (start != null) {
 					BlockPos middle = start.getBoundingBox().getCenter();

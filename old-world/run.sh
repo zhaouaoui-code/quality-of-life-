@@ -94,6 +94,11 @@ worlds() {
 	serve control control "$OLD" copy
 	serve open open "$NEW" world
 	compare_logs open control wrong:
+
+	for picture in "$FILES"/pictures/*.png; do
+		base64 -w 3000 "$picture" | sed "s|^|IMG $(basename "$picture" .png) |"
+	done
+
 	serve again again "$NEW" world
 	compare_logs again control wrong:
 	serve back back "$OLD" world

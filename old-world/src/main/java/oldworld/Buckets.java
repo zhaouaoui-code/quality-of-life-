@@ -88,7 +88,7 @@ final class Buckets {
 
 	/** Those that the old version filled. */
 	static void emptyOld(MinecraftServer server) {
-		ServerPlayer player = People.find(server, CARRIER);
+		ServerPlayer player = People.join(server, CARRIER);
 		CompoundTag carried = Snapshot.read(file()).all();
 		int slot = 0;
 

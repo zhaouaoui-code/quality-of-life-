@@ -89,7 +89,10 @@ record Snapshot(CompoundTag all) {
 	}
 
 	void addPlayer(String name, Player player) {
-		part(PLAYERS).put(name, save(player));
+		CompoundTag tag = save(player);
+		// The game throws dice for it whenever somebody without one joins.
+		tag.remove("XpSeed");
+		part(PLAYERS).put(name, tag);
 	}
 
 	static CompoundTag save(Entity entity) {
@@ -154,6 +157,12 @@ record Snapshot(CompoundTag all) {
 		}
 
 		return byHeight;
+	}
+
+	/** Only what is higher up, without the land below and what waits to be ticked there. */
+	static boolean isAbove(Differences.Difference difference, int y) {
+		String[] words = difference.place().split(" ");
+		return words.length == 8 && Integer.parseInt(words[6]) >= y;
 	}
 
 	private static String name(String block) {
