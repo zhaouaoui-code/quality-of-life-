@@ -4,13 +4,13 @@ import { BlockVolume, GameMode, system, world } from "@minecraft/server";
 import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
 import { test } from "./harness.js";
 
-const FORESTS = ["forest", "flower_forest", "birch_forest", "taiga", "mega_taiga", "jungle", "roofed_forest", "cherry_grove", "pale_garden", "dappled_forest", "extreme_hills_plus_trees"];
+const FORESTS = ["forest", "flower_forest", "birch_forest", "taiga", "mega_taiga", "jungle", "roofed_forest", "cherry_grove", "pale_garden", "dappled_forest", "extreme_hills_plus_trees", "mangrove_swamp", "savanna", "savanna_plateau"];
 /** The land that each of them may appear on. */
 const LIVES = {
     oak: /:(forest|flower_forest|extreme_hills_plus_trees)/, birch: /:(forest|flower_forest|birch_forest)/, spruce: /taiga|:extreme_hills_plus_trees/, jungle: /jungle/, dark_oak: /:roofed_forest/, cherry: /:cherry_grove/, pale_oak: /:pale_garden/,
-    poplar: /:dappled_forest/, crimson: /:crimson_forest/, warped: /:warped_forest/, chorus: /:the_end/,
+    poplar: /:dappled_forest/, mangrove: /:mangrove_swamp/, acacia: /:savanna/, coffee: /:savanna|jungle/, crimson: /:crimson_forest/, warped: /:warped_forest/, chorus: /:the_end/,
 };
-const GROUND = { crimson: /crimson_nylium/, warped: /warped_nylium/, chorus: /end_stone/ };
+const GROUND = { mangrove: /grass_block|dirt|mud|clay|moss_block/, crimson: /crimson_nylium/, warped: /warped_nylium/, chorus: /end_stone/ };
 
 /** Looks around the middle of a part of the world that is loaded meanwhile. */
 async function visit(dimension, middle, look) {

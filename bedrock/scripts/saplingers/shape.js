@@ -22,15 +22,21 @@ export const PART = {
     VINE: 11,
     /** Pale moss that hangs straight down from leaves or logs. */
     MOSS: 12,
+    /** Young mangroves that hang from leaves. */
+    PROPAGULE: 13,
+    /** Roots that one can look through. Leaves don't hold on to them. */
+    ROOT: 14,
+    /** Moss that lies on a root. */
+    CARPET: 15,
 };
 /** @param {number} part */
 export const isWood = (part) => part >= PART.LOG_X && part <= PART.WOOD;
 /** @param {number} part */
 export const isLeaves = (part) => part >= PART.LEAVES && part <= PART.LEAVES_3;
-/** What hangs from the rest of the plant and holds nothing itself. @param {number} part */
-export const isHanging = (part) => part >= PART.VINE;
-/** Trunks, branches and stems, which never replace the blocks of anyone. @param {number} part */
-const isTrunk = (part) => part >= PART.LOG_X && part <= PART.FLOWER;
+/** What only hangs from the rest of the plant or lies on it, and holds nothing itself. @param {number} part */
+export const isHanging = (part) => part >= PART.VINE && part !== PART.ROOT;
+/** Trunks, branches, roots and stems, which never replace the blocks of anyone. @param {number} part */
+export const isTrunk = (part) => part >= PART.LOG_X && part <= PART.FLOWER || part === PART.ROOT;
 
 export const EAST = 1;
 export const SOUTH = 64;
@@ -285,7 +291,7 @@ export class Plant {
         return this.finish(leavesNeedLogs);
     }
 
-    /** Takes out leaves that would decay, and vines and moss with nothing to hold on to. @param {boolean} leavesNeedLogs */
+    /** Takes out leaves that would decay, and all that hangs or lies where nothing holds it. @param {boolean} leavesNeedLogs */
     finish(leavesNeedLogs) {
         if (this.branches > 0 && this.lost > MOST_LOST * this.branches) return false;
         const { parts } = this;
@@ -294,15 +300,20 @@ export class Plant {
             for (const c of this.cells) if (isLeaves(parts[c]) && !distances.has(c)) parts[c] = PART.NONE;
         }
         // From the top down, because they hang from each other.
-        for (const c of this.fromTheTop(isHanging)) {
-            const part = parts[c];
-            const above = parts[c + UP];
-            const isHeld = above !== PART.NONE && (!isHanging(above) || above === part)
-                || part === PART.VINE && [EAST, -EAST, SOUTH, -SOUTH].some((side) => parts[c + side] !== PART.NONE && !isHanging(parts[c + side]));
-            if (!isHeld) parts[c] = PART.NONE;
-        }
+        for (const c of this.fromTheTop(isHanging)) if (!this.isHeld(c)) parts[c] = PART.NONE;
         this.cells = this.all();
         return true;
+    }
+
+    /** Whether something that hangs or lies on the plant has what it needs. @param {number} c */
+    isHeld(c) {
+        const { parts } = this;
+        const part = parts[c];
+        const above = parts[c + UP];
+        const holds = (/** @type {number} */ near) => near !== PART.NONE && !isHanging(near);
+        if (part === PART.CARPET) return holds(parts[c - UP]);
+        if (part === PART.PROPAGULE) return isLeaves(above);
+        return holds(above) || above === part || part === PART.VINE && [EAST, -EAST, SOUTH, -SOUTH].some((side) => holds(parts[c + side]));
     }
 
     /** @param {(part: number) => boolean} which */

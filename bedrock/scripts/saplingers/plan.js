@@ -1,7 +1,7 @@
-import { BlockPermutation, BlockVolume } from "@minecraft/server";
+import { BlockVolume } from "@minecraft/server";
 import { blockAt } from "../lib/places.js";
-import { blocksOf, hangs } from "./blocks.js";
-import { REPLACEABLE, SNOW, canReplace, hasLeaves } from "./kinds.js";
+import { LOOK, blocksOf, hangs } from "./blocks.js";
+import { canReplace, hasLeaves, inTheWay, isOurs } from "./kinds.js";
 import { EAST, PART, PLACES, Plant, SIDES, SOUTH, UP, cell, yOf } from "./shape.js";
 import { growTwigs } from "./twigs.js";
 
@@ -54,8 +54,8 @@ export function* planPlant(kind, dimension, base) {
         for (const [c, part] of biggest) plant.put(c, part);
     }
     yield;
-    // Dark wood would show among the blossom.
-    if (hasLeaves(kind)) yield* growTwigs(plant, kind.id === "cherry");
+    // The leaves of this add-on look for a log as far away as in the other edition. Wood would show among blossom and on the flat roofs of an acacia.
+    if (hasLeaves(kind) && !isOurs(kind)) yield* growTwigs(plant, kind.id === "cherry" || kind.id === "acacia");
     return yield* inOrder(yield* blocksOf(kind, dimension, base, plant));
 }
 
@@ -77,8 +77,7 @@ function* findRoom(kind, dimension, base) {
         // Chorus falls apart where it touches other blocks, or another chorus plant.
         if (isChorus && c !== BASE) for (const side of SIDES) taken[c + side] = 1;
     };
-    const filter = isChorus ? { excludeTypes: ["minecraft:air"] }
-        : { excludeTypes: REPLACEABLE, excludePermutations: [false, true].map((covered) => BlockPermutation.resolve(SNOW, { height: 0, covered_bit: covered })) };
+    const filter = isChorus ? { excludeTypes: ["minecraft:air"] } : inTheWay(kind);
     for (let y = low; y <= high; y += LAYERS) {
         const volume = new BlockVolume({ x: base.x - REACH, y: base.y + y, z: base.z - REACH }, { x: base.x + REACH, y: base.y + Math.min(high, y + LAYERS - 1), z: base.z + REACH });
         for (const place of dimension.getBlocks(volume, filter, true).getBlockLocationIterator()) take(place);
@@ -107,7 +106,7 @@ function* findRoom(kind, dimension, base) {
     if (isChorus) {
         // The lowest block stands on the ground, and may stand beside a step.
         const block = blockAt(dimension, base);
-        const isFree = block !== undefined && canReplace(block)
+        const isFree = block !== undefined && canReplace(kind, block)
             && [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, -1]].every(([x, y, z]) => !blockAt(dimension, { x: base.x + x, y: base.y + y, z: base.z + z })?.typeId.startsWith("minecraft:chorus"));
         taken[BASE] = isFree ? 0 : 1;
     }
@@ -147,11 +146,11 @@ function* inOrder(looks) {
         // The stems of chorus hold each other, so none may come before the one it grows from.
         ticks.set(c, isChorus ? Math.max(tick, after(SIDES.map((side) => c + side))) : tick);
     }
-    // Vines and moss come after all that holds them, and grow downwards.
+    // Vines, moss and propagules come after all that holds them, and grow downwards.
     const hanging = [...looks].filter(([, look]) => hangs(look)).map(([c]) => c).sort((one, other) => yOf(other) - yOf(one));
     for (const c of hanging) {
-        const holders = [EAST, -EAST, SOUTH, -SOUTH].map((side) => c + side).filter((holder) => !hangs(looks.get(holder) ?? PART.NONE));
-        ticks.set(c, Math.min(GROWTH_TICKS + LATEST, 1 + after([c + UP, ...holders])));
+        const holders = looks.get(c) === LOOK.CARPET ? [c - UP] : [c + UP, ...[EAST, -EAST, SOUTH, -SOUTH].map((side) => c + side).filter((holder) => !hangs(looks.get(holder) ?? PART.NONE))];
+        ticks.set(c, Math.min(GROWTH_TICKS + LATEST, 1 + after(holders)));
     }
     yield;
     // Sorting keeps the order of those with the same tick, so nothing comes before its holder.

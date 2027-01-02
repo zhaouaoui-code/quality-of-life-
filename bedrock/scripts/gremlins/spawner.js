@@ -54,7 +54,7 @@ const SNOW = "minecraft:snow_layer";
 const MESAS = new Set(["mesa", "mesa_bryce", "mesa_plateau", "mesa_plateau_mutated", "mesa_plateau_stone", "mesa_plateau_stone_mutated"].map((name) => `minecraft:${name}`));
 const MOUNTAINS = new Set(["extreme_hills", "extreme_hills_edge", "extreme_hills_mutated", "extreme_hills_plus_trees", "extreme_hills_plus_trees_mutated", "meadow", "cherry_grove", "grove", "snowy_slopes",
     "jagged_peaks", "frozen_peaks", "stony_peaks"].map((name) => `minecraft:${name}`));
-const LEAVES = ["oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak", "azalea", "red_poplar", "orange_poplar", "yellow_poplar"].map((tree) => `${tree}_leaves`).concat("azalea_leaves_flowered");
+const LEAVES = ["oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak", "azalea", "red_poplar", "orange_poplar", "yellow_poplar"].map((tree) => `${tree}_leaves`).concat("azalea_leaves_flowered", "quality_of_life:coffee_leaves");
 /** @type {string[] | undefined} what is no roof */
 let thin;
 const noRoof = () => thin ??= known(...LEAVES, "pointed_dripstone", "snow_layer");

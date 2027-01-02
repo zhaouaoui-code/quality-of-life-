@@ -1,8 +1,8 @@
 // Saplingers and the giant plants they turn into.
-import { BlockVolume, Direction, EntityDamageCause, GameMode, ItemStack, system, world } from "@minecraft/server";
+import { BlockPermutation, BlockVolume, Direction, EntityDamageCause, GameMode, ItemStack, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
-/** @type {Record<string, {ground: string, treat: string, drop: string, trunk: number, log: string, leaves: string[], blocks: number[], tall: number[], also?: string[]}>} */
+/** foot: what its lowest block is, if it isn't a log. @type {Record<string, {ground: string, treat: string, drop: string, trunk: number, log: string, leaves: string[], blocks: number[], tall: number[], also?: string[], foot?: string}>} */
 const KINDS = {
     oak: { ground: "grass_block", treat: "carrot", drop: "oak_sapling", trunk: 1, log: "oak_log", leaves: ["oak_leaves"], blocks: [900, 1750], tall: [15, 26] },
     birch: { ground: "grass_block", treat: "carrot", drop: "birch_sapling", trunk: 1, log: "birch_log", leaves: ["birch_leaves"], blocks: [650, 1150], tall: [16, 32] },
@@ -12,12 +12,19 @@ const KINDS = {
     cherry: { ground: "moss_block", treat: "carrot", drop: "cherry_sapling", trunk: 1, log: "cherry_log", leaves: ["cherry_leaves"], blocks: [700, 1550], tall: [10, 24] },
     pale_oak: { ground: "grass_block", treat: "carrot", drop: "pale_oak_sapling", trunk: 2, log: "pale_oak_log", leaves: ["pale_oak_leaves"], blocks: [900, 1700], tall: [15, 30], also: ["pale_hanging_moss"] },
     poplar: { ground: "grass_block", treat: "carrot", drop: "poplar_sapling", trunk: 1, log: "poplar_log", leaves: ["red_poplar_leaves", "orange_poplar_leaves", "yellow_poplar_leaves"], blocks: [1000, 1800], tall: [20, 46] },
+    mangrove: { ground: "mud", treat: "carrot", drop: "mangrove_propagule", trunk: 1, log: "mangrove_log", leaves: ["mangrove_leaves"], blocks: [700, 1600], tall: [14, 30], also: ["mangrove_roots", "mangrove_propagule"], foot: "mangrove_roots" },
+    acacia: { ground: "grass_block", treat: "carrot", drop: "acacia_sapling", trunk: 1, log: "acacia_wood", leaves: ["acacia_leaves"], blocks: [500, 1300], tall: [15, 30], foot: "acacia_wood" },
+    coffee: { ground: "grass_block", treat: "carrot", drop: "quality_of_life:coffee_sapling", trunk: 1, log: "quality_of_life:coffee_log", leaves: ["quality_of_life:coffee_leaves"], blocks: [350, 700], tall: [12, 20] },
     crimson: { ground: "crimson_nylium", treat: "warped_fungus", drop: "crimson_fungus", trunk: 1, log: "crimson_stem", leaves: ["nether_wart_block"], blocks: [900, 1600], tall: [18, 30], also: ["shroomlight", "weeping_vines"] },
     warped: { ground: "warped_nylium", treat: "crimson_fungus", drop: "warped_fungus", trunk: 1, log: "warped_stem", leaves: ["warped_wart_block"], blocks: [850, 1350], tall: [20, 33], also: ["shroomlight"] },
     chorus: { ground: "end_stone", treat: "chorus_fruit", drop: "chorus_fruit", trunk: 1, log: "chorus_plant", leaves: ["chorus_flower"], blocks: [150, 500], tall: [12, 46] },
 };
 const TREES = Object.keys(KINDS).filter((kind) => KINDS[kind].treat === "carrot");
-const isPassable = (typeId) => /(air|water|vines?|hanging_moss|short_grass|fern|dandelion|snow_layer|fence_gate)$/.test(typeId);
+const isPassable = (typeId) => /(air|water|vines?|hanging_moss|short_grass|fern|dandelion|snow_layer|fence_gate|propagule|moss_carpet)$/.test(typeId);
+const COFFEE_LEAVES = "quality_of_life:coffee_leaves";
+/** The names here are short for blocks of the game. */
+const full = (name) => (name.includes(":") ? name : `minecraft:${name}`);
+const short = (typeId) => typeId.replace("minecraft:", "");
 
 /** How many blocks of each type a plant around (x, z) has. */
 function census(t, x = 0, z = 0) {
@@ -27,7 +34,7 @@ function census(t, x = 0, z = 0) {
         const { typeId } = t.dimension.getBlock(place);
         const at = t.relative(place);
         if (at.y < 0 && typeId !== "minecraft:dirt") continue;
-        found[typeId.slice(10)] = (found[typeId.slice(10)] ?? 0) + 1;
+        found[short(typeId)] = (found[short(typeId)] ?? 0) + 1;
         box.low = Math.min(box.low, at.y);
         box.high = Math.max(box.high, at.y);
         box.wide = Math.max(box.wide, Math.abs(at.x - x), Math.abs(at.z - z));
@@ -108,7 +115,7 @@ function getsOut(t, start) {
     return false;
 }
 
-for (const [kind, { treat, trunk, log, leaves, blocks, tall, also = [] }] of Object.entries(KINDS)) {
+for (const [kind, { treat, trunk, log, leaves, blocks, tall, also = [], foot = log }] of Object.entries(KINDS)) {
     test(`a ${kind} saplinger turns into a giant plant`, async (t) => {
         const saplinger = plant(t, kind);
         const player = t.player(0, 0, 12);
@@ -132,7 +139,7 @@ for (const [kind, { treat, trunk, log, leaves, blocks, tall, also = [] }] of Obj
         for (const type of [log, ...leaves, ...also]) t.ok(found[type] > 0, `has no ${type}`);
         for (let i = 0; i < trunk * trunk; i++) {
             let column = false;
-            for (const x of [-1, 0]) for (const z of [-1, 0]) column ||= t.block(x + i % trunk, 0, z + Math.floor(i / trunk)).typeId === `minecraft:${log}`;
+            for (const x of [-1, 0]) for (const z of [-1, 0]) column ||= t.block(x + i % trunk, 0, z + Math.floor(i / trunk)).typeId === full(foot);
             t.ok(column, "the trunk stands where the saplinger was");
         }
         t.equal(t.entities("minecraft:item").length, 0, "nothing lies around");
@@ -301,14 +308,15 @@ test("what is in the way of somebody", async (t) => {
     // 0 is open, 1 is a block, 2 is nothing to stand on
     const types = {
         dirt: 1, smooth_stone_slab: 1, oak_log: 1, oak_leaves: 1, farmland: 1, chest: 1, glass: 1, spruce_stairs: 1, chorus_plant: 1, chorus_flower: 1, glass_pane: 1, bed: 1, cactus: 1, soul_sand: 1, grass_path: 1,
+        mangrove_roots: 1, "quality_of_life:coffee_log": 1, "quality_of_life:coffee_wood": 1, [COFFEE_LEAVES]: 1,
         oak_fence: 3, cobblestone_wall: 3, fence_gate: 2,
-        air: 0, water: 0, white_carpet: 0, snow_layer: 0, vine: 0, wooden_door: 0, trapdoor: 0, short_grass: 0, torch: 0, ladder: 0, pale_hanging_moss: 0, weeping_vines: 0, stone_pressure_plate: 0, sweet_berry_bush: 0,
+        air: 0, water: 0, white_carpet: 0, snow_layer: 0, vine: 0, wooden_door: 0, trapdoor: 0, short_grass: 0, torch: 0, ladder: 0, pale_hanging_moss: 0, weeping_vines: 0, stone_pressure_plate: 0, sweet_berry_bush: 0, moss_carpet: 0, mangrove_propagule: 0,
     };
     for (const [i, [type, expected]] of Object.entries(types).entries()) {
         // Both below the open sky and between two blocks of stone
         t.fill(i, 2, 3, i, 4, 3, "minecraft:stone");
         for (const [y, z] of [[4, 0], [3, 3]]) {
-            t.set(i, y, z, `minecraft:${type}`);
+            t.set(i, y, z, full(type));
             system.sendScriptEvent("quality_of_life:saplingers_way", JSON.stringify({ dimension: t.dimension.id, at: t.at(i, y, z), expected }));
         }
     }
@@ -376,6 +384,131 @@ for (const kind of Object.keys(KINDS)) {
         t.ok(before > 50, "it doesn't wait for those who stand beside it");
         t.ok(census(t).all >= before, "the rest grows once they are gone");
     }, { ticks: 1200 });
+}
+
+/** A pool that stands on the ground, with mud below. */
+function pool(t, x, z, wide, deep) {
+    t.fill(x - wide - 1, 0, z - wide - 1, x + wide + 1, deep - 1, z + wide + 1, "minecraft:stone_bricks");
+    t.fill(x - wide, -1, z - wide, x + wide, -1, z + wide, "minecraft:mud");
+    t.fill(x - wide, 0, z - wide, x + wide, deep - 1, z + wide, "minecraft:water");
+}
+
+for (const deep of [1, 2]) {
+    test(`a mangrove grows in water that is ${deep} deep`, async (t) => {
+        pool(t, 0, 0, 13, deep);
+        for (let x = -12; x <= 12; x += 3) for (let z = -12; z <= 12; z += 2) t.set(x, 0, z, "minecraft:seagrass");
+        const guest = t.player(2, 0, 2), cow = t.spawn("minecraft:cow", -3, 0, 1);
+        const player = t.player(0, deep, 17);
+        const mangrove = t.spawn("quality_of_life:mangrove_saplinger", 0, 0, 0);
+        await t.wait(20);
+        t.log("it swims at", t.relative(mangrove.location));
+        const places = [guest, cow].map((one) => one.location);
+        await feed(t, player, mangrove, "carrot", () => [guest, cow].forEach((one, i) => one.teleport(places[i])));
+        await t.wait(160);
+        for (const one of [guest, cow]) {
+            const at = t.relative(one.location), start = [Math.floor(at.x), Math.max(0, Math.floor(at.y + 0.1)), Math.floor(at.z)];
+            t.ok([0, 1].every((rise) => isPassable(t.block(start[0], start[1] + rise, start[2]).typeId)), `${one.typeId} has room at ${start}`);
+            t.ok(getsOut(t, start), `${one.typeId} can get away from ${start}`);
+        }
+        t.equal(t.health(guest), 20, "health");
+        guest.teleport(t.at(0, deep, 18));
+        cow.remove();
+        await grown(t);
+        const inWater = {};
+        for (let x = -13; x <= 13; x++) for (let z = -13; z <= 13; z++) for (let y = 0; y < deep; y++) {
+            const block = t.block(x, y, z), name = `${short(block.typeId)}${block.isWaterlogged ? " full of water" : ""}`;
+            inWater[name] = (inWater[name] ?? 0) + 1;
+        }
+        t.log(inWater, census(t).found);
+        t.ok(inWater["mangrove_roots full of water"] > 6 * deep, "roots stand in the water");
+        t.equal(Object.keys(inWater).filter((name) => !name.startsWith("seagrass")).sort().join(), "mangrove_roots full of water,water", "what is in the water");
+        t.equal(t.block(0, 0, 0).typeId, "minecraft:mangrove_roots", "it stands where the saplinger was");
+        t.equal(t.entities("minecraft:item").length, 0, "nothing lies around");
+    }, { ticks: 1500 });
+}
+
+test("only a mangrove grows in water, and not where it is deep", async (t) => {
+    const player = t.player(0, 3, 14);
+    /** @type {[string, number, number][]} */
+    const spots = [["mangrove", -14, 3], ["oak", 0, 1], ["coffee", 14, 1]];
+    for (const [kind, x, deep] of spots) {
+        pool(t, x, 0, 3, deep);
+        t.fill(x - 3, -1, -3, x + 3, -1, 3, `minecraft:${KINDS[kind].ground}`);
+        const saplinger = t.spawn(`quality_of_life:${kind}_saplinger`, x, 0, 0);
+        await t.wait(20);
+        player.teleport(t.at(x + 0.5, deep, 4.5), { facingLocation: saplinger.location });
+        await offer(t, player, saplinger, "carrot");
+        await t.wait(40);
+        t.ok(saplinger.isValid, `${kind} in water that is ${deep} deep stays`);
+        t.equal(t.held(player)?.amount, 3, "treats left");
+        saplinger.remove();
+    }
+});
+
+test("a mangrove also grows on clay and muddy roots, but on no stone", async (t) => {
+    const player = t.player(0, 0, 14);
+    /** @type {[string, number, number, boolean][]} */
+    const spots = [["clay", -17, -17, true], ["muddy_mangrove_roots", 17, -17, true], ["grass_block", 17, 17, true], ["sand", 0, 0, false]];
+    for (const [ground, x, z, grows] of spots) {
+        const mangrove = plant(t, "mangrove", x, z);
+        t.fill(x - 2, -1, z - 2, x + 2, -1, z + 2, `minecraft:${ground}`);
+        await t.wait(5);
+        if (grows) {
+            await feed(t, player, mangrove);
+            await t.wait(5);
+            t.equal(t.block(x, 0, z).typeId, "minecraft:mangrove_roots", `a root on ${ground}`);
+        } else {
+            player.teleport(t.at(x + 0.5, 0, z + 4), { facingLocation: mangrove.location });
+            await offer(t, player, mangrove, "carrot");
+            await t.wait(40);
+            t.ok(mangrove.isValid, `it does not grow on ${ground}`);
+        }
+    }
+}, { ticks: 1500 });
+
+test("somebody in a boat between the roots has room", async (t) => {
+    pool(t, 0, 0, 13, 1);
+    const player = t.player(3, 1, 1);
+    const boat = t.spawn("minecraft:boat", 3, 1, 1);
+    await t.wait(10);
+    boat.getComponent("minecraft:rideable").addRider(player);
+    const feeder = t.player(0, 1, 17);
+    const mangrove = t.spawn("quality_of_life:mangrove_saplinger", 0, 0, 0);
+    await t.wait(10);
+    t.ok(player.getComponent("minecraft:riding") !== undefined, "sits in the boat");
+    await feed(t, feeder, mangrove);
+    await t.wait(160);
+    const { center, extent } = boat.getAABB();
+    const low = t.relative({ x: center.x - extent.x, y: center.y - extent.y + 0.1, z: center.z - extent.z });
+    const high = t.relative({ x: center.x + extent.x, y: center.y + extent.y + 1.7, z: center.z + extent.z });
+    for (let x = Math.floor(low.x); x <= high.x; x++) for (let y = Math.floor(low.y); y <= high.y; y++) for (let z = Math.floor(low.z); z <= high.z; z++) t.ok(isPassable(t.block(x, y, z).typeId), `${t.block(x, y, z).typeId} at ${x} ${y} ${z}`);
+    t.ok(getsOut(t, [Math.floor(t.relative(center).x), 0, Math.floor(t.relative(center).z)]), "can get away");
+    t.log("the boat takes", low, high, "health", t.health(player), census(t).found);
+    t.equal(t.health(player), 20, "health");
+}, { ticks: 1200 });
+
+for (const kind of ["mangrove", "acacia", "coffee"]) {
+    test(`a ${kind} grows beside an older one and leaves its wood alone`, async (t) => {
+        const player = t.player(0, 0, 16);
+        const isWood = (typeId) => /(_log|_wood|_roots)$/.test(typeId);
+        // Somebody has planted this one, so it stays
+        t.set(0, -1, 9, "minecraft:mud");
+        t.set(0, 0, 9, "minecraft:mangrove_propagule", { hanging: false, propagule_stage: 0 });
+        for (const [i, x] of [-4, 4].entries()) {
+            // The first one covers the ground with its roots
+            for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (let y = 0; y < 3; y++) if (!isWood(t.block(x + dx, y, dz).typeId)) t.set(x + dx, y, dz, "minecraft:air");
+            const wood = [...t.dimension.getBlocks(new BlockVolume(t.at(-20, 0, -16), t.at(20, 46, 16)), { excludeTypes: ["minecraft:air"] }).getBlockLocationIterator()].map((place) => t.dimension.getBlock(place)).filter(({ typeId }) => isWood(typeId)).map(({ location, typeId }) => ({ location, typeId }));
+            if (isWood(t.block(x, 0, 0).typeId)) return t.log("the older one stands in its place");
+            const saplinger = plant(t, kind, x);
+            await t.wait(5);
+            await feed(t, player, saplinger);
+            await grown(t, x);
+            t.log(i, census(t, x).found);
+            t.equal(wood.filter(({ location, typeId }) => t.dimension.getBlock(location).typeId !== typeId).length, 0, "wood of the older one that is gone");
+        }
+        t.equal(t.block(0, 0, 9).typeId, "minecraft:mangrove_propagule", "a planted propagule");
+        t.equal(t.entities("minecraft:item").length, 0, "nothing lies around");
+    }, { ticks: 1800 });
 }
 
 test("somebody in a boat has room too", async (t) => {
@@ -461,20 +594,23 @@ test("who comes back inside a trunk gets out", async (t) => {
     t.ok(Math.max(Math.abs(at.x - 0.5), Math.abs(at.z - 0.5)) > 2 && at.y > -0.1, "beside the trunk");
 });
 
-test("a plant goes on growing after a restart", async (t) => {
-    const player = t.player(0, 0, 12);
-    const birch = plant(t, "birch");
-    await t.wait(5);
-    await feed(t, player, birch);
-    await t.wait(33);
-    const half = census(t).all;
-    // The same as after the world was closed: all that the script knew is gone.
-    system.sendScriptEvent("quality_of_life:saplingers_restart", "");
-    await grown(t);
-    const { all, found } = census(t);
-    t.log(half, all, found);
-    t.ok(half < 600 && all > 650, "the rest came after the restart");
-}, { ticks: 1200 });
+for (const kind of ["birch", "mangrove", "coffee"]) {
+    test(`a ${kind} plant goes on growing after a restart`, async (t) => {
+        const player = t.player(0, 0, 12);
+        const saplinger = plant(t, kind);
+        await t.wait(5);
+        await feed(t, player, saplinger);
+        await t.wait(33);
+        const half = census(t).all;
+        // The same as after the world was closed: all that the script knew is gone.
+        system.sendScriptEvent("quality_of_life:saplingers_restart", "");
+        await grown(t);
+        const { all, found } = census(t);
+        t.log(half, all, found);
+        t.ok(half < 0.92 * KINDS[kind].blocks[0] && all >= KINDS[kind].blocks[0], "the rest came after the restart");
+        for (const type of [...KINDS[kind].leaves, ...KINDS[kind].also ?? []]) t.ok(found[type] > 0, `has no ${type}`);
+    }, { ticks: 1200 });
+}
 
 test("a plant waits while nobody is near", async (t) => {
     const player = t.player(0, 0, 12);
@@ -504,7 +640,7 @@ test("what they drop", async (t) => {
         saplinger.applyDamage(100, { cause: EntityDamageCause.entityAttack, damagingEntity: player });
         await t.until(() => t.entities("minecraft:item").length > 0, 60, `${kind} drops something`);
         const items = t.entities("minecraft:item").map((item) => item.getComponent("minecraft:item").itemStack).map((stack) => `${stack.amount} ${stack.typeId}`);
-        t.equal(items.join(), `1 minecraft:${drop}`, kind);
+        t.equal(items.join(), `1 ${full(drop)}`, kind);
         for (const item of t.entities("minecraft:item")) item.remove();
     }
 });
@@ -545,9 +681,11 @@ test("trees never lose a leaf, until somebody chops them", async (t) => {
     const volume = ([x, z]) => new BlockVolume(t.at(x - 14, 0, z - 14), t.at(x + 15, 46, z + 15));
     const leavesAt = (spot) => t.dimension.getBlocks(volume(spot), { includeTags: ["minecraft:leaves"] }).getBlockLocationIterator();
     const countLeaves = (kinds) => kinds.map((kind, i) => `${kind} ${[...leavesAt(spots[i])].length}`);
-    for (const kinds of [TREES.slice(0, 4), TREES.slice(4)]) {
+    // The leaves of coffee have a test of their own
+    const trees = TREES.filter((kind) => kind !== "coffee");
+    for (const kinds of [trees.slice(0, 4), trees.slice(4, 8), trees.slice(8)]) {
         for (const [i, kind] of kinds.entries()) await feed(t, player, plant(t, kind, ...spots[i]));
-        for (const [x, z] of spots) await grown(t, x, z);
+        for (const [x, z] of spots.slice(0, kinds.length)) await grown(t, x, z);
         const before = countLeaves(kinds);
         // Lets every leaf think about whether it is still close enough to a log.
         for (const spot of spots) {
@@ -570,7 +708,52 @@ test("trees never lose a leaf, until somebody chops them", async (t) => {
         for (const spot of spots) for (const place of t.dimension.getBlocks(volume(spot), { excludeTypes: ["minecraft:air"] }).getBlockLocationIterator()) t.dimension.getBlock(place).setType("minecraft:air");
         for (const item of t.entities("minecraft:item")) item.remove();
     }
-}, { ticks: 4000, alone: true });
+}, { ticks: 6000, alone: true });
+
+test("a coffee tree never loses a leaf either, until somebody chops it", async (t) => {
+    const player = t.player(0, 0, 14);
+    const cost = (note = "") => system.sendScriptEvent("quality_of_life:coffeewood_cost", note);
+    const find = (...types) => [...t.dimension.getBlocks(new BlockVolume(t.at(-14, 0, -14), t.at(15, 46, 15)), { includeTypes: types }).getBlockLocationIterator()].map((place) => t.dimension.getBlock(place));
+    const leaves = () => find(COFFEE_LEAVES);
+    const logs = () => find("quality_of_life:coffee_log", "quality_of_life:coffee_wood");
+    const grow = async () => {
+        await feed(t, player, plant(t, "coffee"));
+        await grown(t);
+        const all = leaves();
+        t.log(all.length, "leaves", logs().length, "logs");
+        t.ok(all.length <= 430, `${all.length} leaves`);
+        t.ok(all.every((leaf) => leaf.permutation.getAllStates()["quality_of_life:natural"]), "somebody put the leaves there");
+        cost();
+        return all.length;
+    };
+    /** Goes on until nothing changes any more, and measures the longest tick. */
+    const watch = async (ticks, name) => {
+        let longest = 0;
+        for (let i = 0; i < ticks; i++) {
+            const start = Date.now();
+            await t.wait(1);
+            longest = Math.max(longest, Date.now() - start);
+        }
+        cost(`${name}, ${ticks} ticks`);
+        t.log(name, "longest tick", longest, "ms,", leaves().length, "leaves left,", logs().length, "logs");
+    };
+    const before = await grow();
+    // Lets every leaf think about whether it is still close enough to a log
+    for (const leaf of leaves()) leaf.setPermutation(BlockPermutation.resolve(COFFEE_LEAVES, { "quality_of_life:natural": true, "quality_of_life:loose": true }));
+    await watch(950, "every leaf asks");
+    t.equal(leaves().length, before, "leaves");
+    t.equal(leaves().filter((leaf) => leaf.permutation.getAllStates()["quality_of_life:loose"]).length, 0, "leaves that are still not sure");
+    for (const log of logs()) log.setType("minecraft:air");
+    await watch(950, "chopped");
+    t.equal(leaves().length, 0, "leaves without logs");
+    for (const item of t.entities("minecraft:item")) item.remove();
+    // From below it burns up to the top
+    await grow();
+    t.dimension.runCommand("gamerule dofiretick true");
+    t.cleanup.push(() => t.dimension.runCommand("gamerule dofiretick false"));
+    for (const leaf of leaves()) if (leaf.location.y - t.origin.y < 9 && leaf.below()?.isAir) leaf.below().setType("minecraft:fire");
+    await watch(1500, "burning");
+}, { ticks: 6000, alone: true });
 
 test("how long planning takes", async (t) => {
     system.sendScriptEvent("quality_of_life:saplingers_plan", JSON.stringify({ dimension: t.dimension.id, at: t.at(0, 0, 0) }));

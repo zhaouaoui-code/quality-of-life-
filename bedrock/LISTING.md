@@ -56,7 +56,7 @@ chambers, those of purest iron only live in ferrite caves, and very rarely one i
 
 ### Saplingers
 
-Rare walking saplings live in every kind of forest, in the Nether's forests and in the End. Feed one, and it **grows into a giant tree before your eyes**. No two are the same.
+Rare walking saplings live in every kind of forest, in savannas and mangrove swamps, in the Nether's forests and in the End. Feed one, and it **grows into a giant tree before your eyes**. No two are the same.
 
 ### Grazes and waves
 
@@ -165,6 +165,7 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 - New: butter from a milk bucket, and popcorn in bundles, plain or buttered, from a furnace, a smoker or a campfire. Eating it gives the bundle back.
 - New: thermite. Burning gunpowder, lava or other burning thermite lights it, and it turns into lava.
 - New: 21 blocks for building out of ferrite: polished ferrite, bricks, cracked bricks, roof tiles, a pillar, chiseled ferrite with crossed katanas, ironbound ferrite, stairs, slabs and walls, a button and a pressure plate.
+- New: mangrove, acacia and coffee saplingers. Mangroves live in mangrove swamps, acacias in savannas, and coffee saplingers in savannas and jungles. Each grows into a giant tree of its own, and the mangrove also grows in shallow water.
 - Everything that grows or is built by itself in new land (ferrite caves, corn mazes, Colories, cafés and huts) takes turns now and only uses a small part of each tick, so it runs smoothly on phones too.
 - Changed: mushlings drop finished spore balls, so you don't craft them any more, and 1 in 5 broken mushrooms and nether fungi becomes a mushling instead of 1 in 10. The chests of mushroom huts and the Shroomlord give balls instead of spores too.
 - Changed: spores can't be found any more. Each one that you still have becomes a ball in the crafting grid.

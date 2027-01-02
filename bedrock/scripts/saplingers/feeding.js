@@ -6,7 +6,7 @@ import { AT_ONCE, slowly } from "../lib/slowly.js";
 import { userOn } from "../lib/who.js";
 import { livingIn } from "./bodies.js";
 import { grow } from "./growing.js";
-import { SAPLINGERS, canGrowAt, kindOfEntity, standsIn, trunkSpots } from "./kinds.js";
+import { SAPLINGERS, canGrowAt, kindOfEntity, spotOf, trunkSpots } from "./kinds.js";
 import { planPlant } from "./plan.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
@@ -36,7 +36,7 @@ const hasTreat = (player, kind) => kind.treats.includes(worn(player)?.typeId ?? 
 /** It turns into a plant that takes its place, or says why it can't. @param {Player} player @param {Entity} saplinger @param {Kind} kind */
 async function feed(player, saplinger, kind) {
     const { dimension } = saplinger;
-    const spot = standsIn(saplinger.location);
+    const spot = spotOf(kind, dimension, saplinger.location);
     if (!canGrowAt(kind, dimension, spot)) return refuse(player, saplinger, `ground.${kind.ground}`);
     // Prefers a place where nobody is standing.
     const others = (/** @type {import("@minecraft/server").Vector3} */ { x, y, z }) => livingIn(dimension, { x: x - 0.3, y, z: z - 0.3 }, { x: x + kind.trunk + 0.3, y: y + 2, z: z + kind.trunk + 0.3 })

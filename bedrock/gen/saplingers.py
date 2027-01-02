@@ -1,13 +1,13 @@
-"""Walking saplings: eleven kinds, each with the model and the textures of the Java mod. What they do with food is in scripts/saplingers."""
+"""Walking saplings: fourteen kinds, each with the model and the textures of the Java mod. What they do with food is in scripts/saplingers."""
 import re
 
 from gen.lib import NS, ROOT, Model, full
 
 MODEL = ROOT / "src/main/java/qualityoflife/client/SaplingerModel.java"
-KINDS = ["oak", "birch", "spruce", "jungle", "dark_oak", "cherry", "pale_oak", "poplar", "crimson", "warped", "chorus"]
+KINDS = ["oak", "birch", "spruce", "jungle", "dark_oak", "cherry", "pale_oak", "poplar", "mangrove", "acacia", "coffee", "crimson", "warped", "chorus"]
 # What they eat, and what they drop
 TREATS = {"crimson": ["crimson_fungus", "warped_fungus"], "warped": ["crimson_fungus", "warped_fungus"], "chorus": ["chorus_fruit"]}
-DROPS = {"crimson": "crimson_fungus", "warped": "warped_fungus", "chorus": "chorus_fruit"}
+DROPS = {"mangrove": "mangrove_propagule", "coffee": full("coffee_sapling"), "crimson": "crimson_fungus", "warped": "warped_fungus", "chorus": "chorus_fruit"}
 FEET_TOP = 22
 
 
@@ -18,14 +18,15 @@ def build(pack):
         name = f"{kind}_saplinger"
         behavior(pack, kind, name)
         looks(pack, kind, name, shapes[kind])
-    for message in ("no_room", "needs_square", "ground.sapling", "ground.crimson", "ground.warped", "ground.chorus"):
+    for message in ("no_room", "needs_square", "ground.sapling", "ground.mangrove", "ground.crimson", "ground.warped", "ground.chorus"):
         pack.name(f"saplinger.{NS}.{message}", pack.java_names[f"saplinger.{NS}.{message}"])
 
 
 def behavior(pack, kind, name):
     treats = TREATS.get(kind, ["carrot"])
+    drop = DROPS.get(kind, f"{kind}_sapling")
     pack.behavior(f"loot_tables/quality_of_life/entities/{name}.json", {"pools": [{"rolls": 1, "entries": [{
-        "type": "item", "name": f"minecraft:{DROPS.get(kind, f'{kind}_sapling')}", "weight": 1,
+        "type": "item", "name": drop if ":" in drop else f"minecraft:{drop}", "weight": 1,
         "functions": [{"function": "set_count", "count": 1}, {"function": "looting_enchant", "count": {"min": 0, "max": 1}}]}]}]})
     pack.behavior(f"entities/{name}.json", {
         "format_version": "1.26.10",
@@ -97,7 +98,7 @@ def read_shapes():
     for kind, head, body in re.findall(r"case (\w+) -> new Shape\(([\d, ]+), List\.of\((.*?)\)\)[;\n]", text[text.index("return switch"):], re.S):
         boxes = [tuple(map(int, numbers.split(","))) for numbers in re.findall(r"box\(([-\d, ]+)\)?", body)]
         shapes[kind.lower()] = (tuple(map(int, head.split(","))), boxes)
-    if not set(KINDS) <= set(shapes) or any(len(box) != 8 for _, boxes in shapes.values() for box in boxes):
+    if sorted(shapes) != sorted(KINDS) or any(len(box) != 8 for _, boxes in shapes.values() for box in boxes):
         raise ValueError("the Java model of the saplingers looks different now")
     return shapes
 

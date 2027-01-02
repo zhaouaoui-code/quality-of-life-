@@ -1,8 +1,8 @@
 import { Direction, system, world } from "@minecraft/server";
 import { blockAt, playSound, showParticle } from "../lib/places.js";
-import { LOOK, blockFor, hangs, isHeld, needsHolder, placeOf, soundOf } from "./blocks.js";
+import { LOOK, blockFor, hangs, isHeld, isVine, needsHolder, placeOf, soundOf } from "./blocks.js";
 import { absentIn, bodiesIn, livingIn, overlaps } from "./bodies.js";
-import { canReplace, isDense, isLeafBlock, isWet, kindOf, standsIn } from "./kinds.js";
+import { canReplace, isDense, isLeafBlock, isStill, isWet, kindOf, standsIn } from "./kinds.js";
 import { GROWTH_TICKS, REACH } from "./plan.js";
 import { DEEPEST, EAST, HIGHEST, SOUTH, UP, cell, isLeaves, xOf, yOf, zOf } from "./shape.js";
 import { FAR_ENOUGH, WAY, WayOut } from "./way_out.js";
@@ -114,16 +114,16 @@ class GrowingPlant {
             return true;
         }
         // Someone built here in the meantime.
-        if (!canReplace(block)) return true;
+        if (!canReplace(this.kind, block)) return true;
         const isClimbable = CLIMBABLE.has(block.typeId);
         if (hangs(look)) {
             // Someone may be standing on these leaves, or climbing on these vines.
-            if (isLeafBlock(block) || isWet(block) || isClimbable && look < LOOK.VINE) return true;
+            if (isLeafBlock(block) || isWet(block) || isClimbable && !isVine(look)) return true;
         } else if (bodies.some((body) => overlaps(body, at, above(at, 1))) || isClimbable && this.isSomeoneBelow(at, bodies)) return false;
         if (needsHolder(look) && !isHeld(block, look)) return false;
-        const wasWet = isWet(block);
+        const hasWater = isLeaves(look) ? isWet(block) : look === LOOK.ROOT && isStill(block);
         block.setPermutation(blockFor(this.kind, look));
-        if (wasWet && isLeaves(look)) block.setWaterlogged(true);
+        if (hasWater) block.setWaterlogged(true);
         this.foot.delete(c);
         return true;
     }
