@@ -360,6 +360,11 @@ for (const [name, put] of Object.entries(DANGERS)) for (const ends of [0, 1, 2])
     await cave(t, { half: 8 });
     if (ends) put((...args) => t.fill(...args));
     if (ends > 1) put((x0, y0, z0, x1, y1, z1, type) => t.fill(x0, y0, 34 - z1, x1, y1, 34 - z0, type));
+    if (ends && name.startsWith("lava")) {
+        // It spreads over three more blocks. Halfway there it could still come nearer to where the dome goes
+        await t.until(() => t.block(0, 0, 4).typeId.endsWith("lava"), 1000, "it has come down");
+        await t.wait(100);
+    }
     const dome = await visited(t);
     if (ends > 1) {
         t.equal(dome, null, "what becomes of it");
