@@ -35,6 +35,7 @@ import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.blending.Blender;
 import net.minecraft.world.level.levelgen.densityfunction.DensityBuffer;
+import net.minecraft.world.level.levelgen.densityfunction.DensityBufferPool;
 import net.minecraft.world.level.levelgen.densityfunction.DensityFunction;
 import net.minecraft.world.level.levelgen.densityfunction.DensityFunctions;
 import net.minecraft.world.level.levelgen.densityfunction.DensitySampler;
@@ -213,9 +214,24 @@ public final class ColoryTimes {
 	}
 
 	private static DensityBuffer sample(DensitySampler sampler, DensityVolume volume) {
+		return sample(SamplerContext.EMPTY_UNCACHED, sampler, volume);
+	}
+
+	private static DensityBuffer sample(SamplerContext context, DensitySampler sampler, DensityVolume volume) {
 		DensityBuffer density = DensityBuffer.createUnpooled(volume.size());
-		sampler.sampleVolume(SamplerContext.EMPTY_UNCACHED, density, volume);
+		sampler.sampleVolume(context, density, volume);
 		return density;
+	}
+
+	/** As the game does it for a chunk. */
+	private static DensityBuffer cached(RandomState random, DensitySampler sampler, DensityVolume volume) {
+		DensityBufferPool pool = random.acquireDensityBufferPool();
+
+		try {
+			return sample(SamplerContext.builder().useBufferArena(pool).enableCaches().build(), sampler, volume);
+		} finally {
+			random.releaseDensityBufferPool(pool);
+		}
 	}
 
 	private static double between(DensityVolume volume, DensityBuffer density, int x, int y, int z) {
@@ -258,6 +274,20 @@ public final class ColoryTimes {
 		time("land 5 bare 8 8 8", () -> sample(bare, volume(box, 8, 8)));
 		time("land 6 small, every block", () -> sample(sampler, volume(small, 1, 1)));
 		time("land 6 small, 4 8 4", () -> sample(sampler, volume(small, 4, 8)));
+		time("land 8 cached every block", () -> cached(random, sampler, all));
+		time("land 8 cached 4 4 4", () -> cached(random, sampler, fours));
+		time("land 8 cached 4 8 4", () -> cached(random, sampler, cells));
+		time("land 8 cached 8 8 8", () -> cached(random, sampler, volume(box, 8, 8)));
+		time("land 8 cached 16 8 16", () -> cached(random, sampler, volume(box, 16, 8)));
+		time("land 8 cached bare 4 8 4", () -> cached(random, bare, cells));
+		time("land 8 cached bare 8 8 8", () -> cached(random, bare, volume(box, 8, 8)));
+		time("land 8 cached small, every block", () -> cached(random, sampler, volume(small, 1, 1)));
+		time("land 8 cached small, 4 8 4", () -> cached(random, sampler, volume(small, 4, 8)));
+		DensityVolume chunkVolume = new DensityVolume(16, 24, 16, chunk.getMinBlockX(), -32, chunk.getMinBlockZ(), 1, 1, 1);
+		time("land 9 cached 16 24 16 blocks", () -> cached(random, sampler, chunkVolume));
+		time("land 9 cached 16 384 16 blocks", () -> cached(random, sampler, new DensityVolume(16, 384, 16, chunk.getMinBlockX(), -64, chunk.getMinBlockZ(), 1, 1, 1)));
+		time("land 9 cached 4 2 4 corners", () -> cached(random, sampler, new DensityVolume(4, 2, 4, chunk.getMinBlockX(), -32, chunk.getMinBlockZ(), 4, 8, 4)));
+		time("land 9 cached 8 4 8 corners", () -> cached(random, sampler, new DensityVolume(8, 4, 8, chunk.getMinBlockX(), -32, chunk.getMinBlockZ(), 4, 8, 4)));
 		time("land 7 1000 single ones", () -> {
 			float sum = 0.0F;
 
