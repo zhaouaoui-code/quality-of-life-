@@ -96,7 +96,7 @@ world.afterEvents.entityHurt.subscribe(({ damage, damageSource, hurtEntity }) =>
 
 // With a click on somebody who can't be hurt again yet the game does nothing, and only tells about it
 world.afterEvents.entityHitEntity.subscribe(({ damagingEntity, hitEntity }) => {
-    if (isPlayer(damagingEntity)) comeEarly(/** @type {Player} */ (damagingEntity), hitEntity);
+    if (damagingEntity?.isValid && hitEntity?.isValid && isPlayer(damagingEntity)) comeEarly(/** @type {Player} */ (damagingEntity), hitEntity);
 });
 if (TESTING) system.afterEvents.scriptEventReceive.subscribe(({ id, message, sourceEntity }) => {
     // Simulated players can't click again so soon

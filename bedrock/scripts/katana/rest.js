@@ -78,6 +78,8 @@ export class Rest {
 
     /** @param {Player} player */
     #goOn(player) {
+        // Some leave in the same moment in which they come
+        if (!player.isValid) return;
         const left = this.#kind.isBusy(player) ? 0 : this.of(player);
         if (left > 0) this.begin(player, left);
     }

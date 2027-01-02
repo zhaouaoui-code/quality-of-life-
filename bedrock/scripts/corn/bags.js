@@ -15,6 +15,8 @@ function countIn(stack) {
 
 /** The bag stays in creative mode, and the game gives a bundle all the same. That one goes away again. @param {import("@minecraft/server").ItemCompleteUseAfterEvent} event */
 export function takeBundle({ itemStack, source }) {
+    // Somebody can be gone in the moment in which the bag is empty
+    if (!source?.isValid) return;
     const slots = source.getComponent("minecraft:inventory")?.container;
     if (!slots || !BAGS.includes(itemStack.typeId) || !isCreative(source)) return;
     for (let i = slots.size - 1; i >= 0; i--) {
@@ -47,7 +49,7 @@ export const leaveCrafter = (id) => void atCrafter.delete(id);
 /** A crafter throws away what is in a bundle, and no script can look into it. So whoever puts a full one in there is told at least. @param {Player} player */
 export function warn(player) {
     const before = atCrafter.get(player.id);
-    if (!before) return;
+    if (!before || !player.isValid) return;
     // Nobody moves as long as he looks into it
     if (Math.hypot(player.location.x - before.at.x, player.location.z - before.at.z) > 0.6) return leaveCrafter(player.id);
     system.run(() => {

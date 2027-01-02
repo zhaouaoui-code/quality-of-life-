@@ -136,6 +136,7 @@ export function pollinate() {
 
 /** Whoever picks the plant in creative mode gets kernels. @param {import("@minecraft/server").PlayerInventoryItemChangeAfterEvent} event */
 export function swapPicked({ player, slot }) {
+    if (!player.isValid) return;
     const inSlot = player.getComponent("minecraft:inventory")?.container?.getSlot(slot), stack = inSlot?.getItem();
     if (stack?.typeId === CROP) inSlot?.setItem(new ItemStack(KERNELS, stack.amount));
 }

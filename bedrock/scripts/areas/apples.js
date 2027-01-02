@@ -12,6 +12,8 @@ import "../apples/hooks.js";
 system.beforeEvents.startup.subscribe(({ itemComponentRegistry }) => {
     itemComponentRegistry.registerCustomComponent("quality_of_life:purest_iron_apple", {
         onConsume: ({ itemStack, source }) => {
+            // Somebody can be gone in the moment in which the apple is eaten
+            if (!source?.isValid) return;
             const gifts = GIFTS.get(itemStack.typeId), player = world.getAllPlayers().find(({ id }) => id === source.id);
             for (const { effect, level, seconds } of gifts?.effects ?? []) source.addEffect(effect, seconds * 20, { amplifier: level });
             if (gifts && player) giveSilver(player, gifts.silver);
@@ -22,7 +24,7 @@ system.beforeEvents.startup.subscribe(({ itemComponentRegistry }) => {
 everyPlayer(1, useSilver);
 everyPlayer(20, saveSilver);
 world.afterEvents.itemCompleteUse.subscribe(({ itemStack, source }) => {
-    if (itemStack.typeId === "minecraft:milk_bucket") endSilver(source);
+    if (itemStack.typeId === "minecraft:milk_bucket" && source?.isValid) endSilver(source);
 });
 world.afterEvents.entityDie.subscribe(({ deadEntity }) => {
     if (deadEntity.isValid) dropSilver(/** @type {Player} */ (deadEntity));
