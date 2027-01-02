@@ -7,14 +7,14 @@ import { blockAt } from "../lib/places.js";
 import { isHarming } from "../lib/harm.js";
 import { TESTING } from "../lib/testing.js";
 import { every } from "../lib/ticks.js";
-import { add, dot, minus, times } from "../lib/vectors.js";
+import { add, dot, length, minus, times } from "../lib/vectors.js";
 import { isAlive } from "../lib/who.js";
 import { isStunned } from "../lightning/stun.js";
 import { isRoots } from "../mushrooms/ground.js";
 import { bleed, hasTotem } from "./bleeding.js";
 import { isCalm } from "./calm.js";
 import { showCross, showEnd, showHit, showOpening, showRush, showWay } from "./dash_looks.js";
-import { lookAhead, pastSolid, reachOf } from "./dash_way.js";
+import { groundUnder, lookAhead, pastSolid, reachOf } from "./dash_way.js";
 import { getsHungry, hasToRest, hush, isTooHungry, say } from "./guard.js";
 import { isGuarding, setGuarding } from "./guarding.js";
 import { DASH_KATANA, hasPair, isKatana } from "./pattern.js";
@@ -38,10 +38,12 @@ import { forget, putOut, shelter, unshelter, wasHit } from "./unhurt.js";
  * @property {number} length how far it goes
  * @property {Vector3} from where it began
  * @property {Vector3} last where the player was a tick ago
+ * @property {Vector3} speed how they moved then, as long as the blades cross
  * @property {number} pushed how far the last push should have brought them since then
  * @property {number} sent how far all of the pushes should have brought them
  * @property {Vector3 | undefined} skipped to where they just got past something solid
  * @property {number | undefined} floor how high the ground is that the player goes along, or nothing in the air
+ * @property {number} base how high the ground is where they began or that they went along last
  * @property {number | undefined} end when it was over
  * @property {boolean} isTaken whether something else took the player away from the way
  * @property {boolean} isFree whether nothing was in the way of a push, so that one has to see it
@@ -59,6 +61,8 @@ const LEAST = 0.4, MOST = 1.1;
 const STUCK = 0.3, NO_ROOM = 0.1;
 /** Whoever gets so much further in a tick than all pushes bring them, or so far to any other side, was taken there by something else. And whoever stands still after that is known by less, in blocks. */
 const TAKEN = 1.5, FELL = 2, TAKEN_STILL = 1, STILL = 0.01;
+/** As long as the blades cross they go on as before. With a slow connection as much as that can come at once, in ticks. */
+const AT_ONCE = 5;
 /** So far apart they look for what holds them. */
 const NEAR = 0.4;
 /** As fast somebody flies on who is in the air then, in blocks per tick, like after a jump while running. */
@@ -129,8 +133,8 @@ export function dash(player) {
     if (isGuarding(player) || !canDash(player) || hasToRest(player, resting) || hasToLand(player) || isTooHungry(player)) return;
     /** @type {Dash} */
     const dash = {
-        player, dimension: player.dimension.id, slot: player.selectedSlotIndex, katana: worn(player), start: system.currentTick, way: { x: 0, y: 0, z: 1 }, length: wayFrom(0), from: player.location, last: player.location,
-        pushed: 0, sent: 0, skipped: undefined, floor: undefined, end: undefined, isTaken: false, isFree: false, rushed: undefined, met: new Set(),
+        player, dimension: player.dimension.id, slot: player.selectedSlotIndex, katana: worn(player), start: system.currentTick, way: { x: 0, y: 0, z: 1 }, length: wayFrom(0), from: player.location, last: player.location, speed: player.getVelocity(),
+        pushed: 0, sent: 0, skipped: undefined, floor: undefined, base: -Infinity, end: undefined, isTaken: false, isFree: false, rushed: undefined, met: new Set(),
     };
     dashes.set(player.id, dash);
     setGuarding(player.id, true);
@@ -169,8 +173,23 @@ function pass(dash) {
     const { dimension, player, start } = dash, age = system.currentTick - start - CROSSING;
     if (!player.isValid || !isAlive(player) || player.dimension.id !== dimension || player.hasComponent("minecraft:riding")) return finish(dash);
     putOut(player);
-    if (age === 0) begin(dash);
-    if (age >= 0) go(dash, age);
+    if (age <= 0 && dash.end === undefined) {
+        if (wasTakenBefore(dash)) return stopThere(dash);
+        if (age === 0) begin(dash);
+    }
+    if (age >= 0 || dash.end !== undefined) go(dash, age);
+}
+
+/** Whether something else took the player somewhere while the blades crossed, and not their own feet, a fall or a push. @param {Dash} dash */
+function wasTakenBefore(dash) {
+    const { last, player, speed } = dash, now = player.getVelocity(), moved = minus(player.location, last);
+    dash.last = player.location;
+    dash.speed = now;
+    // Whoever has just landed isn't fast any more, and whoever has just jumped wasn't before
+    return [speed, now].every((one) => {
+        const ticks = dot(moved, one) / (dot(one, one) || 1);
+        return length(minus(moved, times(one, Math.min(Math.max(ticks, 0), AT_ONCE)))) > TAKEN;
+    });
 }
 
 /** The blades are crossed, and the player shoots forward. @param {Dash} dash */
@@ -178,6 +197,7 @@ function begin(dash) {
     const { player } = dash, turn = player.getRotation().y * Math.PI / 180;
     dash.way = { x: -Math.sin(turn), y: 0, z: Math.cos(turn) };
     dash.from = dash.last = player.location;
+    dash.base = groundUnder(player);
     hurry(player, true);
     showRush(player);
 }
@@ -199,10 +219,11 @@ function go(dash, tick) {
         return;
     }
     if (player.isOnGround) dash.floor ??= at.y;
+    dash.base = dash.floor ?? dash.base;
     const usual = STEPS[tick] ?? 0, wades = isWading(player), step = wades ? usual * WADING : usual;
     dash.length -= usual - step;
     const left = dash.length - dot(minus(at, from), way), push = untilSticky(player, way, step * Math.min(Math.max(left / (step + wayFrom(tick + 1) || 1), LEAST), MOST));
-    const ahead = push ? lookAhead(player, way, push, dash.floor, wades) : undefined, isOver = !ahead || isSticky(player.dimension, at) || tick > 0 && moved < STUCK * pushed && ahead.room < NO_ROOM;
+    const ahead = push ? lookAhead(player, way, push, dash.floor, dash.base, wades) : undefined, isOver = !ahead || isSticky(player.dimension, at) || tick > 0 && moved < STUCK * pushed && ahead.room < NO_ROOM;
     const next = isOver ? 0 : Math.min(push, Math.max(ahead.room, 0));
     dash.pushed = push;
     dash.sent += push;
@@ -258,7 +279,7 @@ function move(player, speed) {
 
 /** The way is over, and the blades are torn apart. @param {Dash} dash */
 function arrive(dash) {
-    const { floor, player, way } = dash, high = player.location.y - (lookAhead(player, way, 0, floor, isWading(player))?.here ?? -Infinity);
+    const { base, floor, player, way } = dash, high = player.location.y - (lookAhead(player, way, 0, floor, base, isWading(player))?.here ?? -Infinity);
     dash.end = system.currentTick;
     send(() => move(player, high < (floor === undefined ? LOW : Infinity) ? { x: 0, y: Math.min(-high, 0), z: 0 } : flyOn(player, way)));
     letGo(player);

@@ -46,10 +46,13 @@ function groundBelow(dimension, from, depth) {
     return HIGH.test(block.typeId) ? undefined : block.y + (faceLocation.y || 1);
 }
 
-/** @param {Dimension} dimension @param {Vector3} from @param {Vector3} way @param {number} length @param {number} tall @param {number | undefined} floor @param {boolean} wades @returns {Lane} */
-function scan(dimension, from, way, length, tall, floor, wades) {
-    const follows = floor !== undefined, below = follows ? floor : groundBelow(dimension, from, CLIMB) ?? -Infinity;
-    // Nobody who is about to land bumps into a step that they could climb a moment later
+/** How high the ground is right below the feet of somebody. Far down that doesn't matter. @param {Player} player */
+export const groundUnder = ({ dimension, location }) => groundBelow(dimension, location, CLIMB) ?? -Infinity;
+
+/** @param {Dimension} dimension @param {Vector3} from @param {Vector3} way @param {number} length @param {number} tall @param {number | undefined} floor @param {number} base @param {boolean} wades @returns {Lane} */
+function scan(dimension, from, way, length, tall, floor, base, wades) {
+    const follows = floor !== undefined, below = follows ? floor : Math.max(base, groundBelow(dimension, from, CLIMB) ?? -Infinity);
+    // Nobody who is about to land bumps into a step that they could climb a moment later, also if the ground ends before it
     const climb = follows ? CLIMB : Math.max(AIR_CLIMB, CLIMB + below - from.y);
     let y = floor ?? from.y, here = -Infinity, highest = -Infinity, last = from;
     for (let far = 0; ; far = Math.min(far + APART, length)) {
@@ -71,15 +74,16 @@ function scan(dimension, from, way, length, tall, floor, wades) {
 /**
  * @param {Player} player @param {Vector3} way @param {number} step how far they go in this tick
  * @param {number | undefined} floor how high the ground is that they go along. On stairs that can be far below their feet. Nothing if they go through the air.
+ * @param {number} base how high the ground was that they left
  * @param {boolean} wades whether they are in water or lava now
  * @returns {{up: number, room: number, floor: number | undefined, here: number} | undefined} up: how far they go up or down in this tick, before they go ahead. room: how far it is free. floor: how high the ground is after this tick. here: how high it is below them now. Nothing if the land there isn't loaded.
  */
-export function lookAhead(player, way, step, floor, wades) {
+export function lookAhead(player, way, step, floor, base, wades) {
     const { dimension, location } = player, { extent } = player.getAABB(), front = reachOf(extent, way), length = step + front;
     if (!dimension.isChunkLoaded(add(location, times(way, length)))) return undefined;
     const lanes = [-1, 0, 1].map((side) => {
         const aside = side * (front - INSIDE);
-        return scan(dimension, { x: location.x - way.z * aside, y: location.y, z: location.z + way.x * aside }, way, length, 2 * extent.y, floor, wades);
+        return scan(dimension, { x: location.x - way.z * aside, y: location.y, z: location.z + way.x * aside }, way, length, 2 * extent.y, floor, base, wades);
     });
     const [here, highest, ground] = /** @type {("here" | "highest" | "ground")[]} */ (["here", "highest", "ground"]).map((what) => Math.max(...lanes.map((lane) => lane[what])));
     const follows = floor !== undefined, isGround = follows && ground > -Infinity, climbs = follows ? highest > here + INSIDE : highest > location.y, room = Math.min(...lanes.map((lane) => lane.room)) - front;
