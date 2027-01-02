@@ -55,7 +55,11 @@ restartTest("blocks in each of their states", async (t) => {
     write("states", all.map(blockText));
     // Each of them stands alone, and most wires and fuses turn into the same then
     t.fill(-39, 4, -39, 39, 4, 39, `${M}stone`);
-    all.forEach((permutation, i) => t.block((i % 39) * 2 - 38, i < 1521 ? 5 : 7, Math.floor(i / 39) % 39 * 2 - 38).setPermutation(permutation));
+    for (const [i, permutation] of all.entries()) {
+        t.block((i % 39) * 2 - 38, i < 1521 ? 5 : 7, Math.floor(i / 39) % 39 * 2 - 38).setPermutation(permutation);
+        // All of them in the same tick would take seconds
+        if (i % 100 === 99) await t.wait(1);
+    }
     // And two lands full of steps with wires and with gunpowder, which are connected in all ways
     for (const [type, from] of [["copper_wire", -30], ["gunpowder_fuse", 2]]) {
         const roll = dice(7);
@@ -63,6 +67,7 @@ restartTest("blocks in each of their states", async (t) => {
             const high = roll(4) ? 0 : 1;
             if (high) t.set(x, 0, z, `${M}stone`);
             if (roll(5)) t.set(x, high, z, Q + type);
+            if (z === 13) await t.wait(1);
         }
     }
     await t.wait(700);
@@ -85,7 +90,8 @@ restartTest("blocks in each of their states", async (t) => {
     if (t.round < LAST) return;
     // A change beside each of them makes them look again what they are connected to, and the new version has to come to the same
     const beside = new Set(Object.keys(before).filter((key) => /copper_wire|gunpowder_fuse/.test(before[key])));
-    for (const key of beside) {
+    for (const [i, key] of [...beside].entries()) {
+        if (i % 100 === 99) await t.wait(1);
         const [x, y, z] = key.split(" ").map(Number), free = t.block(x, y + 1, z);
         if (!free?.isAir) continue;
         free.setType(`${M}stone`);
