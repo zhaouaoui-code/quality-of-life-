@@ -41,6 +41,9 @@ import qualityoflife.ferrite.FerriteCavePiece;
 /** What is needed to play in the ferrite caves of a real world. */
 abstract class CavePlaythrough extends Playthrough {
 	protected static final int RADIUS = 480;
+	/** So many points of a player's picture are looked at. */
+	private static final int WIDE = 129;
+	private static final int HIGH = 73;
 	/** What one sees in an opening. */
 	private static final Set<Block> MADE = Set.of(Ferrite.FERRITE, Ferrite.IRON_FERRITE, Blocks.MOSS_BLOCK, Blocks.PALE_MOSS_BLOCK, Blocks.PINK_PETALS, Blocks.PALE_MOSS_CARPET);
 	/** Below cherry groves. */
@@ -108,45 +111,44 @@ abstract class CavePlaythrough extends Playthrough {
 		context.waitTicks(20);
 		world.getConnection().waitForChunksRender();
 		Vec3 feet = onServer(level -> player().position());
-		double sight = onServer(level -> sight(level, cave));
-		System.out.println("PLAYTHROUGH measured: " + cave.look() + " at " + cave.show().toShortString() + ", the player came to " + feet + " after " + time / 1000000 + " ms, on " + onServer(level -> level.getBlockState(BlockPos.containing(feet).below())) + ", and it takes " + Math.round(1000.0 * sight) / 10.0 + "% of the picture");
+		List<BlockHitResult> picture = onServer(this::picture);
+		double sight = onServer(level -> sight(level, cave, picture));
+		double hidden = hidden(picture, feet);
+		System.out.println("PLAYTHROUGH measured: " + cave.look() + " at " + cave.show().toShortString() + ", the player came to " + feet + " after " + time / 1000000 + " ms, on " + onServer(level -> level.getBlockState(BlockPos.containing(feet).below())) + ", and it takes " + Math.round(1000.0 * sight) / 10.0 + "% of the picture, and what is right in front of the eyes " + Math.round(1000.0 * hidden) / 10.0 + "%");
 
 		// The way into an opening is long.
 		if (feet.distanceTo(Vec3.atBottomCenterOf(cave.show())) > (cave.look() == CaveLook.OPENING ? 40.0 : 24.0)) {
 			return "The player is at " + feet + " and not at " + cave.show().toShortString();
 		}
 
-		boolean isInSight = sight > (cave.look() == CaveLook.OPENING ? 0.03 : 0.004) || cave.look() == CaveLook.HIDDEN;
+		boolean isInSight = sight > (cave.look() == CaveLook.OPENING ? 0.03 : 0.004) && hidden < 0.35 || cave.look() == CaveLook.HIDDEN;
 		return isInSight ? null : "From " + feet + " one doesn't see the " + cave.look() + " at " + cave.show().toShortString();
 	}
 
-	/** What part of the picture of a player who has just arrived shows the thermite of a spike, or the rock, the moss and the dark of an opening. */
-	private double sight(ServerLevel level, FerriteCavePiece cave) {
+	/** What a player who has just arrived looks at, other than the sky. */
+	private List<BlockHitResult> picture(ServerLevel level) {
 		Vec3 eyes = player().getEyePosition();
 		Vec3 ahead = player().getLookAngle();
 		Vec3 up = player().getUpVector(1.0F);
 		Vec3 aside = ahead.cross(up);
 		double edge = Math.tan(Math.toRadians(35.0));
-		int seen = 0;
+		return IntStream.range(0, WIDE * HIGH).mapToObj(i -> ahead.add(aside.scale(edge * (i % WIDE - WIDE / 2) / (HIGH / 2))).add(up.scale(edge * (i / WIDE - HIGH / 2) / (HIGH / 2))).normalize())
+				.map(way -> level.clip(new ClipContext(eyes, eyes.add(way.scale(40.0)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, CollisionContext.empty())))
+				.filter(hit -> hit.getType() != HitResult.Type.MISS).toList();
+	}
 
-		for (int x = -64; x <= 64; x++) {
-			for (int y = -36; y <= 36; y++) {
-				Vec3 way = ahead.add(aside.scale(edge * x / 36.0)).add(up.scale(edge * y / 36.0)).normalize();
-				BlockHitResult hit = level.clip(new ClipContext(eyes, eyes.add(way.scale(40.0)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, CollisionContext.empty()));
-				BlockState state = level.getBlockState(hit.getBlockPos());
-				BlockPos pos = cave.isHollow(hit.getBlockPos()) ? hit.getBlockPos() : hit.getBlockPos().relative(hit.getDirection());
+	/** What part of it shows the thermite of a spike, or the rock, the moss and the dark of an opening. */
+	private static double sight(ServerLevel level, FerriteCavePiece cave, List<BlockHitResult> picture) {
+		return (double) picture.stream().filter(hit -> {
+			BlockState state = level.getBlockState(hit.getBlockPos());
+			BlockPos pos = cave.isHollow(hit.getBlockPos()) ? hit.getBlockPos() : hit.getBlockPos().relative(hit.getDirection());
+			return cave.look() == CaveLook.SPIKE ? state.is(Ferrite.THERMITE) : cave.isHollow(pos) && (MADE.contains(state.getBlock()) || level.getBrightness(LightLayer.SKY, pos) < 12);
+		}).count() / (WIDE * HIGH);
+	}
 
-				if (hit.getType() == HitResult.Type.MISS) {
-					continue;
-				}
-
-				if (cave.look() == CaveLook.SPIKE ? state.is(Ferrite.THERMITE) : cave.isHollow(pos) && (MADE.contains(state.getBlock()) || level.getBrightness(LightLayer.SKY, pos) < 12)) {
-					seen++;
-				}
-			}
-		}
-
-		return seen / (129.0 * 73.0);
+	/** What part of it is a trunk, a wall or high grass within three blocks, and not something low over which one looks. */
+	private static double hidden(List<BlockHitResult> picture, Vec3 feet) {
+		return (double) picture.stream().filter(hit -> hit.getLocation().y > feet.y + 1.0 && hit.getLocation().closerThan(feet.add(0.0, 1.62, 0.0), 3.0)).count() / (WIDE * HIGH);
 	}
 
 	/** Every opening and every spike that no other step has shown. */

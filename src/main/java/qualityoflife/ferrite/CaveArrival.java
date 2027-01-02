@@ -129,9 +129,9 @@ final class CaveArrival {
 				.filter(hit -> hit.getType() != HitResult.Type.MISS).toList();
 	}
 
-	/** How much of the picture is a trunk, a wall or high grass right in front of the eyes. One looks over what isn't higher than a block. */
+	/** How much of the picture is a trunk, a wall or high grass right in front of the eyes, twice. One looks over what isn't higher than a block. */
 	private static double hidden(List<BlockHitResult> picture, Vec3 eyes) {
-		return (double) picture.stream().filter(hit -> hit.getLocation().closerThan(eyes, CLOSE) && hit.getLocation().y > eyes.y - LOW).count() / RAYS;
+		return 2.0 * picture.stream().filter(hit -> hit.getLocation().closerThan(eyes, CLOSE) && hit.getLocation().y > eyes.y - LOW).count() / RAYS;
 	}
 
 	/** Most of these places that one sees at once. */
