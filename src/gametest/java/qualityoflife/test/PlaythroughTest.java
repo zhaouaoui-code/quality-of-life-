@@ -1119,11 +1119,13 @@ public class PlaythroughTest implements FabricClientGameTest {
 		return water;
 	}
 
-	/** In a straight line from one side of the tree to the other, as close to the trunk as there is a way. Boats break lily pads. */
+	/** In a straight line from one side of the tree to the other, as close to the trunk as there is a way. */
 	private void rowBetweenRoots() {
 		Integer lane = onServer(level -> Stream.of(1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6).filter(x ->
 				BlockPos.betweenClosedStream(x, FLOOR - 1, -12, x + 1, FLOOR + 1, 12).allMatch(pos -> level.getBlockState(pos).is(Blocks.LILY_PAD) || level.getBlockState(pos).getCollisionShape(level, pos).isEmpty())).findFirst().orElse(null));
 		check(lane != null, "There is no way for a boat");
+		// A boat breaks lily pads, which would fly through the picture.
+		command("fill " + lane + " " + FLOOR + " -13 " + (lane + 1) + " " + FLOOR + " 13 air replace lily_pad");
 		server(level -> {
 			player().setGameMode(GameType.SURVIVAL);
 			player().getInventory().clearContent();
