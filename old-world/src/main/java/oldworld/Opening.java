@@ -15,20 +15,30 @@ import java.util.TreeSet;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
+import net.fabricmc.fabric.api.attachment.v1.AttachmentTarget;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.fabricmc.fabric.impl.attachment.AttachmentRegistryImpl;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.animal.goat.Goat;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -36,6 +46,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Opens the world that the old version made. Once more with the old version, which shows what the game itself changes when it opens a
@@ -50,6 +61,10 @@ final class Opening {
 	/** How much new land comes around each piece of old land, in chunks. */
 	private static final int NEW_LAND = 6;
 	private static final int LATER = 400;
+	/** The players who carry one of everything that is new are called like this, with a number. */
+	private static final String OWNER = "Owner";
+	/** Those who have something to do before the land is looked at again. */
+	private static final List<String> BUSY = List.of("Fighter", "Thrower", "Dead", "Risen");
 
 	private final MinecraftServer server;
 	private final ServerLevel level;
@@ -60,6 +75,8 @@ final class Opening {
 	private final Snapshot opened = Snapshot.empty();
 	/** What workers were like before they had time to do anything. */
 	private final Map<String, CompoundTag> workers = new TreeMap<>();
+	/** Where new land has the buildings and caves of the new version. */
+	private final List<Land.Place> buildings = new ArrayList<>();
 
 	Opening(MinecraftServer server, Steps steps, String part) {
 		this.server = server;
@@ -80,7 +97,7 @@ final class Opening {
 		this.steps.then("new land", this::makeNewLand);
 
 		if (this.isNew) {
-			this.steps.then("borders", () -> Borders.check(this.server, this.places));
+			this.steps.then("borders", () -> this.buildings.addAll(Borders.check(this.server, this.places)));
 			this.steps.then("pictures", this::drawPictures);
 			// Water that begins to flow in there has come to rest when everything is saved.
 			this.steps.then("land for the new things", () -> {
@@ -154,8 +171,8 @@ final class Opening {
 			ServerPlayer player = People.join(this.server, name);
 			this.opened.addPlayer(name, player);
 
-			// The others have something to do before the land is looked at again. These would only get hurt.
-			if (!List.of("Fighter", "Thrower", "Dead", "Risen").contains(name)) {
+			// These would only get hurt.
+			if (!BUSY.contains(name)) {
 				People.leave(player);
 			}
 		}
@@ -305,9 +322,9 @@ final class Opening {
 			}
 		}
 
-		for (int z = 4; z < 60; z += 8) {
+		for (int z : Fill.readFuses()) {
 			// Flames may still be there.
-			String end = BuiltInRegistries.BLOCK.getKey(this.level.getBlockState(Fill.ARENA.offset(88, 1, z)).getBlock()).getPath();
+			String end = BuiltInRegistries.BLOCK.getKey(this.level.getBlockState(Fill.endOfFuse(z)).getBlock()).getPath();
 			Report.check(!end.endsWith("_tnt") && !end.equals("gunpowder_fuse"), "the fuse " + z + " burned on until its end", "there is " + end);
 		}
 
@@ -456,13 +473,74 @@ final class Opening {
 		Land.Place place = Gallery.place("new_gallery", NEW_GALLERY);
 		Gallery gallery = new Gallery(this.level, NEW_GALLERY, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
 		ServerPlayer fighter = People.find(this.server, "Fighter");
+		Predicate<Identifier> isNewItem = isNew(known, "minecraft:item");
+		// The first of them have metal in their pans.
+		List<ItemStack> goods = new ArrayList<>(Goods.newSpecial(this.server.registryAccess()));
+		goods.addAll(Goods.all(this.server, isNewItem));
+		List<ServerPlayer> owners = Fill.equip(this.server, OWNER, goods, id -> isNewItem.test(id) || isNew(known, "minecraft:entity_type").test(id));
+		Report.measured(goods.size() + " new kinds of stacks with " + owners.size() + " players");
+		strengthen(owners.getFirst(), isNew(known, "minecraft:mob_effect"));
+		Report.measured(gallery.showWorkers(isNew(known, "minecraft:villager_profession")) + " new kinds of workers");
+		tame(gallery.showGoat(), owners.getFirst());
 		Report.measured(gallery.showCreatures(isNew(known, "minecraft:entity_type"), fighter, true) + " new creatures");
 		Report.measured(gallery.showCreatures(isNew(known, "minecraft:entity_type"), fighter, false) + " new things that fly");
 		Report.measured(gallery.showBlocks(isNew(known, "minecraft:block")) + " states of new blocks");
-		Report.measured(gallery.showItems(Goods.all(this.server, isNew(known, "minecraft:item"))) + " new kinds of stacks");
+		Report.measured(gallery.showItems(goods) + " new kinds of stacks");
+		BlockPos ground = gallery.ground();
+		Fill.move(owners.getFirst(), ground.offset(0, 1, 1));
+		Fill.use(owners.getFirst(), ground, goods.getFirst().copy());
+		String pan = String.valueOf(this.level.getBlockEntity(ground.above()) == null ? null : this.level.getBlockEntity(ground.above()).saveWithoutMetadata(this.server.registryAccess()));
+		Report.check(pan.contains("gold_ingot"), "a pan with gold in it is put down", "there is " + pan);
+		owners.getFirst().setItemInHand(InteractionHand.MAIN_HAND, goods.getFirst().copy());
+		panNear(ground);
 		List<Land.Place> all = new ArrayList<>(this.places);
 		all.add(place);
+		all.addAll(this.buildings);
 		Land.write(OldWorld.FILES.resolve(NEW_PLACES), all);
+	}
+
+	/** Somebody with boots and two katanas, full of coffee, who ate an apple and has already used up some of the silver hunger that it gave. */
+	private static void strengthen(ServerPlayer owner, Predicate<Identifier> isNewEffect) {
+		owner.setItemSlot(EquipmentSlot.FEET, item("purest_iron_boots"));
+		owner.setItemInHand(InteractionHand.OFF_HAND, item("katana"));
+		BuiltInRegistries.MOB_EFFECT.listElements().filter(effect -> isNewEffect.test(effect.key().identifier())).forEach(effect -> owner.addEffect(new MobEffectInstance(effect, 2345, 1)));
+		owner.causeFoodExhaustion(14.0F);
+		owner.doTick();
+		String attached = String.valueOf(Snapshot.save(owner).get(AttachmentTarget.NBT_ATTACHMENT_KEY));
+		Report.check(attached.contains("silver_hunger\":5"), "3 of 8 points of silver hunger are used up", "there is " + attached);
+	}
+
+	private static ItemStack item(String name) {
+		return new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(Goods.MOD, name)));
+	}
+
+	/** With coffee berries, as players do it. Then it is told to stay. */
+	private static void tame(Goat goat, ServerPlayer owner) {
+		ItemStack held = owner.getMainHandItem();
+		owner.setItemInHand(InteractionHand.MAIN_HAND, item("coffee_berries").copyWithCount(64));
+
+		while (!isTame(goat) && !owner.getMainHandItem().isEmpty()) {
+			owner.interactOn(goat, InteractionHand.MAIN_HAND, Vec3.ZERO);
+		}
+
+		owner.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+		owner.interactOn(goat, InteractionHand.MAIN_HAND, Vec3.ZERO);
+		owner.setItemInHand(InteractionHand.MAIN_HAND, held);
+		Report.check(isTame(goat), "a goat is tame", "64 berries were not enough");
+		Report.note("the goat remembers " + Snapshot.save(goat).get(AttachmentTarget.NBT_ATTACHMENT_KEY));
+	}
+
+	private static boolean isTame(Goat goat) {
+		return Snapshot.save(goat).getCompoundOrEmpty(AttachmentTarget.NBT_ATTACHMENT_KEY).contains(Goods.MOD + ":tame_goat");
+	}
+
+	/** As if somebody had panned there. The land remembers how much is left. */
+	private void panNear(BlockPos pos) {
+		attach(this.level.getChunkAt(pos), AttachmentRegistryImpl.get(Identifier.fromNamespaceAndPath(Goods.MOD, "river_stretch")), "{taken:17,empty:0b,clock:2950L,time:" + this.level.getGameTime() + "L}");
+	}
+
+	private <T> void attach(AttachmentTarget target, AttachmentType<T> type, String saved) {
+		target.setAttached(type, type.persistenceCodec().parse(RegistryOps.create(NbtOps.INSTANCE, this.server.registryAccess()), Goods.parse(saved)).getOrThrow());
 	}
 
 	private static Predicate<Identifier> isNew(CompoundTag known, String registry) {
@@ -472,13 +550,41 @@ final class Opening {
 
 	private void leave() {
 		Snapshot left = Snapshot.empty();
+
+		if (this.isNew) {
+			// Everybody is saved by the new version at least once.
+			this.filled.part("players").keySet().stream().filter(name -> People.find(this.server, name) == null).forEach(name -> People.join(this.server, name));
+		}
+
 		this.server.getPlayerList().getPlayers().forEach(player -> left.addPlayer(player.getScoreboardName(), player));
 		People.leaveAll(this.server);
+		CompoundTag progress = Progress.read(this.server);
+		Report.measured("the players have " + Progress.describe(progress));
+		compareProgress(progress);
 
 		if (this.isNew) {
 			Fill.addLand(this.server, Land.read(OldWorld.FILES.resolve(NEW_PLACES)), left);
+			CompoundTag ids = Goods.describe(this.server).getCompoundOrEmpty("ids");
+			left.reportNames(ids);
+			Set<String> attachments = new TreeSet<>(ids.getCompoundOrEmpty(Goods.ATTACHMENTS).keySet());
+			attachments.removeAll(Snapshot.read(OldWorld.FILES.resolve(Fill.KNOWN)).part("ids").getCompoundOrEmpty(Goods.ATTACHMENTS).keySet());
+			left.reportAttachments(attachments);
+			left.all().put(Snapshot.PROGRESS, progress);
 			left.write(OldWorld.FILES.resolve(LEFT));
-			left.reportNames(Goods.describe(this.server).getCompoundOrEmpty("ids"));
+		}
+	}
+
+	/** Nobody forgets what they have done. What the busy ones did since then depends on luck, so they are only compared with the time before. */
+	private void compareProgress(CompoundTag progress) {
+		new Snapshot(progress).write(file("progress", this.isNew));
+		Report.differences("statistics and advancements that got lost since they were saved", Progress.findLost(this.filled.part(Snapshot.PROGRESS), progress), this.isNew);
+
+		if (this.isNew) {
+			CompoundTag old = Snapshot.read(file("progress", false)).all();
+			BUSY.forEach(name -> old.keySet().removeIf(file -> file.contains(UUIDUtil.createOfflinePlayerUUID(name).toString())));
+			// When somebody got something only now, it is at another time.
+			Report.differences("statistics and advancements that the old version has and the new one not", Progress.findLost(old, progress).stream()
+					.filter(difference -> !difference.kind().contains(".criteria.") || difference.after().equals("nothing")).toList(), true);
 		}
 	}
 }

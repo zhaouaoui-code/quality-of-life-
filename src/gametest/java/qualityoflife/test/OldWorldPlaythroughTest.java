@@ -6,7 +6,9 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -23,14 +25,25 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import qualityoflife.QualityOfLife;
+import qualityoflife.apple.SilverHunger;
+import qualityoflife.coffee.Barista;
+import qualityoflife.coffee.Coffee;
+import qualityoflife.coffee.Metal;
+import qualityoflife.coffee.PanMetal;
+import qualityoflife.katana.Katanas;
 
 /** Somebody who plays alone opens a world that the last release made, and looks at everything in it. The world comes from old-world/run.sh, which says what is where. */
 public class OldWorldPlaythroughTest extends Playthrough {
@@ -39,8 +52,17 @@ public class OldWorldPlaythroughTest extends Playthrough {
 	private static final int LOWEST_FLOOR = 200;
 	private static final int WIDTH = 128;
 
+	/** To each side of somebody in a café, which is then completely inside. */
+	private static final int CAFE_RADIUS = 36;
+	/** Plants may grow while nobody looks. */
+	private static final int GROWN = 30;
+
 	private Path oldWorld;
 	private int carried;
+	private Vec3 cafe;
+	private List<BlockState> cafeBlocks;
+	private UUID barista;
+	private ItemStack pan;
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -77,11 +99,13 @@ public class OldWorldPlaythroughTest extends Playthrough {
 			step("old armor", this::photographArmor);
 			step("old villages", this::photographVillages);
 			step("the way to a cafe", this::visitCafe);
+			step("new things in the inventory", this::takeNewThings);
 		}
 
 		try (TestSingleplayerContext singleplayer = save.open()) {
 			this.world = singleplayer;
-			step("everything is still there the second time", this::countThings);
+			step("the cafe is still there the second time", this::visitCafeAgain);
+			step("everything is still there the second time", this::countThingsAgain);
 		}
 
 		finish();
@@ -130,6 +154,23 @@ public class OldWorldPlaythroughTest extends Playthrough {
 			return things;
 		});
 		check(count == this.carried && count > 30, count + " things of " + this.carried + " are there");
+	}
+
+	private void countThingsAgain() {
+		countThings();
+		check(onServer(level -> ItemStack.matches(player().getInventory().getItem(0), this.pan) && player().getInventory().getItem(1).is(Katanas.KATANA)), "The pan with gold or the katana is gone");
+		check(onServer(level -> SilverHunger.left(player())) == SilverHunger.POINTS, "The silver hunger is gone");
+	}
+
+	/** In the place of two old things, because there is no room for more. */
+	private void takeNewThings() {
+		server(level -> {
+			this.pan = new ItemStack(Coffee.PAN);
+			this.pan.set(Coffee.PAN_METAL, new PanMetal(Map.of(Metal.GOLD_NUGGET, 12, Metal.FERRITE_DUST, 3)));
+			player().getInventory().setItem(0, this.pan.copy());
+			player().getInventory().setItem(1, new ItemStack(Katanas.KATANA));
+			player().addEffect(new MobEffectInstance(SilverHunger.EFFECT, 100_000));
+		});
 	}
 
 	private void lookAtInventory() {
@@ -213,5 +254,35 @@ public class OldWorldPlaythroughTest extends Playthrough {
 		context.waitTicks(60);
 		clearToasts();
 		photograph("old-world-cafe");
+		server(level -> {
+			this.cafe = player().position();
+			this.cafeBlocks = cafeBlocks(level);
+			List<UUID> baristas = baristas(level);
+			check(baristas.size() == 1, baristas.size() + " baristas work in the café");
+			this.barista = baristas.getFirst();
+		});
+	}
+
+	private void visitCafeAgain() {
+		goTo(Level.OVERWORLD, this.cafe.x, this.cafe.y, this.cafe.z);
+		clearToasts();
+		photograph("old-world-cafe-again");
+		int changed = onServer(level -> {
+			check(baristas(level).equals(List.of(this.barista)), "The barista is gone");
+			List<BlockState> blocks = cafeBlocks(level);
+			return (int) IntStream.range(0, blocks.size()).filter(i -> blocks.get(i) != this.cafeBlocks.get(i)).count();
+		});
+		System.out.println("PLAYTHROUGH measured: " + changed + " of " + this.cafeBlocks.size() + " blocks around the café are not as before");
+		check(changed <= GROWN, changed + " blocks of the café are not as before");
+	}
+
+	private List<BlockState> cafeBlocks(ServerLevel level) {
+		BlockPos middle = BlockPos.containing(this.cafe);
+		return BlockPos.betweenClosedStream(middle.offset(-CAFE_RADIUS, -4, -CAFE_RADIUS), middle.offset(CAFE_RADIUS, 24, CAFE_RADIUS)).map(level::getBlockState).toList();
+	}
+
+	private List<UUID> baristas(ServerLevel level) {
+		return level.getEntitiesOfClass(Villager.class, AABB.ofSize(this.cafe, CAFE_RADIUS * 2, 60, CAFE_RADIUS * 2), villager -> villager.getVillagerData().profession().is(Barista.PROFESSION))
+				.stream().map(Villager::getUUID).toList();
 	}
 }

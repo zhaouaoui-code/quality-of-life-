@@ -1,5 +1,8 @@
 package oldworld;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -45,6 +48,7 @@ import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -52,8 +56,12 @@ import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
+import qualityoflife.dynamite.Dynamite;
+import qualityoflife.dynamite.FilledTntBlock;
+import qualityoflife.dynamite.GunpowderFuseBlock;
 import qualityoflife.lightning.ThrownHammer;
 import qualityoflife.shroom.Shroomlord;
+import qualityoflife.shroom.SporeChestplate;
 
 /** Makes a world with the old version, and puts everything into it that the old version has. */
 final class Fill {
@@ -63,6 +71,8 @@ final class Fill {
 	static final String KNOWN = "known.nbt";
 	static final String PLACES = "places.txt";
 	static final String BORDERS = "borders.txt";
+	/** In which rows a fuse burns. */
+	static final String FUSES = "fuses.txt";
 	static final String FILLED = "filled.nbt";
 	static final int FIGHT_TICKS = 300;
 	/** In ticks. A fuse needs five for each block. */
@@ -78,6 +88,7 @@ final class Fill {
 	private final Steps steps;
 	private final Gallery gallery;
 	private final List<Land.Place> places = new ArrayList<>();
+	private final List<Integer> fuses = new ArrayList<>();
 
 	Fill(MinecraftServer server, Steps steps) {
 		this.server = server;
@@ -113,6 +124,7 @@ final class Fill {
 		this.steps.then("light the fuses", this::lightFuses);
 		this.steps.idle(BURNING_TICKS);
 		this.steps.then("stop", () -> this.server.tickRateManager().setFrozen(true));
+		this.steps.then("fuses", this::checkFuses);
 		this.steps.then("gallery", this::buildGallery);
 		this.steps.then("collectors", this::equipCollectors);
 		this.steps.then("knights", this::equipKnights);
@@ -215,6 +227,7 @@ final class Fill {
 
 			move(builder, line.offset(20, 1, 1));
 			use(builder, line.offset(20, 0, 0), item(tnt));
+			this.fuses.add(line.getZ() - ARENA.getZ());
 			line = line.offset(0, 0, 8);
 		}
 
@@ -253,16 +266,41 @@ final class Fill {
 	private void lightFuses() {
 		ServerPlayer builder = People.join(this.server, "Builder");
 
-		for (int z = 4; z < 60; z += 8) {
-			BlockPos first = ARENA.offset(68, 0, z);
-
-			if (Goods.isOurs(BuiltInRegistries.BLOCK.getKey(this.level.getBlockState(first.above()).getBlock()))) {
-				move(builder, first.offset(-1, 1, 1));
-				use(builder, first.above(), new ItemStack(Items.FLINT_AND_STEEL));
-			}
+		for (int z : this.fuses) {
+			BlockPos first = ARENA.offset(68, 1, z);
+			move(builder, first.offset(-1, 0, 1));
+			use(builder, first, new ItemStack(Items.FLINT_AND_STEEL));
 		}
 
 		People.leave(builder);
+	}
+
+	/** Each of them has to be on its way to its TNT when everything is saved. */
+	private void checkFuses() {
+		for (int z : this.fuses) {
+			long burning = BlockPos.betweenClosedStream(ARENA.offset(68, 1, z), ARENA.offset(87, 1, z)).map(this.level::getBlockState)
+					.filter(state -> state.is(Dynamite.GUNPOWDER_FUSE) && state.getValue(GunpowderFuseBlock.BURNING) > 0).count();
+			BlockState end = this.level.getBlockState(endOfFuse(z));
+			Report.check(burning > 0 && end.getBlock() instanceof FilledTntBlock, "the fuse " + z + " burns and leads to " + end.getBlock(), burning + " of its blocks burn, and it leads to " + end);
+		}
+
+		try {
+			Files.write(OldWorld.FILES.resolve(FUSES), this.fuses.stream().map(String::valueOf).toList());
+		} catch (IOException problem) {
+			throw new UncheckedIOException(problem);
+		}
+	}
+
+	static List<Integer> readFuses() {
+		try {
+			return Files.readAllLines(OldWorld.FILES.resolve(FUSES)).stream().map(Integer::valueOf).toList();
+		} catch (IOException problem) {
+			throw new UncheckedIOException(problem);
+		}
+	}
+
+	static BlockPos endOfFuse(int z) {
+		return ARENA.offset(88, 1, z);
 	}
 
 	/** The boss and one of each enemy around a player whom they can't kill. */
@@ -362,14 +400,24 @@ final class Fill {
 		}
 	}
 
-	/** One of everything in the inventories and ender chests of players who leave. */
 	private void equipCollectors() {
 		List<ItemStack> goods = allGoods();
-		int number = 0;
+		Report.measured(goods.size() + " stacks with " + equip(this.server, COLLECTOR, goods, Goods::isOurs).size() + " players");
+	}
+
+	/**
+	 * Lets players join who carry all of this in their inventories and ender chests.
+	 *
+	 * @param name what they are called, with a number behind it
+	 * @param isUsed what they have used and killed
+	 */
+	static List<ServerPlayer> equip(MinecraftServer server, String name, List<ItemStack> goods, Predicate<Identifier> isUsed) {
+		List<ServerPlayer> players = new ArrayList<>();
 		int taken = 0;
 
 		while (taken < goods.size()) {
-			ServerPlayer player = People.join(this.server, COLLECTOR + number++, this.level, Vec3.atBottomCenterOf(ARENA.offset(70 + number, 1, 50)));
+			ServerPlayer player = People.join(server, name + players.size(), server.overworld(), Vec3.atBottomCenterOf(ARENA.offset(71 + players.size(), 1, 50)));
+			players.add(player);
 			player.setGameMode(GameType.SURVIVAL);
 
 			for (int slot = 0; slot < 36 && taken < goods.size(); slot++) {
@@ -382,11 +430,11 @@ final class Fill {
 
 			// Like someone who just picked it all up.
 			player.inventoryMenu.broadcastChanges();
-			BuiltInRegistries.ITEM.keySet().stream().filter(Goods::isOurs).forEach(id -> player.awardStat(Stats.ITEM_USED.get(BuiltInRegistries.ITEM.getValue(id)), 3));
-			BuiltInRegistries.ENTITY_TYPE.keySet().stream().filter(Goods::isOurs).forEach(id -> player.awardStat(Stats.ENTITY_KILLED.get(BuiltInRegistries.ENTITY_TYPE.getValue(id)), 2));
+			BuiltInRegistries.ITEM.keySet().stream().filter(isUsed).forEach(id -> player.awardStat(Stats.ITEM_USED.get(BuiltInRegistries.ITEM.getValue(id)), 3));
+			BuiltInRegistries.ENTITY_TYPE.keySet().stream().filter(isUsed).forEach(id -> player.awardStat(Stats.ENTITY_KILLED.get(BuiltInRegistries.ENTITY_TYPE.getValue(id)), 2));
 		}
 
-		Report.measured(goods.size() + " stacks with " + number + " players");
+		return players;
 	}
 
 	/** One for each alloy, and one with the spore chestplate. All effects of the mod are on them. */
@@ -399,6 +447,9 @@ final class Fill {
 				wear(player, Goods.suit(this.server, "iron", Goods.ALLOYS.get(i)).stream().map(stack -> Goods.adorn(this.server.registryAccess(), stack)).toList());
 			} else {
 				player.setItemSlot(EquipmentSlot.CHEST, Goods.adorn(this.server.registryAccess(), item("spore_chestplate")));
+				// It has just helped, and remembers that.
+				player.setHealth(1.5F);
+				SporeChestplate.update(player);
 			}
 
 			BuiltInRegistries.MOB_EFFECT.listElements().filter(effect -> Goods.isOurs(effect.key().identifier())).forEach(effect -> player.addEffect(new MobEffectInstance(effect, 1234, 1)));
@@ -467,8 +518,13 @@ final class Fill {
 		this.server.getPlayerList().getPlayers().forEach(player -> snapshot.addPlayer(player.getScoreboardName(), player));
 		People.leaveAll(this.server);
 		addLand(this.server, this.places, snapshot);
+		CompoundTag ids = Snapshot.read(OldWorld.FILES.resolve(KNOWN)).part("ids");
+		snapshot.reportNames(ids);
+		snapshot.reportAttachments(ids.getCompoundOrEmpty(Goods.ATTACHMENTS).keySet());
+		CompoundTag progress = Progress.read(this.server);
+		Report.measured("the players have " + Progress.describe(progress));
+		snapshot.all().put(Snapshot.PROGRESS, progress);
 		snapshot.write(OldWorld.FILES.resolve(FILLED));
-		snapshot.reportNames(Snapshot.read(OldWorld.FILES.resolve(KNOWN)).part("ids"));
 	}
 
 	static void addLand(MinecraftServer server, List<Land.Place> places, Snapshot snapshot) {

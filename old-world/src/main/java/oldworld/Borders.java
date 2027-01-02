@@ -126,8 +126,9 @@ final class Borders {
 				.min(java.util.Comparator.comparingInt(start -> start.getChunkPos().getChessboardDistance(middle))).orElse(null);
 	}
 
-	/** In the old world: what would have been cut is not there at all, and what begins far enough away is whole. */
-	static void check(MinecraftServer server, List<Land.Place> places) {
+	/** In the old world: what would have been cut is not there at all, and what begins far enough away is whole. Returns where that is. */
+	static List<Land.Place> check(MinecraftServer server, List<Land.Place> places) {
+		List<Land.Place> whole = new ArrayList<>();
 		ServerLevel level = server.overworld();
 		CompoundTag scouted = Snapshot.read(OldWorld.FILES.resolve(SCOUTED)).all();
 
@@ -155,12 +156,16 @@ final class Borders {
 				Report.check(start != null, "\"" + place.name() + "\" is there, " + (DECIDED + 1) + " chunks away from old land", "it is missing, and this old land is too near: " + near);
 				Report.check(ours == 0, "\"" + place.name() + "\" has all its blocks", ours + " of them are different");
 				Report.note("\"" + place.name() + "\": " + describe(blocks) + " to a world that is only new");
+				whole.add(new Land.Place("new_" + place.name(), place.dimension(), chunks.stream().mapToInt(ChunkPos::x).min().orElseThrow(), chunks.stream().mapToInt(ChunkPos::z).min().orElseThrow(),
+						chunks.stream().mapToInt(ChunkPos::x).max().orElseThrow(), chunks.stream().mapToInt(ChunkPos::z).max().orElseThrow()));
 			} else {
 				int left = chunks.stream().mapToInt(pos -> count(level.getChunk(pos.x(), pos.z())).values().stream().mapToInt(Integer::intValue).sum()).sum();
 				Report.check(start == null, "\"" + place.name() + "\" is not there", "it begins in old land");
 				Report.note("\"" + place.name() + "\": " + chunks.stream().filter(old::contains).count() + " of its " + chunks.size() + " chunks are old, and " + left + " blocks of the mod are in them");
 			}
 		}
+
+		return whole;
 	}
 
 	private static String describe(List<Differences.Difference> blocks) {

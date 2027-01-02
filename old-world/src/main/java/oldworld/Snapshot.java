@@ -12,6 +12,7 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import net.fabricmc.fabric.api.attachment.v1.AttachmentTarget;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
@@ -32,6 +33,8 @@ record Snapshot(CompoundTag all) {
 	private static final String CHUNKS = "chunks";
 	private static final String ENTITIES = "entities";
 	private static final String PLAYERS = "players";
+	/** What players have done. Only there for those who read it. */
+	static final String PROGRESS = "progress";
 	/** What time does to a chunk, and what the game works out again. */
 	private static final List<String> IGNORED_IN_CHUNKS = List.of("LastUpdate", "InhabitedTime", SerializableChunkData.HEIGHTMAPS_TAG, SerializableChunkData.IS_LIGHT_ON_TAG);
 	private static final int SECTION = 4096;
@@ -119,6 +122,11 @@ record Snapshot(CompoundTag all) {
 			Set<String> names = new TreeSet<>(ids.getCompoundOrEmpty(registry).keySet());
 			int count = names.size();
 			others.removeAll(names);
+
+			if (registry.equals(Goods.ATTACHMENTS)) {
+				continue;
+			}
+
 			names.removeAll(saved);
 
 			if (names.size() == count) {
@@ -129,6 +137,24 @@ record Snapshot(CompoundTag all) {
 		}
 
 		Report.note("saved: nothing of " + nowhere + ", but also " + others);
+	}
+
+	/** Whether all of this is attached to somebody or something. The names alone can't tell, because an effect is called the same. */
+	void reportAttachments(Set<String> names) {
+		Set<String> attached = new TreeSet<>();
+		collectAttachments(this.all, attached);
+		Set<String> missing = new TreeSet<>(names);
+		missing.removeAll(attached);
+		Report.check(missing.isEmpty(), "everything that the mod attaches and saves is in this world: " + attached, "there is no " + missing);
+	}
+
+	private static void collectAttachments(Tag tag, Set<String> names) {
+		if (tag instanceof CompoundTag compound) {
+			compound.getCompoundOrEmpty(AttachmentTarget.NBT_ATTACHMENT_KEY).keySet().stream().filter(name -> NAME.matcher(name).matches()).forEach(names::add);
+			compound.values().forEach(value -> collectAttachments(value, names));
+		} else if (tag instanceof ListTag list) {
+			list.forEach(entry -> collectAttachments(entry, names));
+		}
 	}
 
 	private static void collectNames(Tag tag, Set<String> names) {

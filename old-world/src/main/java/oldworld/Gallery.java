@@ -22,6 +22,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.EntityReference;
+import net.minecraft.world.entity.animal.goat.Goat;
 import net.minecraft.world.entity.decoration.LeashFenceKnotEntity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
@@ -83,6 +84,11 @@ final class Gallery {
 		return pos.above();
 	}
 
+	/** A free place on the ground for whoever puts something down themselves. */
+	BlockPos ground() {
+		return square(2).below();
+	}
+
 	/** Each state of each block, and block entities with something in them. */
 	int showBlocks(Predicate<Identifier> isWanted) {
 		int count = 0;
@@ -110,9 +116,12 @@ final class Gallery {
 		}
 
 		if (id.getPath().equals("battery")) {
-			CompoundTag charge = new CompoundTag();
-			charge.putInt("charge", number * 7919 % 336001);
-			entity.loadCustomOnly(TagValueInput.create(ProblemReporter.DISCARDING, this.level.registryAccess(), charge));
+			load(entity, "{charge:" + number * 7919 % 336001 + "}");
+		} else if (id.getPath().equals("pan")) {
+			// In ticks of sun, and -1 is an empty place.
+			load(entity, "{beans:[I;0,-1,11999,36000,71999,72000,108000,-1," + number + "],clock:2900L,time:" + this.level.getGameTime() + "L}");
+		} else if (id.getPath().equals("french_press")) {
+			load(entity, "{beans:[I;" + (number % 3 + 1) + (number % 2 == 0 ? "" : ",2") + "],brewed:" + number * 7 % 200 + "}");
 		} else if (id.getPath().equals("thors_hammer")) {
 			ItemStack hammer = Goods.parse(this.level.registryAccess(), number % 2 == 0 ? "{id:'quality_of_life:thors_hammer',components:{'minecraft:damage':" + number + "}}"
 					: "{id:'quality_of_life:thors_hammer',components:{'quality_of_life:lightning_charge':{left:" + (number + 5) + ",full:1200}}}");
@@ -122,6 +131,10 @@ final class Gallery {
 		}
 
 		entity.setChanged();
+	}
+
+	private void load(BlockEntity entity, String saved) {
+		entity.loadCustomOnly(TagValueInput.create(ProblemReporter.DISCARDING, this.level.registryAccess(), Goods.parse(saved)));
 	}
 
 	/** Puts everything into chests, one after the other. */
@@ -188,18 +201,30 @@ final class Gallery {
 			hurt(add(type, pen()), victim);
 		}
 
-		for (Holder<VillagerProfession> profession : BuiltInRegistries.VILLAGER_PROFESSION.asHolderIdMap()) {
+		return types.size() * 2 + showWorkers(id -> true);
+	}
+
+	/** One villager for each kind of work, who has done it for a while. */
+	int showWorkers(Predicate<Identifier> isWanted) {
+		List<Identifier> names = BuiltInRegistries.VILLAGER_PROFESSION.keySet().stream().filter(isWanted).sorted().toList();
+
+		for (Identifier name : names) {
+			Holder<VillagerProfession> profession = BuiltInRegistries.VILLAGER_PROFESSION.get(name).orElseThrow();
 			BlockPos pen = pen();
 			Villager villager = add(EntityTypes.VILLAGER, pen);
 			villager.setVillagerData(villager.getVillagerData().withProfession(profession).withLevel(3));
 			villager.setVillagerXp(75);
-			villager.setCustomName(Component.literal("Old " + profession.unwrapKey().orElseThrow().identifier().getPath()));
+			villager.setCustomName(Component.literal("Old " + name.getPath()));
 			villager.getOffers();
 			BuiltInRegistries.POINT_OF_INTEREST_TYPE.listElements().filter(type -> profession.value().heldJobSite().test(type)).findFirst()
 					.ifPresent(type -> this.level.setBlock(pen, type.value().matchingStates().iterator().next(), Block.UPDATE_ALL));
 		}
 
-		return types.size() * 2 + BuiltInRegistries.VILLAGER_PROFESSION.size();
+		return names.size();
+	}
+
+	Goat showGoat() {
+		return add(EntityTypes.GOAT, pen());
 	}
 
 	/** A cage that nothing gets out of. */

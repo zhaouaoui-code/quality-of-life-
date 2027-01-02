@@ -9,6 +9,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.function.Predicate;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -16,31 +20,50 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
+import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BiomeTags;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
+import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.phys.Vec3;
 
 /** How long both versions take for the same work: making land, and keeping the world going. */
 final class Speed {
 	private static final String TIMES = "times.txt";
 	private static final String SITES = "sites.txt";
+	/** Two places for each kind of building or cave that only the new version has. */
+	private static final String BUILDINGS = "buildings.txt";
 	private static final int LAND_RADIUS = 9;
 	private static final int SEARCH = 6400;
 	/** Single chunks are made in a row of this length, in so many rows. */
 	private static final int ROW = 20;
 	private static final int ROWS = 5;
-	private static final int WARM_UP_TICKS = 300;
-	private static final int TICKS = 1200;
+	/** Behind the name of land in which the chunks are made one by one. */
+	private static final String WALK = "_walk";
+	/** In blocks. */
+	private static final int FAR = 4000;
+	/** As in server.properties. In all chunks that are at most so far away from a player, creatures move and plants grow. */
+	private static final int VIEW = 8;
+	/** These don't tick without the land around them. */
+	private static final int LOADED = VIEW + 2;
+	/** For so long the world goes on around each site before it is saved. Until then creatures have come. */
+	private static final int SETTLING_TICKS = 1500;
+	private static final int WARM_UP_TICKS = 200;
+	private static final int TICKS = 1000;
+	private static final int TEN = 10;
 
 	/** Where somebody stands. */
 	private record Site(String name, double x, double y, double z) {
@@ -95,42 +118,85 @@ final class Speed {
 		land(steps, level, "savanna", biome -> biome.is(BiomeTags.IS_SAVANNA));
 		land(steps, level, "plains", biome -> biome.is(Biomes.PLAINS));
 		land(steps, level, "ocean", biome -> biome.is(BiomeTags.IS_OCEAN));
+
+		// The same land is made by both versions, and only the new one puts something into it.
+		for (Site site : read(BUILDINGS)) {
+			ChunkPos middle = ChunkPos.containing(BlockPos.containing(site.x, site.y, site.z));
+
+			if (site.name.endsWith(WALK)) {
+				steps.then("walk through " + site.name, () -> oneByOne(level, site.name, middle.x() - ROW / 2, middle.z() - ROWS / 2));
+			} else {
+				steps.then("land " + site.name, () -> atOnce(level, site.name, middle));
+			}
+		}
 	}
 
 	private static void land(Steps steps, ServerLevel level, String name, Predicate<Holder<Biome>> isRight) {
 		steps.then("land " + name, () -> {
 			ChunkPos middle = ChunkPos.containing(find(level, isRight));
-			Land.Place place = Land.Place.around(name, "overworld", middle, LAND_RADIUS);
-			long date = System.currentTimeMillis();
-			long start = System.nanoTime();
-			Land.hold(level, place.chunks());
-			write("land", name, (System.nanoTime() - start) / 1.0E6);
-			writeSpan(name, date);
-			Land.release(level, place.chunks());
-			double[] times = new double[ROW * ROWS];
-			long began = System.nanoTime();
-			date = System.currentTimeMillis();
-
-			// As if somebody walked there: one chunk after the other.
-			for (int i = 0; i < times.length; i++) {
-				long before = System.nanoTime();
-				level.getChunk(place.maxX() + 14 + i % ROW, middle.z() - ROWS / 2 + i / ROW);
-				times[i] = (System.nanoTime() - before) / 1.0E6;
-			}
-
-			write("one_by_one", name, (System.nanoTime() - began) / 1.0E6);
-			writeSpan(name + "_one_by_one", date);
-			Arrays.sort(times);
-			write("slowest_chunk", name, times[times.length - 1]);
-			write("tenth_slowest_chunk", name, times[times.length - 10]);
+			atOnce(level, name, middle);
+			oneByOne(level, name + WALK, middle.x() + LAND_RADIUS + 14, middle.z() - ROWS / 2);
 		});
 	}
 
-	/** Where the new version has something new, and the same kinds of land as above. Both versions then stand at the same places. */
+	private static void atOnce(ServerLevel level, String name, ChunkPos middle) {
+		Land.Place place = Land.Place.around(name, "overworld", middle, LAND_RADIUS);
+		long date = System.currentTimeMillis();
+		long start = System.nanoTime();
+		Land.hold(level, place.chunks());
+		write("land", name, (System.nanoTime() - start) / 1.0E6);
+		writeSpan(name, date);
+		reportLand(level, place);
+		Land.release(level, place.chunks());
+	}
+
+	/** As if somebody walked there: one chunk after the other. */
+	private static void oneByOne(ServerLevel level, String name, int minX, int minZ) {
+		double[] times = new double[ROW * ROWS];
+		long date = System.currentTimeMillis();
+
+		for (int i = 0; i < times.length; i++) {
+			long before = System.nanoTime();
+			level.getChunk(minX + i % ROW, minZ + i / ROW);
+			times[i] = (System.nanoTime() - before) / 1.0E6;
+		}
+
+		write("one_by_one", name, Arrays.stream(times).sum());
+		writeSpan(name, date);
+		Arrays.sort(times);
+		write("slowest_chunk", name, times[times.length - 1]);
+		write("tenth_slowest_chunk", name, times[times.length - 10]);
+		reportLand(level, new Land.Place(name, "overworld", minX, minZ, minX + ROW - 1, minZ + ROWS - 1));
+	}
+
+	/** Which buildings and caves of the mod reach into the land that was measured, and what of them is there. */
+	private static void reportLand(ServerLevel level, Land.Place place) {
+		Registry<Structure> structures = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
+		Map<String, Set<Long>> starts = new TreeMap<>();
+		Map<String, Integer> blocks = new TreeMap<>();
+
+		for (ChunkPos pos : place.chunks()) {
+			LevelChunk chunk = level.getChunk(pos.x(), pos.z());
+			chunk.getAllReferences().forEach((structure, chunks) -> {
+				if (Goods.isOurs(structures.getKey(structure))) {
+					starts.computeIfAbsent(structures.getKey(structure).getPath(), name -> new TreeSet<>()).addAll(chunks);
+				}
+			});
+			Borders.count(chunk).forEach((block, count) -> blocks.merge(block, count, Integer::sum));
+		}
+
+		Map<String, Integer> counts = new TreeMap<>();
+		starts.forEach((name, chunks) -> counts.put(name, chunks.size()));
+		Report.note("in the measured land \"" + place.name() + "\" (" + place.chunks().size() + " chunks) with version " + version() + ": " + counts + ", blocks of the mod: " + blocks);
+	}
+
+	/** Where somebody may live, and where the new version has something new. Both versions then stand at the same places. */
 	static void findSites(MinecraftServer server, Steps steps) {
 		ServerLevel level = server.overworld();
 		steps.then("sites", () -> {
 			List<Site> sites = new ArrayList<>();
+			List<Site> buildings = new ArrayList<>();
+			sites.add(site(level, "village", level.findNearestMapStructure(HolderSet.direct(server.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(BuiltinStructures.VILLAGE_PLAINS)), BlockPos.ZERO, 100, false)));
 			sites.add(site(level, "plains", find(level, biome -> biome.is(Biomes.PLAINS))));
 			sites.add(site(level, "ocean", find(level, biome -> biome.is(BiomeTags.IS_OCEAN))));
 			sites.add(site(level, "jungle", find(level, biome -> biome.is(BiomeTags.IS_JUNGLE))));
@@ -139,21 +205,40 @@ final class Speed {
 			sites.add(new Site("deep_cave", 8.5, -40.0, 8.5));
 
 			server.registryAccess().lookupOrThrow(Registries.STRUCTURE).listElements().filter(structure -> Goods.isOurs(structure.key().identifier())).forEach(structure -> {
-				BlockPos pos = level.findNearestMapStructure(HolderSet.direct(structure), BlockPos.ZERO, 100, false);
-				StructureStart start = pos == null ? null : Borders.startAround(level, pos, structure.value());
+				String name = structure.key().identifier().getPath();
+				BlockPos middle = findMiddle(level, structure, BlockPos.ZERO);
+				sites.add(new Site(name, middle.getX() + 0.5, middle.getY(), middle.getZ() + 0.5));
 
-				if (start != null) {
-					BlockPos middle = start.getBoundingBox().getCenter();
-					sites.add(new Site(structure.key().identifier().getPath(), middle.getX() + 0.5, middle.getY(), middle.getZ() + 0.5));
+				if (!name.equals("mushroom_hut")) {
+					BlockPos other = findMiddle(level, structure, middle.offset(FAR, 0, FAR));
+					buildings.add(new Site(name, middle.getX(), middle.getY(), middle.getZ()));
+					buildings.add(new Site(name + WALK, other.getX(), other.getY(), other.getZ()));
+					Report.check(other.distManhattan(middle) > FAR / 2, "there are two places for " + name, "both are at " + middle);
 				}
 			});
-
-			try {
-				Files.write(OldWorld.FILES.resolve(SITES), sites.stream().map(Site::toString).toList());
-			} catch (IOException problem) {
-				throw new UncheckedIOException(problem);
-			}
+			write(SITES, sites);
+			write(BUILDINGS, buildings);
 		});
+	}
+
+	private static BlockPos findMiddle(ServerLevel level, Holder<Structure> structure, BlockPos around) {
+		return Borders.startAround(level, level.findNearestMapStructure(HolderSet.direct(structure), around, 100, false), structure.value()).getBoundingBox().getCenter();
+	}
+
+	private static List<Site> read(String file) {
+		try {
+			return Files.readAllLines(OldWorld.FILES.resolve(file)).stream().map(Site::parse).toList();
+		} catch (IOException problem) {
+			throw new UncheckedIOException(problem);
+		}
+	}
+
+	private static void write(String file, List<Site> sites) {
+		try {
+			Files.write(OldWorld.FILES.resolve(file), sites.stream().map(Site::toString).toList());
+		} catch (IOException problem) {
+			throw new UncheckedIOException(problem);
+		}
 	}
 
 	private static Site site(ServerLevel level, String name, BlockPos pos) {
@@ -161,33 +246,44 @@ final class Speed {
 		return new Site(name, pos.getX() + 0.5, level.getHeight(Heightmap.Types.MOTION_BLOCKING, pos.getX(), pos.getZ()) + 1.0, pos.getZ() + 0.5);
 	}
 
+	/** Makes the land around all sites and lets creatures come. It is saved like that, so that what is measured later begins with the same land and the same creatures. */
+	static void settle(MinecraftServer server, Steps steps) {
+		for (Site site : read(SITES)) {
+			stay(server, steps, site.name, List.of(site), () -> sprint(steps, server, SETTLING_TICKS, 0));
+		}
+	}
+
 	/** One player at a time at each site, and then ten at once. */
 	static void ticks(MinecraftServer server, Steps steps) {
-		List<Site> sites;
-
-		try {
-			sites = Files.readAllLines(OldWorld.FILES.resolve(SITES)).stream().map(Site::parse).toList();
-		} catch (IOException problem) {
-			throw new UncheckedIOException(problem);
-		}
-
+		List<Site> sites = read(SITES);
 		TickTimes times = new TickTimes();
+		// The first one is always slow.
+		stay(server, steps, "warm up", List.of(sites.getFirst()), () -> sprint(steps, server, TICKS, 0));
 
 		for (Site site : sites) {
-			steps.then("go to " + site.name, () -> join(server, "Idler", site));
-			measure(steps, server, times, site.name);
-			steps.then("leave", () -> People.leaveAll(server));
+			stay(server, steps, site.name, List.of(site), () -> measure(steps, server, times, site.name));
 		}
 
-		steps.then("ten players", () -> {
-			for (int i = 0; i < 10; i++) {
-				join(server, "Idler" + i, sites.get(i % sites.size()));
-			}
+		stay(server, steps, "ten players", sites.subList(0, TEN), () -> measure(steps, server, times, "ten_players"));
+	}
+
+	/** Somebody comes to each of these sites, and leaves when everything is done. It only begins when all the land around them is there and moves, or whoever makes it more slowly would have less to do. */
+	private static void stay(MinecraftServer server, Steps steps, String name, List<Site> sites, Runnable addSteps) {
+		ServerLevel level = server.overworld();
+		steps.then("go to " + name, () -> {
+			sites.forEach(site -> Land.hold(level, around(site, LOADED)));
+			sites.forEach(site -> join(server, "Idler" + sites.indexOf(site), site));
 		});
-		measure(steps, server, times, "ten_players");
-		steps.then("leave", () -> People.leaveAll(server));
-		steps.idle(100);
-		measure(steps, server, times, "nobody");
+		steps.until("all land around " + name + " moves", 400, () -> sites.stream().allMatch(site -> around(site, VIEW).stream().allMatch(level::areEntitiesActuallyLoadedAndTicking)));
+		addSteps.run();
+		steps.then("leave " + name, () -> {
+			People.leaveAll(server);
+			sites.forEach(site -> Land.release(level, around(site, LOADED)));
+		});
+	}
+
+	private static Set<ChunkPos> around(Site site, int radius) {
+		return Land.Place.around(site.name, "overworld", ChunkPos.containing(BlockPos.containing(site.x, site.y, site.z)), radius).chunks();
 	}
 
 	private static void join(MinecraftServer server, String name, Site site) {
@@ -196,13 +292,21 @@ final class Speed {
 		player.setNoGravity(true);
 	}
 
-	/** The server goes as fast as it can meanwhile, which doesn't change how long one tick takes. */
+	/** Waits for some ticks. In these and the next ones the server goes as fast as it can, which doesn't change how long one tick takes. */
+	private static void sprint(Steps steps, MinecraftServer server, int ticks, int next) {
+		steps.then("sprint", () -> server.tickRateManager().requestGameToSprint(ticks + next + 20));
+		steps.idle(ticks);
+	}
+
 	private static void measure(Steps steps, MinecraftServer server, TickTimes times, String name) {
-		steps.then("sprint", () -> server.tickRateManager().requestGameToSprint(WARM_UP_TICKS + TICKS + 20));
-		steps.idle(WARM_UP_TICKS);
-		steps.then("begin", times::begin);
+		sprint(steps, server, WARM_UP_TICKS, TICKS);
 		long[] date = new long[1];
-		steps.then("date", () -> date[0] = System.currentTimeMillis());
+		int[] creatures = new int[1];
+		steps.then("begin", () -> {
+			times.begin();
+			date[0] = System.currentTimeMillis();
+			creatures[0] = countCreatures(server);
+		});
 		steps.idle(TICKS);
 		steps.then("end", () -> {
 			double[] sorted = times.end();
@@ -210,7 +314,26 @@ final class Speed {
 			write("tick_average", name, Arrays.stream(sorted).average().orElseThrow());
 			write("tick_95_percent", name, sorted[sorted.length * 95 / 100]);
 			write("tick_slowest", name, sorted[sorted.length - 1]);
+			// That both had the same to do.
+			write("with_moving_chunks", name, countMoving(server));
+			write("with_loaded_chunks", name, server.overworld().getChunkSource().getLoadedChunksCount());
+			write("with_creatures", name, (creatures[0] + countCreatures(server)) / 2.0);
 		});
+	}
+
+	private static int countCreatures(MinecraftServer server) {
+		int count = 0;
+
+		for (Entity entity : server.overworld().getAllEntities()) {
+			count += entity instanceof LivingEntity && !(entity instanceof Player) ? 1 : 0;
+		}
+
+		return count;
+	}
+
+	private static long countMoving(MinecraftServer server) {
+		return server.getPlayerList().getPlayers().stream().flatMap(player -> Land.Place.around("", "overworld", player.chunkPosition(), VIEW).chunks().stream()).distinct()
+				.filter(server.overworld()::areEntitiesActuallyLoadedAndTicking).count();
 	}
 
 	private static final class TickTimes {

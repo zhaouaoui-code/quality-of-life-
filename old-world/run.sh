@@ -3,11 +3,17 @@
 #
 #   old-world/run.sh worlds <jar of the old version> <jar of the new one> [<jar of another mod>]
 #   old-world/run.sh client <jar of the old version> <jar of the new one>
-#   old-world/run.sh speed <jar of the old version> <jar of the new one>
+#   old-world/run.sh new_land <jar of the old version> <jar of the new one>
+#   old-world/run.sh ticks <jar of the old version> <jar of the new one>
 #
-# The first two need about ten minutes, the last one half an hour. "speed" prints the middle one of several rounds for each version, all
-# rounds in brackets, and in what parts of the mod the time goes. "without_colories" is the new version without them, so how much faster
-# that is shows what they cost.
+# The first two need about ten minutes, the others half an hour or more. They print the middle one of several rounds for each version, all
+# rounds in brackets, and in what parts of the mod the time goes.
+#
+# "new_land" makes the same land with both versions, also around the places where only the new one puts a building or a cave, all at once
+# and then chunk by chunk ("_walk"). "without_colories" is the new version without them, so how much faster that is shows what they cost.
+#
+# "ticks" opens land that is already there, with the creatures that already live in it. "in_its_own_land" stands at the same places
+# of a world that the new version made, so there the new buildings are.
 #
 # Of what the server says, only the lines of the small mod "old-world" and problems are printed.
 set -uo pipefail
@@ -131,7 +137,7 @@ client() {
 	done
 }
 
-speed() {
+new_land() {
 	serve sites sites "$NEW" fresh
 	rm -rf "$WORK/fresh"
 
@@ -142,15 +148,6 @@ speed() {
 			[ $version = new ] && jar=$NEW
 			serve "land-$version-$round" land "$jar" "land-$version-$round"
 			rm -rf "$WORK/land-$version-$round"
-		done
-	done
-
-	for round in 1 2 3; do
-		for version in $([ $((round % 2)) = 1 ] && echo old new || echo new old); do
-			local jar=$OLD
-			[ $version = new ] && jar=$NEW
-			serve "ticks-$version-$round" ticks "$jar" "ticks-$version-$round"
-			rm -rf "$WORK/ticks-$version-$round"
 		done
 	done
 
@@ -169,15 +166,36 @@ speed() {
 
 	echo "== The new version without one thing"
 	java "$HERE/Times.java" "$FILES/times.txt"
+	watch land land-watched
+}
 
-	# Watching it makes everything slower, so these times don't count.
-	local watched=(-XX:FlightRecorderOptions=stackdepth=256 "-XX:StartFlightRecording=filename=$WORK/watched.jfr,settings=profile,dumponexit=true")
+ticks() {
+	serve sites sites "$NEW" fresh
+	rm -rf "$WORK/fresh"
+	serve settle-old settle "$OLD" settled-old
+	serve settle-new settle "$NEW" settled-new
 
-	for part in land ticks; do
-		rm -f "$FILES/spans.txt"
-		serve "$part-watched" $part "$NEW" "$part-watched" "${watched[@]}"
-		java "$HERE/Samples.java" "$WORK/watched.jfr" "$FILES/spans.txt"
+	for round in 1 2 3; do
+		for turn in $([ $((round % 2)) = 1 ] && echo old new own || echo own new old); do
+			local jar=$NEW world=settled-old name=()
+			[ $turn = old ] && jar=$OLD
+			[ $turn = own ] && world=settled-new && name=("-Doldworld.name=in_its_own_land")
+			cp -r "$WORK/$world" "$WORK/ticks"
+			serve "ticks-$turn-$round" ticks "$jar" ticks "${name[@]}"
+			rm -rf "$WORK/ticks"
+		done
 	done
+
+	echo "== Both versions"
+	java "$HERE/Times.java" "$FILES/times.txt"
+	watch ticks settled-new
+}
+
+# watch <part> <world>: in what parts of the mod the time goes. Watching it makes everything slower, so these times don't count.
+watch() {
+	rm -f "$FILES/spans.txt"
+	serve "$1-watched" $1 "$NEW" "$2" -XX:FlightRecorderOptions=stackdepth=256 "-XX:StartFlightRecording=filename=$WORK/watched.jfr,settings=profile,dumponexit=true"
+	java "$HERE/Samples.java" "$WORK/watched.jfr" "$FILES/spans.txt"
 }
 
 # without <name of a structure set> <new world>: a data pack that takes it away.

@@ -1,13 +1,17 @@
 package oldworld;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.fabricmc.fabric.impl.attachment.AttachmentRegistryImpl;
 import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponents;
@@ -42,6 +46,9 @@ final class Goods {
 	static final List<String> ALLOYS = List.of("swift", "fireproof", "leaping", "aether", "sea");
 	static final List<String> ARMOR = List.of("helmet", "chestplate", "leggings", "boots");
 
+	/** Among the ids, although no registry knows them. */
+	static final String ATTACHMENTS = "attachments that are saved";
+
 	/** Those that only differ in what is saved with them. */
 	private static final List<String> SPECIAL = List.of(
 			"{id:'quality_of_life:thors_hammer',components:{'quality_of_life:lightning_charge':{left:1200,full:2400}}}",
@@ -56,6 +63,11 @@ final class Goods {
 			"{id:'minecraft:bundle',components:{'minecraft:bundle_contents':[{id:'quality_of_life:obsidian_shuriken',count:7},{id:'quality_of_life:sulfur_powder',count:5}]}}",
 			"{id:'minecraft:shulker_box',components:{'minecraft:container':[{slot:0,item:{id:'quality_of_life:thors_hammer'}},{slot:3,item:{id:'quality_of_life:dynamite',count:16}}]}}",
 			"{id:'minecraft:iron_sword',components:{'minecraft:custom_name':'Not of the mod'}}");
+	/** The same for what only the new version has. */
+	private static final List<String> NEW_SPECIAL = List.of(
+			"{id:'quality_of_life:pan',components:{'quality_of_life:pan_metal':{gold_ingot:1,gold_nugget:12}}}",
+			"{id:'quality_of_life:pan',components:{'quality_of_life:pan_metal':{iron_ingot:2,iron_nugget:64,ferrite_dust:31}}}",
+			"{id:'minecraft:bundle',components:{'minecraft:bundle_contents':[{id:'quality_of_life:coffee_berries',count:7},{id:'quality_of_life:corn',count:5}]}}");
 
 	private Goods() {
 	}
@@ -104,6 +116,10 @@ final class Goods {
 
 	static List<ItemStack> special(RegistryAccess registries) {
 		return SPECIAL.stream().map(text -> parse(registries, text)).toList();
+	}
+
+	static List<ItemStack> newSpecial(RegistryAccess registries) {
+		return NEW_SPECIAL.stream().map(text -> parse(registries, text)).toList();
 	}
 
 	private static void add(List<ItemStack> all, Set<String> seen, RegistryAccess registries, List<ItemStack> stacks) {
@@ -164,6 +180,18 @@ final class Goods {
 		return BuiltInRegistries.DATA_COMPONENT_TYPE.getValue(Identifier.fromNamespaceAndPath(MOD, name));
 	}
 
+	/** The interface of Fabric doesn't list them. */
+	@SuppressWarnings("unchecked")
+	private static List<AttachmentType<?>> savedAttachments() {
+		try {
+			Field all = Stream.of(AttachmentRegistryImpl.class.getDeclaredFields()).filter(field -> field.getType() == Map.class).findFirst().orElseThrow();
+			all.setAccessible(true);
+			return ((Map<Identifier, AttachmentType<?>>) all.get(null)).values().stream().filter(type -> isOurs(type.identifier()) && type.isPersistent()).toList();
+		} catch (IllegalAccessException problem) {
+			throw new IllegalStateException(problem);
+		}
+	}
+
 	static ItemStack parse(RegistryAccess registries, String text) {
 		return ItemStack.CODEC.parse(RegistryOps.create(NbtOps.INSTANCE, registries), parse(text)).getOrThrow();
 	}
@@ -202,6 +230,9 @@ final class Goods {
 			}
 		});
 
+		CompoundTag attachments = new CompoundTag();
+		savedAttachments().forEach(type -> attachments.putBoolean(type.identifier().toString(), true));
+		ids.put(ATTACHMENTS, attachments);
 		CompoundTag items = new CompoundTag();
 		BuiltInRegistries.ITEM.keySet().forEach(id -> items.put(id.toString(), net.minecraft.core.component.DataComponentMap.CODEC
 				.encodeStart(ops, BuiltInRegistries.ITEM.getValue(id).components()).resultOrPartial().orElseGet(CompoundTag::new)));

@@ -23,7 +23,7 @@ public final class OldWorld implements DedicatedServerModInitializer {
 			Steps steps = new Steps(server);
 
 			// Before anything moves, so that what is compared is really what was saved.
-			if (!part.equals("ticks")) {
+			if (!part.equals("settle") && !part.equals("ticks")) {
 				server.tickRateManager().setFrozen(true);
 			}
 
@@ -35,6 +35,7 @@ public final class OldWorld implements DedicatedServerModInitializer {
 				case "back" -> Again.goBack(server, steps);
 				case "sites" -> Speed.findSites(server, steps);
 				case "land" -> Speed.land(server, steps);
+				case "settle" -> Speed.settle(server, steps);
 				case "ticks" -> Speed.ticks(server, steps);
 				default -> throw new IllegalArgumentException("There is no part \"" + part + "\"");
 			}

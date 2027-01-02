@@ -8,9 +8,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
 import java.util.stream.Collectors;
 
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 
 /** Opens the world once more after the new version has saved it, with the new version or by mistake with the old one. */
@@ -33,10 +34,14 @@ final class Again {
 				Fill.addLand(server, Land.read(OldWorld.FILES.resolve(Opening.NEW_PLACES)), now);
 				return left.compareEntities(now);
 			}
-			default -> {
+			case "players" -> {
 				left.part("players").keySet().forEach(name -> now.addPlayer(name, People.join(server, name)));
 				People.leaveAll(server);
 				return left.comparePlayers(now);
+			}
+			// Everybody has just been there, so it was read and saved once more.
+			default -> {
+				return Progress.findLost(left.part(Snapshot.PROGRESS), Progress.read(server));
 			}
 		}
 	}
@@ -52,7 +57,7 @@ final class Again {
 		}
 	}
 
-	private static final List<String> PARTS = List.of("land", "creatures", "players");
+	private static final List<String> PARTS = List.of("land", "creatures", "players", "statistics and advancements");
 
 	static void start(MinecraftServer server, Steps steps) {
 		PARTS.forEach(part -> steps.then(part, () -> {
@@ -66,13 +71,14 @@ final class Again {
 
 	/** Nobody promises that this works. It only shows what someone would lose. */
 	static void goBack(MinecraftServer server, Steps steps) {
+		Set<String> known = known(server);
 		PARTS.forEach(part -> steps.then(part, () -> {
 			List<Differences.Difference> others = new ArrayList<>();
 			Set<String> lost = new TreeSet<>();
 			int count = 0;
 
 			for (Differences.Difference difference : open(server, part)) {
-				Set<String> unknown = unknown(difference.before());
+				Set<String> unknown = unknown(difference, known);
 
 				if (unknown.isEmpty()) {
 					others.add(difference);
@@ -82,23 +88,30 @@ final class Again {
 				}
 			}
 
-			Report.measured(part + " when the old version opens it: " + count + " things are lost because it doesn't know them, of " + lost.size() + " kinds");
+			Report.measured(part + " when the old version opens it: " + count + " things are lost because it doesn't know them, of " + lost.size() + " kinds: " + lost);
 			Report.differences(part + ", everything else", others, false);
 		}));
 		steps.then("go", () -> server.tickRateManager().setFrozen(false));
 		steps.idle(200);
 	}
 
-	/** The names in it that no block, item or creature of this version has. */
-	private static Set<String> unknown(String text) {
+	/** Everything that has a name in this version. */
+	private static Set<String> known(MinecraftServer server) {
+		CompoundTag all = Goods.describe(server);
+		Set<String> known = new TreeSet<>(all.getCompoundOrEmpty("recipes").keySet());
+		known.addAll(all.getCompoundOrEmpty("advancements").keySet());
+		all.getCompoundOrEmpty("ids").values().forEach(names -> known.addAll(((CompoundTag) names).keySet()));
+		return known;
+	}
+
+	/** The names in it that this version doesn't know. */
+	private static Set<String> unknown(Differences.Difference difference, Set<String> known) {
 		Set<String> unknown = new TreeSet<>();
-		java.util.regex.Matcher names = Snapshot.NAME.matcher(text);
+		Matcher names = Snapshot.NAME.matcher(difference.kind().replaceAll("\\.(criteria|done).*", "") + " " + difference.before());
 
 		while (names.find()) {
-			net.minecraft.resources.Identifier id = net.minecraft.resources.Identifier.parse(names.group());
-
-			if (!BuiltInRegistries.BLOCK.containsKey(id) && !BuiltInRegistries.ITEM.containsKey(id) && !BuiltInRegistries.ENTITY_TYPE.containsKey(id) && !BuiltInRegistries.DATA_COMPONENT_TYPE.containsKey(id)) {
-				unknown.add(id.toString());
+			if (!known.contains(names.group())) {
+				unknown.add(names.group());
 			}
 		}
 
