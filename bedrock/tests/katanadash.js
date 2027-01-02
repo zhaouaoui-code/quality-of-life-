@@ -1816,6 +1816,7 @@ test("taken somewhere else in the middle of a dash", async (t) => {
         const husk = still(t, "husk", x, z), path = [];
         shown.length = 0;
         let taken = -1, place = { x: 0, y: 0, z: 0 };
+        if (y) husk.addEffect("slow_falling", 200);
         if (take === pearl) {
             player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: -90, y: 0 } });
             player.useItem(new ItemStack("minecraft:ender_pearl"));

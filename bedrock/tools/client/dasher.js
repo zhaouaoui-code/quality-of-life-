@@ -9,8 +9,9 @@ const idOf = (what) => require("crypto").createHash("md5").update(`${name} ${wha
 const client = createClient({ host: "127.0.0.1", port: 19132, username: name, offline: true, version: "1.26.70", skipPing: true, skinData: { SelfSignedId: idOf("self"), DeviceId: idOf("device"), ClientRandomId: name.length * 4242 + name.charCodeAt(0) }, conLog: (...a) => say(...a) });
 client.on("error", (e) => say("error", String(e.message ?? e).slice(0, 300)));
 const last = [];
-client.on("packet", (des) => { last.push(des?.data?.name); if (last.length > 25) last.shift(); });
-client.on("disconnect", (p) => say("sent away", p, "after", last.join(" "), "at", position));
+client.on("packet", (des) => { last.push(des?.data?.name); if (last.length > 120) last.shift(); });
+client.on("disconnect", (p) => say("sent away", p, "after", last.join(" "), "at", position, "heard", heard.slice(-20).join(", ")));
+client.on("move_player", (p) => { if (mine(p.runtime_id) && Math.hypot(p.position.x - position.x, p.position.z - position.z) > 30) say("is moved far", p.position, "at", now()); });
 client.on("close", () => { say("closed"); process.exit(0); });
 client.enableEncryption = () => {};
 client.on("play_status", (p) => { if (p.status === "login_success" && client.status < 3) client.status = 3; });
@@ -33,12 +34,14 @@ client.on("client_start_item_cooldown", (p) => hear(`cooldown ${p.category.repla
 client.on("spawn_particle_effect", (p) => { if (/dash_cut/.test(p.particle_name)) hear("sees a cut"); });
 client.on("play_sound", (p) => { if (/spear|katana/.test(p.name)) hear(`hears ${p.name.split(".").pop()}`); });
 client.on("change_dimension", (p) => {
-    hear(`goes to dimension ${p.dimension} at ${JSON.stringify(p.position)}`);
+    say("goes to dimension", p, "from", position);
+    hear(`goes to dimension ${p.dimension}`);
     position = { ...p.position };
     speed = { ...none };
     floor = position.y;
     travels = true;
     setTimeout(() => {
+        say("has loaded it");
         client.write("player_action", { runtime_entity_id: client.entityId, action: "dimension_change_ack", position: none, result_position: none, face: 0 });
         loaded(p.loading_screen_id);
         travels = false;
@@ -46,6 +49,7 @@ client.on("change_dimension", (p) => {
 });
 client.on("respawn", (p) => {
     hear(`respawn ${p.state}`);
+    say("respawn", p, dead);
     if (p.state !== 1 || !dead) return;
     dead = false;
     position = { ...p.position };
