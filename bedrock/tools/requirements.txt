@@ -1,0 +1,3 @@
+# The pictures are drawn with these. Other versions write other files, and some draw a few pixels differently.
+pillow==13.0.0
+numpy==2.6.0

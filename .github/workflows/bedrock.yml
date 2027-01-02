@@ -44,7 +44,7 @@ jobs:
       - name: build
         env:
           AREA: ${{ matrix.area }}
-        run: pip install --quiet pillow numpy && python3 bedrock/tools/build.py --whole --tests "${AREA%% *}"
+        run: pip install --quiet -r bedrock/tools/requirements.txt && python3 bedrock/tools/build.py --whole --tests "${AREA%% *}"
       - name: test
         run: python3 bedrock/tools/server.py "$RUNNER_TEMP/server" tests
 
@@ -58,6 +58,6 @@ jobs:
       - name: get the server
         run: bash bedrock/tools/get_server.sh "$RUNNER_TEMP/server"
       - name: build
-        run: pip install --quiet pillow numpy && python3 bedrock/tools/build.py && sha256sum bedrock/build/*.mcaddon
+        run: pip install --quiet -r bedrock/tools/requirements.txt && python3 bedrock/tools/build.py && sha256sum bedrock/build/*.mcaddon
       - name: start it in a world without experiments
         run: python3 bedrock/tools/server.py "$RUNNER_TEMP/server" plain
