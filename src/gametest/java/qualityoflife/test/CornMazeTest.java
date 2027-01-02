@@ -27,6 +27,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.tags.StructureTags;
@@ -44,6 +45,7 @@ import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
@@ -478,43 +480,44 @@ public class CornMazeTest {
 		}).thenSucceed();
 	}
 
-	// TRIAL
-	@GameTest(maxTicks = 4000, environment = QualityOfLifeTests.DAY)
-	public void trialWhoGetsStuck(GameTestHelper helper) {
+	/** The arms of the scarecrow leave less room than a golem needs, so in many mazes it can't walk out of the middle. While somebody is there to see it, it waits. */
+	@GameTest(maxTicks = 3300, environment = QualityOfLifeTests.DAY)
+	public void golemsGetOutOfTheMiddle(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
-		List<CornMazePiece> mazes = new ArrayList<>();
-		Map<Mob, CornMazePiece> home = new LinkedHashMap<>();
+		Map<IronGolem, CornMazePiece> golems = new LinkedHashMap<>();
 
-		for (int i = 0; i < 20; i++) {
+		for (int i = 0; i < 12; i++) {
 			BlockPos ground = Structures.surface(level, 61000 + 160 * i, 61005);
-			CornMazePiece maze = build(level, ground, Direction.from2DDataValue(i), i < 12 ? 7L : i, new byte[SIZE * SIZE], List.of());
-			mazes.add(maze);
+			CornMazePiece maze = build(level, ground, Direction.from2DDataValue(i), 8L + i, new byte[SIZE * SIZE], List.of());
 			ChunkPos.rangeClosed(ChunkPos.containing(ground), 2).forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), true));
-			home.put(put(level, EntityTypes.VILLAGER, maze.at(Mazes.HALF + 1, Mazes.HALF + 1).above()), maze);
-			home.put(put(level, EntityTypes.VILLAGER, maze.at(Mazes.HALF - 1, Mazes.HALF + 1).above()), maze);
-			home.put(put(level, EntityTypes.VILLAGER, maze.at(Mazes.HALF + 1, Mazes.HALF - 1).above()), maze);
-			home.put(put(level, EntityTypes.IRON_GOLEM, maze.at(Mazes.HALF, Mazes.HALF + 1).above()), maze);
-			home.put(put(level, EntityTypes.CAT, maze.at(Mazes.HALF - 1, Mazes.HALF - 1).above()), maze);
+			golems.put(put(level, EntityTypes.IRON_GOLEM, maze.at(Mazes.HALF, Mazes.HALF + (i % 2 == 0 ? 1 : -1)).above()), maze);
 		}
 
+		List<IronGolem> all = List.copyOf(golems.keySet());
+		List<CornMazePiece> mazes = List.copyOf(golems.values());
+		// In this one it can't walk out.
+		Map.Entry<IronGolem, CornMazePiece> watched = List.copyOf(golems.entrySet()).get(10);
+		ServerPlayer player = AngryMushlingTest.player(helper, Vec3.ZERO);
+		player.setGameMode(GameType.CREATIVE);
+		player.snapTo(Vec3.atBottomCenterOf(watched.getValue().at(Mazes.HALF + 2, Mazes.HALF).above()));
+		int[] last = {0};
 		helper.onEachTick(() -> {
-			long tick = helper.getTick();
-			home.entrySet().removeIf(entry -> !Mazes.corn(entry.getValue()).isInside(entry.getKey().blockPosition()));
+			if (golems.entrySet().removeIf(entry -> !Mazes.corn(entry.getValue()).isInside(entry.getKey().blockPosition()))) {
+				last[0] = (int) helper.getTick();
+			}
 
-			if (tick == 300 || tick == 1000 || tick >= 2200 && tick <= 2230 && tick % 5 == 0 || tick == 3000 || tick == 3900) {
-				home.forEach((mob, maze) -> {
-					Vec3 at = mob.position().subtract(Vec3.atBottomCenterOf(maze.middle()));
-					net.minecraft.world.level.pathfinder.Path path = mob.getNavigation().getPath();
-					System.out.println(String.format("TRIAL %d %s %s in %d at %.2f %.2f %.2f moves %s path %s target %s walks %s", tick, mob.getType().toShortString(), mob.getId(), mazes.indexOf(maze), at.x, at.y, at.z, mob.getDeltaMovement(),
-							path == null ? null : path.getNextNodeIndex() + "/" + path.getNodeCount() + " to " + path.getTarget().subtract(maze.middle()).toShortString() + (path.canReach() ? "" : " not reached") + (path.isDone() ? " done" : ""),
-							mob.getTarget(), mob instanceof Villager villager ? villager.getBrain().getMemory(MemoryModuleType.WALK_TARGET).map(target -> target.getTarget().currentBlockPosition().subtract(maze.middle()).toShortString()) + " cant " + villager.getBrain().getMemory(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE) + " home " + villager.getBrain().getMemory(MemoryModuleType.HOME) + " job " + villager.getBrain().getMemory(MemoryModuleType.POTENTIAL_JOB_SITE) + villager.getBrain().getMemory(MemoryModuleType.JOB_SITE) : null));
-				});
+			if (helper.getTick() == 1000) {
+				double way = watched.getKey().position().distanceTo(Vec3.atBottomCenterOf(watched.getValue().middle().above()));
+				player.discard();
+				helper.assertTrue(way < 4.5, "Somebody saw a golem that was brought on, now it is " + way + " blocks from the middle");
 			}
 		});
-		helper.runAfterDelay(3950, () -> {
-			System.out.println("TRIAL left " + home.size() + " in " + Set.copyOf(home.values()).size() + " mazes of " + mazes.size());
-			home.keySet().forEach(Mob::discard);
+		helper.runAfterDelay(3200, () -> {
+			System.out.println("CORN the last of 12 golems was out of its maze after " + last[0] + " ticks, and " + golems.size() + " are in there");
+			List<String> left = golems.entrySet().stream().map(entry -> "seed " + (8 + mazes.indexOf(entry.getValue())) + " at " + entry.getKey().position().subtract(Vec3.atBottomCenterOf(entry.getValue().middle()))).toList();
+			all.forEach(Mob::discard);
 			mazes.forEach(maze -> ChunkPos.rangeClosed(ChunkPos.containing(maze.middle()), 2).forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false)));
+			helper.assertTrue(left.isEmpty(), "Golems don't get out: " + left);
 			helper.succeed();
 		});
 	}

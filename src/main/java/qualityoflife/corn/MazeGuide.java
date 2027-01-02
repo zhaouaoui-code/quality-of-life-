@@ -18,9 +18,11 @@ import net.minecraft.world.entity.animal.feline.Cat;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.schedule.Activity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -33,6 +35,8 @@ final class MazeGuide {
 	private static final double SPEED = 0.8;
 	/** Free beds and workstations so close to them keep villagers in the maze. Further away walls would be between them. */
 	private static final int SIGHT = 5;
+	/** So far away all players have to be from somebody who is brought on. */
+	private static final double UNSEEN = 12.0;
 
 	private MazeGuide() {
 	}
@@ -77,8 +81,34 @@ final class MazeGuide {
 		if (!(mob instanceof Villager villager)) {
 			Vec3 feet = Vec3.atBottomCenterOf(way);
 			mob.getNavigation().moveTo(feet.x, feet.y, feet.z, SPEED);
+			Path path = mob.getNavigation().getPath();
+
+			if (path == null || !path.canReach() && path.getNodeCount() <= 1) {
+				bringOn(mob, feet);
+			}
 		} else if (!livesIn(villager, maze) && !findsPlaceIn(villager, maze)) {
 			villager.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(way, VILLAGER_SPEED, 1));
+		}
+	}
+
+	/** Golems are too wide to get past the arms of the scarecrow. If nobody sees it, they are behind it all of a sudden. */
+	private static void bringOn(Mob mob, Vec3 feet) {
+		Level level = mob.level();
+
+		if (level.hasNearbyAlivePlayer(mob.getX(), mob.getY(), mob.getZ(), UNSEEN) || level.hasNearbyAlivePlayer(feet.x, feet.y, feet.z, UNSEEN)) {
+			return;
+		}
+
+		// A path is two blocks wide, and they need both of them.
+		for (double x : new double[] {0.0, 0.5, -0.5}) {
+			for (double z : new double[] {0.0, 0.5, -0.5}) {
+				Vec3 place = feet.add(x, 0.0, z);
+
+				if (level.noCollision(mob, mob.getBoundingBox().move(place.subtract(mob.position())))) {
+					mob.teleportTo(place.x, place.y, place.z);
+					return;
+				}
+			}
 		}
 	}
 
