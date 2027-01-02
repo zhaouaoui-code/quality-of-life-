@@ -13,7 +13,7 @@ const SECTION = 16, SMALLEST = 4;
 /** To look at a few blocks takes as long as to count those in a box. With so many or fewer in each column of a box it is faster to go through them than to cut it. */
 const FEW = 3;
 /** @type {BlockFilter} */
-const AIR = { includeTypes: ["minecraft:air"] }, NO_AIR = { excludeTypes: ["minecraft:air"] };
+const NO_AIR = { excludeTypes: ["minecraft:air"] };
 
 /** @param {number} length @returns {[start: number, length: number][]} */
 const halves = (length) => (length > SMALLEST ? [[0, length >> 1], [length >> 1, length - (length >> 1)]] : [[0, length]]);
@@ -59,16 +59,16 @@ class Reader {
         yield;
     }
 
-    /** Marks where there is air and where there isn't. @param {Box} box @param {number} air @param {number} solid @returns {Generator<void, void, void>} */
-    * markAir(box, air, solid) {
+    /** Marks where there is air and where there isn't. What nobody knows may be called air too. @param {Box} box @param {number} air @param {number} solid @param {BlockFilter} unknown air, and what nobody knows @returns {Generator<void, void, void>} */
+    * markAir(box, air, solid, unknown) {
         const size = box.wide * box.high * box.deep, blocks = this.dimension.getBlocks(this.volume(box), NO_AIR, true), count = blocks.getCapacity();
         if (!count || count === size) this.fill(box, count ? solid : air);
-        else if (Math.min(count, size - count) > FEW * box.wide * box.deep && box.wide > SMALLEST) for (const part of cut(box)) yield* this.markAir(part, air, solid);
+        else if (Math.min(count, size - count) > FEW * box.wide * box.deep && box.wide > SMALLEST) for (const part of cut(box)) yield* this.markAir(part, air, solid, unknown);
         else {
-            const open = count > size / 2 ? this.dimension.getBlocks(this.volume(box), AIR, true) : undefined, isReal = open?.getCapacity() === size - count;
-            this.fill(box, isReal ? solid : air);
-            // Where there is water in some block of a section, the game calls all of its blocks air too
-            this.set(open && isReal ? open : blocks, isReal ? air : solid);
+            // Nobody can ask for air: where there is water in some block of a section, the game calls all of its blocks air too
+            const isMostlySolid = count > size / 2;
+            this.fill(box, isMostlySolid ? solid : air);
+            this.set(isMostlySolid ? this.dimension.getBlocks(this.volume(box), unknown, true) : blocks, isMostlySolid ? air : solid);
         }
         yield;
     }
@@ -81,7 +81,7 @@ class Reader {
  */
 export function* readCells(dimension, land, { air, rock, strange, rocks, kinds }) {
     const ofType = new Map([...rocks.map((type) => /** @type {[string, number]} */ ([type, rock])), ...kinds.flatMap(([kind, types]) => types.map((type) => /** @type {[string, number]} */ ([type, kind]))), ["minecraft:air", air]]);
-    const reader = new Reader(dimension, land), plain = { excludeTypes: [...rocks, "minecraft:air"] }, natural = { excludeTypes: [...rocks, ...kinds.flatMap(([, types]) => types), "minecraft:air"] };
+    const reader = new Reader(dimension, land), plain = { excludeTypes: [...rocks, "minecraft:air"] }, known = [...rocks, ...kinds.flatMap(([, types]) => types)], natural = { excludeTypes: [...known, "minecraft:air"] }, unknown = { excludeTypes: known };
     for (let x = 0; x < land.wide; x += SECTION) {
         for (let z = 0; z < land.deep; z += SECTION) {
             for (let low = 0, next = 0; low < land.high; low = next) {
@@ -94,7 +94,7 @@ export function* readCells(dimension, land, { air, rock, strange, rocks, kinds }
                     yield;
                     continue;
                 }
-                yield* reader.markAir(box, air, rock);
+                yield* reader.markAir(box, air, rock, unknown);
                 if (!dimension.containsBlock(volume, plain, true)) continue;
                 for (const [kind, includeTypes] of kinds) if (dimension.containsBlock(volume, { includeTypes }, true)) yield* reader.mark(box, { includeTypes }, kind);
                 if (dimension.containsBlock(volume, natural, true)) yield* reader.mark(box, natural, strange);

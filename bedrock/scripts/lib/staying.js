@@ -1,6 +1,7 @@
 // Keeps land loaded while something is done there: a ferrite cave grows, a Colory or a corn maze is built, or a command looks for a place for a player.
 // Only one piece of land at a time, for all of them together. Every one of them costs memory and time, and land that is asked for twice at the same moment may never come.
 import { system, world } from "@minecraft/server";
+import { TESTING } from "./testing.js";
 
 /** The corner of a chunk. @typedef {{x: number, z: number}} Place */
 
@@ -36,6 +37,7 @@ export async function load({ x, z }, half) {
         if (name && count === chunks.length) {
             // What was asked for before is only let go now. Land that is let go and asked for again at the same moment may never come.
             letGo(name);
+            if (TESTING) notes.push(`${x} ${z} +-${half} came after ${n}`);
             return true;
         }
         if (count > most) [most, since] = [count, n];
@@ -58,15 +60,18 @@ export async function load({ x, z }, half) {
 /** What still has to be done. when: the tick in which somebody will need it. @type {{when: number, start: () => Promise<void>}[]} */
 const queue = [];
 let isBusy = false;
+/** For the tests: which land came, and how long that took. @type {string[]} */
+const notes = [];
 
 /** Does one thing after the other. What is needed first comes first, and whoever waits long enough comes before those who asked later. */
 async function goOn() {
     if (isBusy) return;
     isBusy = true;
     while (queue.length) {
-        const first = queue.reduce((a, b) => (b.when < a.when ? b : a));
+        const first = queue.reduce((a, b) => (b.when < a.when ? b : a)), start = system.currentTick;
         queue.splice(queue.indexOf(first), 1);
         await first.start();
+        if (TESTING) console.info(`[LAND] ${notes.splice(0).join(", ") || "nothing"}, done after ${system.currentTick - start} ticks, ${first.when - system.currentTick} before somebody needs it. ${queue.length} are waiting`);
     }
     letGo();
     isBusy = false;
