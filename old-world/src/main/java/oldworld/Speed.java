@@ -7,6 +7,8 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -14,6 +16,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
@@ -21,6 +24,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -34,10 +38,13 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
 import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.phys.Vec3;
 
 /** How long both versions take for the same work: making land, and keeping the world going. */
@@ -53,8 +60,12 @@ final class Speed {
 	private static final int ROWS = 5;
 	/** Behind the name of land in which the chunks are made one by one. */
 	private static final String WALK = "_walk";
-	/** In blocks. */
-	private static final int FAR = 4000;
+	/** In blocks. Land that is measured is at least so far away from other land that is measured. */
+	private static final int FAR = 1200;
+	/** To finish a chunk, the game begins with the chunks around it. */
+	private static final int TOUCHED_AROUND = 10;
+	/** Land that is at least begun. Measured again it would only be read. */
+	private static final Set<ChunkPos> TOUCHED = new HashSet<>();
 	/** As in server.properties. In all chunks that are at most so far away from a player, creatures move and plants grow. */
 	private static final int VIEW = 8;
 	/** These don't tick without the land around them. */
@@ -64,6 +75,7 @@ final class Speed {
 	private static final int WARM_UP_TICKS = 200;
 	private static final int TICKS = 1000;
 	private static final int TEN = 10;
+	private static final int LEFT_CHUNKS = 100;
 
 	/** Where somebody stands. */
 	private record Site(String name, double x, double y, double z) {
@@ -172,22 +184,31 @@ final class Speed {
 	/** Which buildings and caves of the mod reach into the land that was measured, and what of them is there. */
 	private static void reportLand(ServerLevel level, Land.Place place) {
 		Registry<Structure> structures = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
-		Map<String, Set<Long>> starts = new TreeMap<>();
+		Set<ChunkPos> chunks = place.chunks();
+		Set<String> starts = new TreeSet<>();
 		Map<String, Integer> blocks = new TreeMap<>();
 
-		for (ChunkPos pos : place.chunks()) {
+		for (ChunkPos pos : chunks) {
 			LevelChunk chunk = level.getChunk(pos.x(), pos.z());
-			chunk.getAllReferences().forEach((structure, chunks) -> {
+			chunk.getAllReferences().forEach((structure, references) -> {
 				if (Goods.isOurs(structures.getKey(structure))) {
-					starts.computeIfAbsent(structures.getKey(structure).getPath(), name -> new TreeSet<>()).addAll(chunks);
+					references.forEach(start -> starts.add(structures.getKey(structure).getPath() + " at " + describe(level, chunks, Borders.start(level, ChunkPos.unpack(start), structure))));
 				}
 			});
 			Borders.count(chunk).forEach((block, count) -> blocks.merge(block, count, Integer::sum));
 		}
 
-		Map<String, Integer> counts = new TreeMap<>();
-		starts.forEach((name, chunks) -> counts.put(name, chunks.size()));
-		Report.note("in the measured land \"" + place.name() + "\" (" + place.chunks().size() + " chunks) with version " + version() + ": " + counts + ", blocks of the mod: " + blocks);
+		Report.note("in the measured land \"" + place.name() + "\" (" + chunks.size() + " chunks) with version " + version() + ": " + starts + ", blocks of the mod: " + blocks);
+		Report.check(Collections.disjoint(chunks, TOUCHED), "nobody has been in \"" + place.name() + "\" before", "some of it was already there");
+		TOUCHED.addAll(place.bigger(TOUCHED_AROUND));
+	}
+
+	/** The walls of a Colory are smooth basalt, which the game has as well. */
+	private static String describe(ServerLevel level, Set<ChunkPos> chunks, StructureStart start) {
+		BoundingBox box = start.getBoundingBox();
+		long count = BlockPos.betweenClosedStream(box).filter(pos -> chunks.contains(ChunkPos.containing(pos))).map(level::getBlockState)
+				.filter(state -> state.is(Blocks.SMOOTH_BASALT) || Goods.isOurs(BuiltInRegistries.BLOCK.getKey(state.getBlock()))).count();
+		return box.getCenter().toShortString() + " with " + count + " blocks";
 	}
 
 	/** Where somebody may live, and where the new version has something new. Both versions then stand at the same places. */
@@ -210,10 +231,11 @@ final class Speed {
 				sites.add(new Site(name, middle.getX() + 0.5, middle.getY(), middle.getZ() + 0.5));
 
 				if (!name.equals("mushroom_hut")) {
-					BlockPos other = findMiddle(level, structure, middle.offset(FAR, 0, FAR));
-					buildings.add(new Site(name, middle.getX(), middle.getY(), middle.getZ()));
-					buildings.add(new Site(name + WALK, other.getX(), other.getY(), other.getZ()));
-					Report.check(other.distManhattan(middle) > FAR / 2, "there are two places for " + name, "both are at " + middle);
+					for (String building : List.of(name, name + WALK)) {
+						Site place = Stream.iterate(1, i -> i + 1).map(i -> findMiddle(level, structure, new BlockPos(i * FAR, 0, 0))).map(pos -> new Site(building, pos.getX(), pos.getY(), pos.getZ()))
+								.filter(site -> Stream.concat(sites.stream(), buildings.stream()).allMatch(other -> Math.max(Math.abs(site.x - other.x), Math.abs(site.z - other.z)) > FAR)).findFirst().orElseThrow();
+						buildings.add(place);
+					}
 				}
 			});
 			write(SITES, sites);
@@ -280,6 +302,8 @@ final class Speed {
 			People.leaveAll(server);
 			sites.forEach(site -> Land.release(level, around(site, LOADED)));
 		});
+		// The next ones shall not have that in memory as well. In a sprint the game has no time for it.
+		steps.until("the land around " + name + " is gone", 1200, () -> level.getChunkSource().getLoadedChunksCount() < LEFT_CHUNKS);
 	}
 
 	private static Set<ChunkPos> around(Site site, int radius) {

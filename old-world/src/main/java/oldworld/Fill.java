@@ -512,6 +512,7 @@ final class Fill {
 
 		if (Buckets.arePresent()) {
 			// The world remembers who came out of a bucket, so that nobody comes out twice.
+			player.getInventory().setSelectedSlot(carried.size());
 			Buckets.carry(player, villagers.getLast());
 		}
 

@@ -62,6 +62,8 @@ final class People {
 	static ServerPlayer join(MinecraftServer server, String name, ServerLevel level, Vec3 pos) {
 		ServerPlayer player = join(server, name);
 		player.teleportTo(level, pos.x, pos.y, pos.z, java.util.Set.of(), 0.0F, 0.0F, true);
+		// Otherwise the land would only follow when their game says that it knows the new place.
+		level.getChunkSource().move(player);
 		player.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
 		return player;
 	}
