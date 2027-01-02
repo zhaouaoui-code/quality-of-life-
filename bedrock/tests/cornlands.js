@@ -6,7 +6,7 @@ import { visit } from "./ferriteland.js";
 import { test } from "./harness.js";
 
 /** How far from the middle of the world it looks, how long that may take in milliseconds, and how many mazes are written down. */
-const FAR = 9000, TIME = 14 * 60 * 1000, PICTURES = 4;
+const FAR = 9000, TIME = 60 * 1000, PICTURES = 4;
 const HALF = 96, LOW = 50, TOP = 160;
 const round = (n) => Math.round(n * 10) / 10;
 /** What grew in the first test, and the villages where nobody was, for the others. @type {{place: {x: number, z: number}, maze: any}[]} */
@@ -202,7 +202,23 @@ test("no corn maze appears as long as somebody looks at its place", async (t) =>
             await t.wait(10);
             ({ maze } = await ask(t, "recall", { place }));
         };
-        do await look({ ...place, y: 64 }); while (maze === undefined && system.currentTick - start < 1000);
+        do {
+            await look({ ...place, y: 64 });
+            if ((system.currentTick - start) % 100 < 14 || maze) {
+                const eyes = player.getHeadLocation(), hits = [-90, -45, 0, 45, 90].map((x) => {
+                    const top = overworld().isChunkLoaded({ x: place.x + x, y: 64, z: place.z }) ? overworld().getTopmostBlock({ x: place.x + x, z: place.z }) : undefined;
+                    if (!top) return "no land";
+                    const to = { ...top.bottomCenter(), y: top.y + 4 }, way = { x: to.x - eyes.x, y: to.y - eyes.y, z: to.z - eyes.z }, long = Math.hypot(way.x, way.y, way.z);
+                    try {
+                        const hit = overworld().getBlockFromRay(eyes, { x: way.x / long, y: way.y / long, z: way.z / long }, { maxDistance: 400, includePassableBlocks: false, includeLiquidBlocks: false });
+                        return hit ? `${hit.block.typeId} ${hit.block.x} ${hit.block.y} ${hit.block.z} for ${top.x} ${to.y} ${top.z}` : "free";
+                    } catch (error) {
+                        return `${error}`;
+                    }
+                });
+                t.log("[LOOK]", system.currentTick - start, "looks", player.getViewDirection(), "turned", player.getRotation(), "from", eyes, hits, "maze", maze ? "yes" : `${maze}`);
+            }
+        } while (maze === undefined && system.currentTick - start < 1000);
         const before = maze, turned = system.currentTick;
         while (maze === undefined || maze?.plan) await look({ ...at, y: 300 });
         t.log(place, "looked at for", turned - start, "ticks:", before, "and then done after", system.currentTick - turned, "ticks:", maze);
