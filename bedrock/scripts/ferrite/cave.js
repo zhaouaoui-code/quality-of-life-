@@ -99,30 +99,32 @@ class Digger {
         const mesh = new Float32Array(wide * high * deep).fill(99);
         for (const [number, ball] of plan.balls.entries()) {
             const least = Math.min(ball.wide, ball.deep, ball.high), far = THICKEST + MESH;
+            const lowest = Math.max(0, Math.floor((ball.y - ball.low - far) / MESH)), highest = Math.min(high - 1, Math.floor((ball.y + ball.high + far) / MESH));
             for (let a = Math.max(0, Math.floor((ball.x - ball.wide - far) / MESH)); a <= Math.min(wide - 1, (ball.x + ball.wide + far) / MESH); a++) {
                 for (let c = Math.max(0, Math.floor((ball.z - ball.deep - far) / MESH)); c <= Math.min(deep - 1, (ball.z + ball.deep + far) / MESH); c++) {
-                    for (let b = Math.max(0, Math.floor((ball.y - ball.low - far) / MESH)); b <= Math.min(high - 1, (ball.y + ball.high + far) / MESH); b++) {
-                        const x = a * MESH - ball.x, y = b * MESH - ball.y, z = c * MESH - ball.z;
-                        const length = Math.sqrt(x * x + y * y + z * z), q = Math.sqrt((x / ball.wide) ** 2 + (y / (y > 0 ? ball.high : ball.low)) ** 2 + (z / ball.deep) ** 2);
-                        const away = q > 0.01 ? length - length / q : -least, at = (a * deep + c) * high + b;
+                    const x = a * MESH - ball.x, z = c * MESH - ball.z, flat = x * x + z * z, wider = (x / ball.wide) ** 2 + (z / ball.deep) ** 2;
+                    for (let b = lowest, at = (a * deep + c) * high + b; b <= highest; b++, at++) {
+                        const y = b * MESH - ball.y, up = y / (y > 0 ? ball.high : ball.low);
+                        const length = Math.sqrt(flat + y * y), q = Math.sqrt(wider + up * up), away = q > 0.01 ? length - length / q : -least;
                         if (away < mesh[at]) mesh[at] = away;
                     }
                 }
             }
             if (number % 8 === 7) yield;
         }
+        const across = deep * high;
         for (let a = 0; a < wide - 1; a++) {
             for (let c = 0; c < deep - 1; c++) {
-                for (let b = 0; b < high - 1; b++) {
-                    const at = (a * deep + c) * high + b, across = deep * high;
+                for (let b = 0, at = (a * deep + c) * high; b < high - 1; b++, at++) {
+                    if (mesh[at] > THICKEST && mesh[at + 1] > THICKEST && mesh[at + high] > THICKEST && mesh[at + high + 1] > THICKEST && mesh[at + across] > THICKEST && mesh[at + across + 1] > THICKEST && mesh[at + across + high] > THICKEST && mesh[at + across + high + 1] > THICKEST) continue;
                     const corners = [mesh[at], mesh[at + 1], mesh[at + high], mesh[at + high + 1], mesh[at + across], mesh[at + across + 1], mesh[at + across + high], mesh[at + across + high + 1]];
-                    if (corners.every((away) => away > THICKEST)) continue;
                     for (let n = 0; n < MESH * MESH; n++) {
                         const i = n >> 2, k = n & 3, x = a * MESH + i, z = c * MESH + k, from = b * MESH, s = i / MESH, t = k / MESH;
                         if (x >= land.wide || z >= land.deep) continue;
                         const column = x * land.deep + z, end = Math.min(MESH, land.high - from, this.isWayIn(x, z) ? MESH : near[column] - 1 - from);
                         const low = (corners[0] * (1 - t) + corners[2] * t) * (1 - s) + (corners[4] * (1 - t) + corners[6] * t) * s;
                         const top = (corners[1] * (1 - t) + corners[3] * t) * (1 - s) + (corners[5] * (1 - t) + corners[7] * t) * s;
+                        if (low > THICKEST + 1 && top > THICKEST + 1) continue;
                         for (let j = 0, cell = column * land.high + from, noise = noiseAt(x, from, z); j < end; j++, cell++, noise++) {
                             if (changes[cell] || cells[cell] !== ROCK || taboo[cell] === 2) continue;
                             const away = low + (top - low) * j / MESH;
@@ -197,16 +199,16 @@ class Digger {
         }
     }
 
-    /** Everywhere one gets to on foot from a place, without jumping up or down more than one block. @param {number} start */
-    * walk(start) {
-        const { land } = this, { cells, changes, steps, high } = land, reached = new Uint8Array(cells.length), places = [start];
+    /** Everywhere one gets to on foot from a place, without jumping up or down more than one block. @param {number} start @param {Uint8Array} [reached] where one got to already, if the place is a new way on from there */
+    * walk(start, reached = new Uint8Array(this.land.cells.length)) {
+        const { land } = this, { cells, changes, steps, high } = land, places = [start];
         /** @param {number} i */
         const isOpen = (i) => IS_OPEN[changes[i] || cells[i]] === 1;
         reached[start] = 1;
         for (let k = 0; k < places.length; k++) {
             const from = places[k];
             if (k % 384 === 383) yield;
-            if (land.isEdge(from) || from % high > high - 5) continue;
+            if (from % high > high - 5 || land.isEdge(from)) continue;
             const highest = isOpen(from + 2) ? 1 : 0;
             for (let side = 0; side < 4; side++) {
                 for (let up = -1; up <= highest; up++) {
@@ -217,7 +219,7 @@ class Digger {
                 }
             }
         }
-        return { reached, places };
+        return { reached, many: places.length };
     }
 
     /** Where one stands next to a spot. @param {Spot} spot @param {number} [far] */
@@ -231,7 +233,7 @@ class Digger {
         return -1;
     }
 
-    /** Makes a way from here to where one got to already, with as few blocks as possible. @param {number} start @param {Uint8Array} reached */
+    /** Makes a way from here to where one got to already, with as few blocks as possible. Returns where it gets there, or -1, and whether it changes something where one got to already. @param {number} start @param {Uint8Array} reached */
     * connect(start, reached) {
         const { land } = this, { steps, high, deep, cells, changes } = land;
         /** @param {number} i */
@@ -292,16 +294,23 @@ class Digger {
         }
         const way = [];
         for (let i = goal; i >= 0; i = before.get(i) ?? -1) way.push(i);
+        /** Blocks whose change matters to somebody who stands on them, in them or right below them. @type {number[]} */
+        const changed = [];
         for (const i of way) {
             // Over a deep crack it is a bridge
             const depth = [1, 2, 3, 4].find((down) => land.isSolid(i - down)) ?? 3;
-            for (let down = 1; down < depth; down++) land.changes[i - down] = FERRITE;
+            for (let down = 1; down < depth; down++) changed.push(i - down);
         }
+        for (const i of changed) changes[i] = FERRITE;
         for (const i of way) {
-            for (let up = 0; up < 3; up++) if (land.isSolid(i + up)) this.dig(i + up);
+            for (let up = 0; up < 3; up++) {
+                if (!land.isSolid(i + up)) continue;
+                changed.push(i + up);
+                this.dig(i + up);
+            }
             this.path.add(i);
         }
-        return goal >= 0;
+        return { goal, isInTheWay: changed.some((i) => [i + 1, i, i - 1, i - 2].some((at) => at !== goal && reached[at])) };
     }
 
     /** @param {number} i */
@@ -310,7 +319,7 @@ class Digger {
         return this.isWayIn(Math.floor(column / deep), column % deep);
     }
 
-    /** Sees to it that one can walk everywhere. */
+    /** Sees to it that one can walk everywhere. Returns whether there is a place to walk at all. */
     * openWays() {
         const { plan } = this, ends = plan.mouth ? [...plan.ends, plan.mouth] : plan.ends;
         let start = -1, walked;
@@ -322,16 +331,17 @@ class Digger {
             if (place < 0 || seen.some((reached) => reached[place])) continue;
             const from = yield* this.walk(place);
             seen.push(from.reached);
-            if (from.places.length > (walked?.places.length ?? 0)) [start, walked] = [place, from];
+            if (from.many > (walked?.many ?? 0)) [start, walked] = [place, from];
         }
-        if (!walked) return undefined;
-        let { reached, places } = walked;
+        if (!walked) return false;
+        let { reached } = walked;
         for (const end of ends) {
             const place = this.standAt(end);
             if (place < 0 || reached[place]) continue;
-            if (yield* this.connect(place, reached)) ({ reached, places } = yield* this.walk(start));
+            const { goal, isInTheWay } = yield* this.connect(place, reached);
+            if (goal >= 0) ({ reached } = yield* isInTheWay ? this.walk(start) : this.walk(goal, reached));
         }
-        return { reached, places, start };
+        return true;
     }
 
     /** Water in the floor of some rooms. */
@@ -410,7 +420,7 @@ class Digger {
         for (let gap = apart; gap > 1 && found.length < count; gap *= 0.75) {
             for (let n = 0; n < 60 * count && from.length && found.length < count; n++) {
                 const i = dice.pick(from), spot = land.place(i);
-                if (land.changes[i] === FERRITE && isGood(i) && taken.every(({ x, y, z }) => Math.hypot(x - spot.x, y - spot.y, z - spot.z) >= gap)) {
+                if (land.changes[i] === FERRITE && taken.every(({ x, y, z }) => Math.hypot(x - spot.x, y - spot.y, z - spot.z) >= gap) && isGood(i)) {
                     taken.push(spot);
                     found.push(i);
                 }
@@ -481,10 +491,10 @@ class Digger {
         const { seen } = yield* this.findWalls(), isSeen = new Set(seen);
         /** @param {number} i @param {number} apart */
         const isAlone = (i, apart) => {
-            const { x, y, z } = land.place(i);
+            const { x, y, z } = land.place(i), lowest = Math.max(0, y - apart), highest = Math.min(high - 1, y + apart);
             if (spike && Math.hypot(x - spike.x, z - spike.z) < apart + 3) return false;
-            for (let a = x - apart; a <= x + apart; a++) for (let c = z - apart; c <= z + apart; c++) for (let b = y - apart; b <= y + apart; b++) {
-                if (land.has(a, b, c) && (changes[land.at(a, b, c)] === IRON || changes[land.at(a, b, c)] === THERMITE)) return false;
+            for (let a = Math.max(0, x - apart); a <= Math.min(land.wide - 1, x + apart); a++) for (let c = Math.max(0, z - apart); c <= Math.min(land.deep - 1, z + apart); c++) {
+                for (let at = land.at(a, lowest, c), end = at + highest - lowest; at <= end; at++) if (changes[at] === IRON || changes[at] === THERMITE) return false;
             }
             return true;
         };
@@ -631,18 +641,18 @@ class Digger {
         yield* this.openWays();
         this.addPools();
         yield* this.dropPieces();
-        const dug = this.dug.length, walked = yield* this.openWays();
-        if (!walked) return undefined;
+        const dug = this.dug.length;
+        if (!(yield* this.openWays())) return false;
         if (this.dug.length > dug) yield* this.dropPieces();
         yield* this.dressOpening();
         yield* this.addOres();
         this.addSpike();
         yield* this.addPatches();
-        return walked;
+        return true;
     }
 }
 
-/** Writes a cave into `land.changes`. Returns where one can walk from its biggest room, or nothing if there is no cave. @param {Land} land @param {Plan} plan @param {Dice} dice @param {number} number @param {boolean} hasEmeralds */
+/** Writes a cave into `land.changes`. Returns whether there is a cave then. @param {Land} land @param {Plan} plan @param {Dice} dice @param {number} number @param {boolean} hasEmeralds */
 export function* digCave(land, plan, dice, number, hasEmeralds) {
     const cover = yield* land.lowest(5), near = yield* land.lowest(2);
     return yield* new Digger(land, plan, dice, number, hasEmeralds, cover, near).make();

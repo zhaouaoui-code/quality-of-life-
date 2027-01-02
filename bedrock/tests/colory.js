@@ -476,7 +476,7 @@ test("all long jobs together take a few milliseconds in a tick", async (t) => {
     t.ok(Math.max(...jobs) - Math.min(...jobs) < 6, "they don't take turns");
     t.ok(done["the last one"] < Math.min(...jobs), "whoever comes later has to wait for all others");
     t.ok(done["somebody waits"] < 40 + 8, "a player has to wait for the others");
-    t.ok(Math.max(...jobs) < done["in 1000 ticks"] && done["in 1000 ticks"] < done["in 3000 ticks"], "what is needed later comes first");
+    t.ok(Math.max(...jobs) < done["in 2000 ticks"] && done["in 2000 ticks"] < done["in 3000 ticks"], "what is needed later comes first");
 }, { ticks: 600, alone: true });
 
 test("the command in a flat world", async (t) => {

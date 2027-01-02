@@ -30,7 +30,7 @@ async function work() {
     const jobs = [0, 1, 2, 3, 4].map((i) => run(`job ${i}`, steps(60, 1)));
     jobs.push(run("", wrong()), run("one long step", steps(1, 60)));
     // These wait until the others are done, because nobody needs them soon
-    for (const soon of [3000, 1000]) jobs.push(run(`in ${soon} ticks`, steps(40, 1), { when: start + soon }));
+    for (const soon of [3000, 2000]) jobs.push(run(`in ${soon} ticks`, steps(40, 1), { when: start + soon }));
     await system.waitTicks(20);
     jobs.push(run("the last one", steps(20, 1)));
     await system.waitTicks(20);

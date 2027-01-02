@@ -3,7 +3,7 @@ import { ListBlockVolume } from "@minecraft/server";
 import { known } from "../gremlins/grounds.js";
 import { readCells } from "../lib/cells.js";
 import { add, middle } from "../lib/vectors.js";
-import { AIR, BUILT, CAVE, COBBLE, DECOR, FERRITE, GRASS, IRON, LAID, LAVA, LEAVES, LOG, Land, MOSS, MOSSY, ORE, ORES, PETALS, PLANT, POOL, ROCK, SOFT, SOIL, STRANGE, THERMITE, VINE, WATER } from "./land.js";
+import { AIR, BUILT, CAVE, COBBLE, DECOR, FERRITE, GRASS, IRON, IS_OPEN, LAID, LAVA, LEAVES, LOG, Land, MOSS, MOSSY, ORE, ORES, PETALS, PLANT, POOL, ROCK, SOFT, SOIL, STRANGE, THERMITE, VINE, WATER } from "./land.js";
 
 /** @typedef {import("@minecraft/server").Dimension} Dimension */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
@@ -68,7 +68,7 @@ const BLOCKS = [
 /** What can be put into the world in one go. */
 const MOST = 512;
 
-/** How many of the places that one sees are looked at, above and below. */
+/** How many of the places that one sees are looked at: the highest, and some of the others, above and below. */
 const LOOKS = 24;
 /** How far around its opening or its spike one sees from above what a cave changes. */
 const SHOWN = 10;
@@ -95,13 +95,18 @@ export function* listChanges(land, sign) {
             if (++n % 1024 === 0) yield;
             // There are so many below that a few of them are enough
             if (part && n % 8) continue;
-            const open = steps.find((step) => !changes[i + step] && land.isOpen(i + step));
-            if (open) beside[part].push(i + open);
+            // What gets something new in the open is seen itself
+            const open = IS_OPEN[land.cells[i]] ? 0 : steps.find((step) => !changes[i + step] && land.isOpen(i + step));
+            if (open !== undefined) beside[part].push(i + open);
         }
         for (const [part, list] of lists.entries()) if (list.length) all[part].set(kind, list);
         yield;
     }
-    return { all, visible: beside.flatMap((list) => list.filter((_, n) => n % Math.ceil(list.length / LOOKS) === 0)).map((i) => middle(add(land.place(i), from))) };
+    /** Some of a list, from all parts of it. @param {number[]} list @param {number} many */
+    const few = (list, many) => list.filter((_, n) => n % Math.ceil(list.length / many) === 0);
+    const [near, far] = beside, sorted = [...near].sort((a, b) => b % high - a % high);
+    // The highest are those that one sees from afar: a whole spike, and the edge of an opening
+    return { all, visible: [...sorted.slice(0, LOOKS), ...few(sorted.slice(LOOKS), LOOKS), ...few(far, LOOKS)].map((i) => middle(add(land.place(i), from))) };
 }
 
 /** Writes what a cave changes into the world, first whatever one sees from above. @param {Dimension} dimension @param {Land} land @param {{all: Map<number, number[]>[]}} changes @param {Record<number, string>} greens what grows in this biome instead of moss and petals */

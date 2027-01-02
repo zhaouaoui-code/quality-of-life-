@@ -14,6 +14,8 @@ const WAIT = 600, SHORT = 100;
 const PATIENCE = 2400, STUCK = 200;
 /** How many pieces of land there are at the same time: one that is worked on, and the next one, so that its land is there already. One more is only for what somebody needs before those. */
 const MOST = 2;
+/** What nobody needs in so many ticks only gets land while nothing else has any. It doesn't count then, so that what comes later and is needed sooner needn't wait for it. */
+const LONG = 1500;
 /** The next one leaves room for so many chunks, for a player who waits. */
 const FREE = 36;
 /** Land stays for so many ticks after something was built there. The game isn't done with light, water and what falls yet, and land that goes at that moment and comes back right away is not safe with it. */
@@ -148,8 +150,10 @@ function next() {
         return !same;
     });
     if (!free.length) return undefined;
-    const first = free.reduce((a, b) => (b.need.when < a.need.when ? b : a)), isFirst = [...turns].every(({ when }) => first.need.when < when);
-    return first.need === AT_ONCE || turns.size < MOST || turns.size === MOST && isFirst ? first : undefined;
+    const first = free.reduce((a, b) => (b.need.when < a.need.when ? b : a)), isFirst = [...turns].every(({ when }) => first.need.when < when), late = system.currentTick + LONG;
+    if (first.need.when > late) return turns.size ? undefined : first;
+    const count = [...turns].filter(({ when }) => when <= late).length;
+    return first.need === AT_ONCE || count < MOST || count === MOST && isFirst ? first : undefined;
 }
 
 /** @param {typeof queue[number]} first */

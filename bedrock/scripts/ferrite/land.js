@@ -152,11 +152,11 @@ export class Land {
             }
             if (x % 16 === 15) yield;
         }
-        const steps = this.steps;
+        const [west, east, north, south, down, up] = this.steps;
         for (const [kind, far] of DISTANCES.entries()) {
             if (!far) continue;
             for (let i = cells.indexOf(kind), n = 0; i >= 0; i = cells.indexOf(kind, i + 1)) {
-                if (steps.some((step) => cells[i + step] !== kind)) this.forbid(i, kind);
+                if (cells[i + up] !== kind || cells[i + down] !== kind || cells[i + west] !== kind || cells[i + east] !== kind || cells[i + north] !== kind || cells[i + south] !== kind) this.forbid(i, kind);
                 if (++n % 256 === 0) yield;
             }
             yield;
@@ -165,17 +165,17 @@ export class Land {
 
     /** @param {number} i @param {number} kind */
     forbid(i, kind) {
-        const { x, y, z } = this.place(i);
-        const far = DISTANCES[kind];
+        const { taboo, wide, high, deep } = this, { x, y, z } = this.place(i), far = DISTANCES[kind];
         // Nothing runs upwards, so a cave may lie above a lake
-        const over = kind === WATER ? 0 : far;
-        for (let a = Math.max(0, x - far); a <= Math.min(this.wide - 1, x + far); a++) {
-            for (let c = Math.max(0, z - far); c <= Math.min(this.deep - 1, z + far); c++) {
-                const from = this.at(a, 0, c);
-                for (let b = Math.max(0, y - far); b <= Math.min(this.high - 1, y + over); b++) {
-                    if (kind !== STRANGE) this.taboo[from + b] ||= 1;
+        const lowest = Math.max(0, y - far), highest = Math.min(high - 1, kind === WATER ? y : y + far);
+        const north = Math.max(0, z - far), south = Math.min(deep - 1, z + far), east = Math.min(wide - 1, x + far);
+        for (let a = Math.max(0, x - far); a <= east; a++) {
+            for (let c = north; c <= south; c++) {
+                const from = (a * deep + c) * high;
+                for (let b = lowest; b <= highest; b++) {
+                    if (kind !== STRANGE) taboo[from + b] ||= 1;
                     // A box of old rock in the wall of a cave would catch the eye
-                    else if ((a - x) ** 2 + (b - y) ** 2 + (c - z) ** 2 <= far * far + 2) this.taboo[from + b] = 2;
+                    else if ((a - x) ** 2 + (b - y) ** 2 + (c - z) ** 2 <= far * far + 2) taboo[from + b] = 2;
                 }
             }
         }

@@ -19,18 +19,22 @@ const TOO_NEAR = 12;
 /** What is farther away from the middle of what he sees than this isn't on his screen: about 75 degrees. */
 const ASIDE = 0.25;
 
-/** Where everybody was a moment ago, and how far he got in each tick since the time before that. @type {Map<string, Place & {tick: number, way: Place}>} */
+/** Where everybody was a moment ago, and how far he got in each tick since the time before that, if he was there already. @type {Map<string, Place & {tick: number, way?: Place}>} */
 const before = new Map();
 
-/** Everybody in the Overworld, and how far he gets in each tick. */
+/** Everybody in the Overworld, and how far he gets in each tick. Who has just come doesn't count until that is known, because who flies on needs other things than who stays. */
 function travelers() {
     const now = system.currentTick, players = world.getDimension("overworld").getPlayers(), ids = new Set(players.map(({ id }) => id));
     for (const id of before.keys()) if (!ids.has(id)) before.delete(id);
-    return players.map(({ id, location: { x, z } }) => {
+    return players.flatMap(({ id, location: { x, z } }) => {
         const last = before.get(id);
-        if (last && now - last.tick < OFTEN) return { x, z, way: last.way };
-        const way = last ? { x: (x - last.x) / (now - last.tick), z: (z - last.z) / (now - last.tick) } : { x: 0, z: 0 }, far = Math.hypot(way.x, way.z);
-        const here = { x, z, tick: now, way: far < FASTEST ? way : { x: 0, z: 0 } };
+        if (last && now - last.tick < OFTEN) return last.way ? { x, z, way: last.way } : [];
+        if (!last) {
+            before.set(id, { x, z, tick: now });
+            return [];
+        }
+        const way = { x: (x - last.x) / (now - last.tick), z: (z - last.z) / (now - last.tick) };
+        const here = { x, z, tick: now, way: Math.hypot(way.x, way.z) < FASTEST ? way : { x: 0, z: 0 } };
         before.set(id, here);
         return here;
     });
@@ -40,10 +44,10 @@ function travelers() {
 const spots = (fastest = Infinity) => travelers().filter(({ way }) => Math.hypot(way.x, way.z) <= fastest).flatMap(({ x, z, way }) =>
     (Math.hypot(way.x, way.z) > FAST ? [0, AHEAD / 2, AHEAD] : [0]).map((ticks) => ({ from: { x: x + way.x * ticks, z: z + way.z * ticks }, x, z, way })));
 
-/** In how many ticks somebody sees what is at a place. Who walks may turn round and go there, but what is behind him can wait much longer. Who is fast goes straight on, and never sees what he only passes. @param {Place} place @param {ReturnType<typeof spots>[number]} spot @param {number} sight from how far away one sees it */
+/** In how many ticks somebody sees what is at a place. Less than 0 if he could see it already, and the nearest of those is the first. Who walks may turn round and go there, but what is behind him can wait much longer. Who is fast goes straight on, and never sees what he only passes. @param {Place} place @param {ReturnType<typeof spots>[number]} spot @param {number} sight from how far away one sees it */
 function soonAt(place, { x, z, way }, sight) {
     const far = { x: place.x - x, z: place.z - z }, away = Math.hypot(far.x, far.z), speed = Math.hypot(way.x, way.z);
-    if (away <= sight) return 0;
+    if (away <= sight) return (away - sight) / WALK;
     const along = far.x * way.x + far.z * way.z;
     if (speed <= FAST) return (away - sight) / WALK * (1 + BEHIND * (1 - along / away / Math.max(speed, WALK)) / 2);
     const ahead = along / speed, beside = Math.sqrt(Math.max(0, away ** 2 - ahead ** 2));
@@ -79,7 +83,7 @@ export function askFor(asked, places, visit) {
         const key = `${place.x} ${place.z}`, when = system.currentTick + place.soon, known = asked.get(key);
         if (known) {
             // What somebody waits for already goes first
-            known.when = place.soon ? when : Math.min(known.when, when);
+            known.when = place.soon > 0 ? when : Math.min(known.when, when);
             continue;
         }
         const need = { when };
