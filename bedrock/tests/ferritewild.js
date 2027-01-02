@@ -73,8 +73,6 @@ const ROCK = ["stone", "granite", "diorite", "andesite", "tuff", "deepslate"].ma
 const STANDS = 300;
 
 test("what somebody does while a cave grows stays", async (t) => {
-    const player = t.player();
-    await t.wait(5);
     for (let n = 0; n < 6; n++) {
         const place = await findNew(t), mine = [];
         let cave, half;
@@ -96,14 +94,14 @@ test("what somebody does while a cave grows stays", async (t) => {
                     mine.push({ at: block.location, type });
                 }
                 dimension.setBlockType({ ...half, y: half.y + 1 }, "minecraft:stone");
-                player.teleport({ x: half.x + 0.5, y: half.y + 2, z: half.z + 0.5 }, { dimension });
+                const at = t.relative(half), player = t.player(at.x, at.y + 2, at.z);
                 await t.wait(STANDS);
                 const { x, y, z } = player.location;
                 t.log("room", half, "after", STANDS, "ticks the player is at", { x, y, z }, "health", t.health(player));
                 t.equal((await ask(t, "recall", { place })).cave, "half", "the cave while somebody stands in its way");
                 t.near(y, half.y + 2, 0.1, "the height of the player");
                 t.equal(t.health(player), 20, "health");
-                player.teleport({ x: half.x, y: 300, z: half.z + 200 }, { dimension });
+                player.disconnect();
             }
             cave = await growing;
             const now = {};
@@ -156,7 +154,7 @@ restartTest("a cave goes on growing after the world was closed", async (t) => {
 }, { ticks: 6000 });
 
 /** What is there above the ground and right below it. */
-const surface = (t, { at }) => visit(t, { x: Math.floor(at.x / 16) * 16, z: Math.floor(at.z / 16) * 16 }, 32, () => ({ spike: spikeAt(at), ferrite: inBox({ x: at.x - 4, y: at.y - 2, z: at.z - 4 }, { x: at.x + 4, y: at.y + 9, z: at.z + 4 }, ["quality_of_life:ferrite"]).length }));
+const surface = (t, { at }) => visit(t, { x: Math.floor(at.x / 16) * 16, z: Math.floor(at.z / 16) * 16 }, 32, () => ({ spike: spikeAt(at).sort().join(" | "), ferrite: inBox({ x: at.x - 4, y: at.y - 2, z: at.z - 4 }, { x: at.x + 4, y: at.y + 9, z: at.z + 4 }, ["quality_of_life:ferrite"]).length }));
 
 restartTest("a spike that was there already when the world was closed gets no second one on top", async (t) => {
     const all = [];

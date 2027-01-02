@@ -21,7 +21,7 @@ export const around = ({ middle }) => ({ x: Math.round(middle.x / 16) * 16, z: M
 /** What is there now. @param {any} t @param {any} cave @param {Blocks} [before] the land as it was without the cave */
 export const look = (t, cave, before) => visit(t, around(cave), HALF[cave.size], (dimension) => slowly(examine(dimension, around(cave), cave, HALF[cave.size], before)));
 /** How deep below somebody the command says that a cave is. */
-export const depthOf = async (t, place, cave, feet) => (await ask(t, "depth", { place, cave, feet })).depth;
+export const depthOf = async (t, cave, feet) => (await ask(t, "depth", { cave, feet })).depth;
 export const findSeed = (place) => inBox({ ...place, y: -60 }, { ...place, y: 300 }, [SEED])[0];
 
 /** All places for caves below one kind of land. @param {any} t @param {string} biome @param {number} far */
@@ -75,7 +75,7 @@ export async function growCaves(t, { biome, places, shown, connected: enough, gr
             t.log(name, before ? "no cave" : "no hidden block", time);
             continue;
         }
-        const { from, to, ...found } = all, [top, sunk, seed, depth] = await visit(t, around(cave), HALF[cave.size], async (dimension) => [dimension.getBiome({ ...cave.at, y: cave.at.y + 1 }).id, dimension.getBiome(cave.room).id, findSeed(place), await depthOf(t, place, cave, cave.at)]);
+        const { from, to, ...found } = all, [top, sunk, seed, depth] = await visit(t, around(cave), HALF[cave.size], async (dimension) => [dimension.getBiome({ ...cave.at, y: cave.at.y + 1 }).id, dimension.getBiome(cave.room).id, findSeed(place), await depthOf(t, cave, cave.at)]);
         grown.push({ place, cave });
         founds.push({ cave, ...found });
         const { veins, ...others } = found;
@@ -118,7 +118,7 @@ export async function growCaves(t, { biome, places, shown, connected: enough, gr
 }
 
 /** All thermite above the ground at a spike. */
-export const spikeAt = (at) => inBox({ x: at.x - 2, y: at.y, z: at.z - 2 }, { x: at.x + 2, y: at.y + 9, z: at.z + 2 }, ["quality_of_life:thermite"]).map(({ x, y, z }) => `${x - at.x} ${y - at.y} ${z - at.z}`).sort().join(", ");
+export const spikeAt = (at) => inBox({ x: at.x - 2, y: at.y, z: at.z - 2 }, { x: at.x + 2, y: at.y + 9, z: at.z + 2 }, ["quality_of_life:thermite"]).map(({ x, y, z }) => [x - at.x, y - at.y, z - at.z]);
 
 /** The command, for two caves of every kind. @param {any} t @param {{place: {x: number, z: number}, cave: any}[]} grown */
 export async function goThere(t, grown) {
@@ -142,16 +142,21 @@ export async function goThere(t, grown) {
                 t.ok(away >= 4 && away <= 13, `${away} blocks away from the ${sign}`);
                 t.near(aside, 0, 15, "the way the player looks");
                 if (sign === "opening") continue;
-                const seen = player.getBlockFromViewDirection({ maxDistance: 40, includePassableBlocks: false })?.block;
-                t.log("sees", seen?.typeId, seen?.location, "the spike", spikeAt(cave.at));
-                t.equal(seen?.typeId, "quality_of_life:thermite", "what the player looks at");
+                // Simulated players only turn to the side when they are teleported, they never look up or down
+                const eyes = player.getHeadLocation(), spike = spikeAt(cave.at).sort((a, b) => b[1] - a[1]);
+                const firstSeen = (includePassableBlocks) => spike.map(([x, y, z]) => overworld().getBlockFromRay(eyes, { x: cave.at.x + x + 0.5 - eyes.x, y: cave.at.y + y + 0.5 - eyes.y, z: cave.at.z + z + 0.5 - eyes.z }, { maxDistance: 60, includePassableBlocks })?.block.typeId);
+                const seen = { solid: firstSeen(false), any: firstSeen(true) };
+                const isSeen = (type) => type === "quality_of_life:thermite";
+                t.log("the spike", spike.join(" | "), "what is seen first on the way to each of its blocks", seen);
+                t.ok(isSeen(seen.solid[0]), `the tip of the spike is behind ${seen.solid[0]}`);
+                t.ok(seen.any.some(isSeen), `the spike is behind ${seen.any.join()}`);
                 continue;
             }
             t.ok(away < 8, `${away} blocks away from where the cave is`);
             // Another cave right below the grass is not the one that the chat speaks of
-            const before = await depthOf(t, place, cave, feet);
+            const before = await depthOf(t, cave, feet);
             overworld().fillBlocks(new BlockVolume({ x: cave.at.x - 3, y: cave.at.y - 5, z: cave.at.z - 3 }, { x: cave.at.x + 3, y: cave.at.y - 3, z: cave.at.z + 3 }), "minecraft:air");
-            const after = await depthOf(t, place, cave, feet);
+            const after = await depthOf(t, cave, feet);
             t.log("so deep below", before, "and with a hole below the grass", after);
             t.ok(before > 5, `only ${before} blocks deep`);
             t.equal(after, before, "how deep it is with a hole below the grass");

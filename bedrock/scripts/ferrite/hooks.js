@@ -22,7 +22,7 @@ async function answerTo({ what, from, far, first = 0, place, cave, feet }) {
         const all = await slowly(placesAround(from, far));
         return { count: all.length, places: all.slice(first, first + 30).map((place) => [place.x, place.z, kindOf(place).biomes[0]]) };
     }
-    if (what === "depth") return { depth: depthOf({ cave, place }, feet) };
+    if (what === "depth") return { depth: depthOf(cave, feet) };
     // As if the world was closed when a cave was written, but before that was remembered
     const half = halves.get(`${place.x} ${place.z}`);
     if (what === "undo" && half) remember(place, half);

@@ -193,11 +193,11 @@ export function* examine(dimension, place, cave, half, before) {
             const [x, y, z] = land.place(i), a = x + from.x - before.from.x, b = y + from.y - before.from.y, c = z + from.z - before.from.z;
             return before.has(a, b, c) ? before.at(a, b, c) : -1;
         };
-        const isAir = (i) => letters[i] === code("a") || letters[i] === code("v"), feet = land.at(cave.at.x - from.x, cave.at.y - from.y, cave.at.z - from.z);
+        const isAir = (letter) => letter === code("a") || letter === code("v"), feet = land.at(cave.at.x - from.x, cave.at.y - from.y, cave.at.z - from.z);
         let top = feet - 1;
-        while (top % high && !(isAir(top) && before.letters[old(top)] !== code("a"))) top--;
-        // Where it meets another cave it goes on up there
-        while (isAir(top + 1)) top++;
+        // Either the cave dug this place out, or it made something else of the roof of a place that was there already
+        while (top % high && !(isAir(letters[top]) && (!isAir(before.letters[old(top)]) || !isAir(letters[top + 1]) && letters[top + 1] !== before.letters[old(top + 1)]))) top--;
+        while (isAir(letters[top + 1])) top++;
         depth = feet - 1 - top;
         for (let i = 0; i < letters.length; i++) {
             if (i % 16384 === 16383) yield;

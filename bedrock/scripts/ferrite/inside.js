@@ -59,13 +59,6 @@ function isOn(place, { from, deep, floors }) {
     return y >= 0 && y < HIGH && z >= 0 && z < deep && floors.has((x * deep + z) * HIGH + y);
 }
 
-/** The highest floor of a cave right below somebody, or undefined if it isn't there. @param {Place} place that of the cave @param {Vector3} from @returns {Vector3 | undefined} */
-export function floorBelow(place, { x, y, z }) {
-    const space = spaceOf(place), from = { x: Math.floor(x), y: Math.floor(y), z: Math.floor(z) };
-    if (space) for (; from.y >= space.from.y; from.y--) if (isOn(from, space)) return from;
-    return undefined;
-}
-
 /** Whether somebody whose feet are in this block stands on the floor of a ferrite cave. @param {import("@minecraft/server").Dimension} dimension @param {Vector3} place @returns {Generator<void, boolean>} */
 export function* isInCave(dimension, place) {
     if (dimension.id !== "minecraft:overworld") return false;
