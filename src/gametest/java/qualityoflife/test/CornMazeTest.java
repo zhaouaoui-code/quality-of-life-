@@ -616,6 +616,11 @@ public class CornMazeTest {
 		helper.startSequence().thenExecuteFor(200, () -> mobs.values().stream().flatMap(List::stream).filter(mob -> isLed(mob) || mob.getNavigation().isInProgress()).forEach(led::add)).thenExecute(() -> {
 			Map<Boolean, List<String>> names = new LinkedHashMap<>();
 			mobs.forEach((isCut, all) -> names.put(isCut, all.stream().filter(led::contains).map(mob -> mob.getType().toShortString()).toList()));
+			Mob villager = mobs.get(true).getFirst();
+			System.out.println("CORN beside the field where a maze was there are " + level.getEntitiesOfClass(Mob.class, villager.getBoundingBox().inflate(64.0)).stream().filter(mob -> mob != villager)
+					.collect(Collectors.groupingBy(mob -> mob.getType().toShortString(), TreeMap::new, Collectors.counting())) + ", and the villager at " + villager.position() + " wants to go to "
+					+ villager.getBrain().getMemory(MemoryModuleType.WALK_TARGET).map(target -> target.getTarget().currentPosition().toString()) + ", it looks at " + villager.getBrain().getMemory(MemoryModuleType.LOOK_TARGET).map(Object::toString)
+					+ ", the nearest villager is " + level.getEntitiesOfClass(Villager.class, villager.getBoundingBox().inflate(64.0)).stream().filter(mob -> mob != villager).mapToDouble(mob -> mob.distanceTo(villager)).min());
 			mobs.values().forEach(all -> all.forEach(Mob::discard));
 			chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
 			helper.assertTrue(names.get(false).size() == 3, "Of those in a maze without ears only these are led: " + names.get(false));
