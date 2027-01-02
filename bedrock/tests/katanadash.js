@@ -1625,7 +1625,7 @@ test("calm endermen and piglins, and angry ones", async (t) => {
         ["that hunts", false, (mob) => mob.triggerEvent("become_angry_event")],
         ["that was robbed", true, (mob) => mob.triggerEvent("important_block_destroyed_event")],
         ["that is calm again", false, (mob) => { mob.triggerEvent("important_block_destroyed_event"); mob.triggerEvent("become_calm_event"); }],
-        ["whose friend was hit", true, (mob) => { const other = still(t, "piglin", 5, 5); hit(other, 1, Cause.entityAttack, player); other.remove(); mob.triggerEvent("become_angry_event"); }],
+        ["whose friend was hit", true, (mob) => { hit(still(t, "piglin", 8, 5), 1, Cause.entityAttack, player); mob.triggerEvent("become_angry_event"); }],
     ])) {
         const mob = still(t, "piglin", 0, 5);
         await t.wait(2);
@@ -1635,7 +1635,7 @@ test("calm endermen and piglins, and angry ones", async (t) => {
         await pass(mob);
         t.log(`a piglin ${name}`, "lost", mob.isValid ? lossOf(mob) : 20, "a cut is shown", isShown(player, mob));
         if (isShown(player, mob) !== isCut) bad += `a piglin ${name}. `;
-        if (mob.isValid) mob.remove();
+        t.entities("minecraft:piglin").forEach((one) => one.remove());
         await t.wait(5);
     }
     t.equal(bad, "", "whom it cuts");
