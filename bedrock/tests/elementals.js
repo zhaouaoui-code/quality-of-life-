@@ -332,7 +332,8 @@ test("what is thrown at somebody small bursts above the ground", async (t) => {
     });
     t.cleanup.push(() => world.afterEvents.projectileHitEntity.unsubscribe(hits));
     const list = hurts(t), wrong = [], seen = [];
-    for (const [type, aside] of [[WAVE_BALL, 4], [GRAZE_BALL, 2], ["quality_of_life:dynamite", 3]]) for (let far = 5; far <= 8; far += 0.25) {
+    // From here they just come to its feet.
+    for (const [type, aside, nearest] of [[WAVE_BALL, 4, 8], [GRAZE_BALL, 2, 8], ["quality_of_life:dynamite", 2, 6]]) for (let far = nearest; far <= nearest + 2; far += 0.125) {
         t.fill(-4, -3, -4, 4, -1, 4, "minecraft:stone");
         const calf = t.dimension.spawnEntity("minecraft:cow", t.at(0.5, 0, 0.5), { spawnEvent: "minecraft:entity_born" }), beside = still(t, "minecraft:husk", aside, 0, 0);
         calf.addEffect("slowness", 20000, STUCK);
@@ -352,7 +353,7 @@ test("what is thrown at somebody small bursts above the ground", async (t) => {
     }
     t.log("hits", seen);
     t.equal(wrong.join(), "", "what reached nobody beside the calf");
-}, { ticks: 1600 });
+}, { ticks: 2000 });
 
 test("a wave ball flies through friends and under water", async (t) => {
     t.fill(-3, -1, -3, 3, -1, 45, "minecraft:stone");
