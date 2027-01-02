@@ -68,10 +68,11 @@ export function shapeOf(number) {
     return { hollow, wall, ground };
 }
 
-/** What every block of a dome is, by its name. The first diamond is where one can see it from the cave. @param {number} number @param {Shape} shape @param {(place: Place) => boolean} isSeen @returns {Map<string, string>} */
-export function blocksOf(number, { hollow, wall, ground }, isSeen) {
+/** What every block of a dome is, by its name. The first diamond is where one can see it from the cave. @param {number} number @param {Shape} shape @param {(place: Place) => boolean} isSeen @returns {Generator<void, Map<string, string>, void>} */
+export function* blocksOf(number, { hollow, wall, ground }, isSeen) {
     const dice = new Dice(number ^ 0x5BD1E995), blocks = new Map(), spots = CLUMPS.flatMap((count, i) => Array.from({ length: count }, () => ({ at: dice.pick(wall), stone: STONES[i] })));
-    for (const place of wall) {
+    for (const [i, place] of wall.entries()) {
+        if (i % 16 === 15) yield;
         let least = Infinity, stone = STONES[0];
         for (const spot of spots) {
             const far = place.reduce((sum, n, axis) => sum + (n - spot.at[axis]) ** 2, 0) * dice.between(0.75, 1.3);
@@ -99,8 +100,8 @@ export function blocksOf(number, { hollow, wall, ground }, isSeen) {
     return blocks;
 }
 
-/** Where glow lichen grows inside, and on which side of it the wall is. There is just enough that no place in there is quite dark. @param {number} number @param {Shape} shape @returns {{place: Place, side: Place}[]} */
-export function lichenOf(number, { hollow, wall }) {
+/** Where glow lichen grows inside, and on which side of it the wall is. There is just enough that no place in there is quite dark. @param {number} number @param {Shape} shape @returns {Generator<void, {place: Place, side: Place}[], void>} */
+export function* lichenOf(number, { hollow, wall }) {
     const dice = new Dice(number ^ 0x1B873593), walls = new Set(wall.map(nameOf)), found = [];
     /** @param {Place} place */
     const sideOf = (place) => AROUND.find((step) => walls.has(nameOf(plus(place, step))));
@@ -112,7 +113,8 @@ export function lichenOf(number, { hollow, wall }) {
         dark = dark.filter((other) => !isNear(place, other));
         if (!dark.length) break;
         let most = 0;
-        for (const other of edge) {
+        for (const [i, other] of edge.entries()) {
+            if (i % 16 === 15) yield;
             const count = dark.filter((far) => isNear(far, other)).length;
             if (count > most) [most, place] = [count, other];
         }

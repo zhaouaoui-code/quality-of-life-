@@ -1,22 +1,16 @@
 // The Colory in real land. Each of the areas colorywild, colorywildb and colorywildc runs this in a world of its own.
 import { GameMode, system, world } from "@minecraft/server";
 import { dump } from "./coloryland.js";
+import { comeTo, WAYS } from "./coming.js";
 import { ask, guestsOf, inspect, isJock, overworld, wildLichen } from "./colorytools.js";
-import { ask as askFerrite, visit } from "./ferriteland.js";
+import { visit } from "./ferriteland.js";
 import { test } from "./harness.js";
 
 const SQUARE = 19 * 16;
 const round = (n) => Math.round(n * 10) / 10;
 /** How long it may take to look for them, in milliseconds. */
-const TIME = 3 * 60 * 1000;
+const TIME = 13 * 60 * 1000;
 const PICTURES = 5;
-
-test("bench", async (t) => {
-    const { places } = await ask(t, "places", { from: { x: 0, z: 0 }, far: 2400 });
-    for (const [x, z] of places.slice(14, 24)) await ask(t, "bench", { place: { x, z } });
-    const { places: caves } = await askFerrite(t, "places", { from: { x: 420, z: 3300 }, far: 3000 });
-    for (const [x, z] of caves.slice(0, 5)) await ask(t, "bench2", { place: { x, z } });
-}, { ticks: 20 * 60 * 20, alone: true });
 
 test("colories in real land", async (t) => {
     t.log("seed", world.seed);
@@ -75,6 +69,18 @@ test("colories in real land", async (t) => {
     t.equal(wrong.join("; "), "", "what is wrong");
     saved = domes.map(({ dome }) => dome);
 }, { ticks: 20 * 60 * 20, alone: true });
+
+/** From here on somebody could look for a way down into the caves. */
+const NEAR = 128;
+
+test("a place is done before somebody who comes there gets near", async (t) => {
+    const { places } = await ask(t, "places", { from: { x: 0, z: 0 }, far: 4000 });
+    for (const [name, speed] of Object.entries(WAYS)) {
+        const [x, z] = places.pop(), { what, away, ticks } = await comeTo(t, { x, z }, speed, async () => (await ask(t, "recall", { place: { x, z } })).dome);
+        t.log(name, "he is still", away, "blocks away after", ticks, "ticks:", what ? "a dome" : "none");
+        t.ok(away >= NEAR, `${name} he is only ${away} blocks away`);
+    }
+}, { ticks: 20 * 60 * 6, alone: true });
 
 /** @type {any[]} */
 let saved = [];

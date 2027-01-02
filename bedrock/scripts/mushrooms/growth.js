@@ -79,7 +79,7 @@ export function growGarden(dimension, center) {
 function* garden(garden) {
     for (let i = 0, trees = 0; i < TREE_ATTEMPTS && trees < 2; i++) {
         const block = garden.natural();
-        if (block && growTree(block)) trees++;
+        if (block && (yield* growTree(block))) trees++;
         yield;
     }
     // Low branches of the trees can cover much of the ground, so look for other spots.
@@ -93,11 +93,12 @@ function* garden(garden) {
     }
 }
 
-/** @param {Block} block @returns {boolean} */
-function growTree(block) {
+/** @param {Block} block @returns {Generator<void, boolean, void>} */
+function* growTree(block) {
     if (!isFreeForTrunk(block)) return false;
     const plan = new Plan(block.dimension, block.location);
     if (!planTree(plan, () => wideFoot(block))) return false;
+    yield;
     plan.grow();
     return true;
 }
@@ -170,6 +171,7 @@ function* netherGarden(garden, thrower) {
         if (block && isFreeForTrunk(block)) {
             const plan = new Plan(garden.dimension, block.location);
             isGrown = planFungus(plan);
+            yield;
             if (isGrown) plan.grow();
         }
         yield;

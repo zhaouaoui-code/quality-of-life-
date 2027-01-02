@@ -26,10 +26,16 @@ const PROPERTY = "quality_of_life:colory_";
 /** @param {Place} place */
 const nameOf = ({ x, z }) => `${PROPERTY}${x}_${z}`;
 
+/** What was worked out already, by the numbers of the square. @type {Map<string, Place>} */
+const places = new Map();
+
 /** The middle of the marked land of a square. The game turns it around the corner of the chunk in which it starts. @param {number} x @param {number} z @returns {Place} */
 function placeIn(x, z) {
-    const seed = BigInt(world.seed), chunk = startIn(KIND, x, z, seed), middle = TURNS[turnIn(chunk, seed)]({ x: WIDE / 2, z: WIDE / 2 });
-    return { x: chunk.x * 16 + middle.x, z: chunk.z * 16 + middle.z };
+    const known = places.get(`${x} ${z}`);
+    if (known) return known;
+    const seed = BigInt(world.seed), chunk = startIn(KIND, x, z, seed), middle = TURNS[turnIn(chunk, seed)]({ x: WIDE / 2, z: WIDE / 2 }), place = { x: chunk.x * 16 + middle.x, z: chunk.z * 16 + middle.z };
+    places.set(`${x} ${z}`, place);
+    return place;
 }
 
 /** All places that are at most so many blocks away, the nearest first. @param {Place} from @param {number} far @param {number} [notNearer] */

@@ -33,7 +33,7 @@ function makeLists() {
 /** @type {ReturnType<typeof makeLists> | undefined} */
 let lists;
 /** The game doesn't say which blocks it has before the world is there. */
-export const blockLists = () => (lists ??= makeLists());
+const blockLists = () => (lists ??= makeLists());
 
 /** @param {string} [type] */
 export const isRock = (type = "") => blockLists().rocks.includes(type) || blockLists().cobbled.includes(type);

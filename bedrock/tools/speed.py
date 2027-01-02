@@ -1,4 +1,4 @@
-"""Measures how fast the game is with an older release and with this version: a player who travels through new land, and ten who stand in different places.
+"""Measures how fast the game is with an older release and with this version: a player who travels through new land, ten who stand in different places, and ten who ride in ten directions.
 
 server.py does this for tests that have the lines "// release: <commit of the release>" and "// speed: compare". Every time it is the same world without any land, and each version is the first one once, because a machine gets slower or faster while it works.
 """
@@ -28,20 +28,25 @@ def play(server, name, players, profiled=False):
     """Runs the tests once. Returns the lines, and how long the processor worked between two marks. The profiler makes everything slower, so that time doesn't count then."""
     print(f"::group::{name}", flush=True)
     oldworld.let_go()
+    start = time.time()
     process, work = bedrock.Server(server), {}
     players.watch(process)
-    for part in ("travel", "standing"):
+    for part in ("travel", "standing", "ten directions"):
         if process.wait(f"MARK. {part} begins|TESTS DONE", 300):
             begin, since = worked(process.process), time.time()
             if profiled:
                 profile(process, server, part)
             if process.wait(f"MARK. {part} ends|TESTS DONE", 300):
                 work[part] = {"processor": round(worked(process.process) - begin, 1), "seconds": round(time.time() - since, 1)}
+                process.say("script watchdog exportstats")
             if profiled and part == "travel":
                 profile(process, server, "nine more come")
     process.wait("TESTS DONE", 300)
     process.stop()
     players.leave()
+    for file in server.rglob("*"):
+        if file.is_file() and "worlds" not in file.parts and file.stat().st_mtime > start:
+            print("FILE", file, file.stat().st_size, file.read_text(errors="replace")[:1500] if "stat" in file.name.lower() or file.suffix == ".json" else "")
     print("::endgroup::", flush=True)
     return process.lines, work
 

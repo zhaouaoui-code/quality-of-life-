@@ -1,6 +1,7 @@
 // Ferrite caves below real cherry groves. The world of these tests is a normal one, and everything here was made by the game and grown by the scripts.
 // world: normal
 import { BlockPermutation, BlockVolume, GameMode, system, world } from "@minecraft/server";
+import { comeTo, watch, WAYS } from "./coming.js";
 import { findPlaces, findSeed, goThere, growCaves, HALF, isCave, look, recall, SEED, spikeAt, visited } from "./ferritecaves.js";
 import { ask, inBox, overworld, visit } from "./ferriteland.js";
 import { restartTest, test } from "./harness.js";
@@ -42,6 +43,41 @@ test("a cave grows before anybody is there", async (t) => {
     const start = system.currentTick, cave = await finished(t, place);
     t.log("done", system.currentTick - start, "ticks after somebody came near", JSON.stringify(cave));
 }, { ticks: 4000, alone: true });
+
+/** From here on nobody sees a cave appear. */
+const SIGHT = 256;
+
+test("a cave is there before somebody who comes there can see it", async (t) => {
+    for (const [name, speed] of Object.entries(WAYS)) {
+        const place = await findNew(t), { what, away, ticks } = await comeTo(t, place, speed, async () => {
+            const cave = await recall(t, place);
+            return cave === null || isCave(cave) ? cave : undefined;
+        });
+        t.log(name, "he is still", away, "blocks away after", ticks, "ticks:", what?.sign ?? what);
+        t.ok(away >= SIGHT, `${name} he is only ${away} blocks away`);
+    }
+}, { ticks: 20 * 60 * 6, alone: true });
+
+test("nobody sees a cave appear who looks there all the time", async (t) => {
+    for (let n = 0; n < 8; n++) {
+        const place = await findNew(t);
+        let sign;
+        await visit(t, place, 96, async (dimension) => {
+            const ground = dimension.getTopmostBlock(place).location, at = { x: ground.x + 30, y: ground.y + 40, z: ground.z + 30 }, somebody = watch(t, at, ground), growing = visited(t, place);
+            for (let cave; cave === undefined; await t.wait(5)) cave = await recall(t, place);
+            await t.wait(300);
+            const before = await recall(t, place);
+            somebody.lookAt({ ...at, y: at.y + 50 });
+            const start = system.currentTick, cave = await growing;
+            t.log(place, "after 300 ticks", before === "half" ? "it isn't there yet" : before?.sign ?? "nothing shows", "and", system.currentTick - start, "ticks after he looked away", cave?.sign);
+            somebody.leave();
+            sign = cave?.sign;
+            if (sign) t.equal(before, "half", "the cave while somebody looked there");
+        });
+        if (sign) return;
+    }
+    throw new Error("no cave has a sign");
+}, { ticks: 20 * 60 * 5, alone: true });
 
 test("what somebody built stays", async (t) => {
     const place = await findNew(t);

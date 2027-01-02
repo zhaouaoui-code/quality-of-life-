@@ -87,9 +87,9 @@ export async function visited(place, soon) {
 /** What a block is called at that height. @param {string} type @param {number} y */
 const madeOf = (type, y) => `minecraft:${y >= 0 ? type : type === "cobblestone" ? "cobbled_deepslate" : type.endsWith("_ore") ? `deepslate_${type}` : type}`;
 
-/** All blocks of a dome, by their places. @param {Spot} spot @param {number} number @param {Shape} shape @param {(block: Block) => Vector3} place */
-function plan({ seen, fill }, number, shape, place) {
-    const isSeen = new Set(seen.map(nameOf)), types = blocksOf(number, shape, (block) => isSeen.has(nameOf(block)));
+/** All blocks of a dome, by their places. @param {Spot} spot @param {number} number @param {Shape} shape @param {(block: Block) => Vector3} place @returns {Generator<void, Map<string, Vector3[]>, void>} */
+function* plan({ seen, fill }, number, shape, place) {
+    const isSeen = new Set(seen.map(nameOf)), types = yield* blocksOf(number, shape, (block) => isSeen.has(nameOf(block)));
     /** What goes where, all blocks of a kind together. @type {Map<string, Vector3[]>} */
     const all = new Map();
     /** @param {string} type @param {Vector3} at */
@@ -101,6 +101,7 @@ function plan({ seen, fill }, number, shape, place) {
         put(below && STONES.has(below.typeId) ? below.typeId : at.y < 0 ? "minecraft:deepslate" : "minecraft:stone", at);
     };
     for (const block of fill) if (!types.has(nameOf(block))) putRock(place(block));
+    yield;
     const isFilled = new Set([...types.keys(), ...fill.map(nameOf)]);
     for (const [x, , z] of shape.ground) {
         let y = -1;
@@ -109,6 +110,7 @@ function plan({ seen, fill }, number, shape, place) {
         let block = overworld().getBlock(place([x, y, z]));
         for (; block && LOOSE.has(block.typeId); block = block.below()) hanging.push(block.location);
         if (!isRock(block?.typeId)) hanging.forEach(putRock);
+        yield;
     }
     for (const [name, type] of types) {
         const at = place(/** @type {Block} */ (name.split(" ").map(Number)));
@@ -144,7 +146,7 @@ function finish(place, dome) {
     return dome;
 }
 
-/** Builds a dome, all of it in one step. Undefined if that isn't possible at the moment. @param {Place} place @param {Spot} spot @param {number} number @param {Shape} shape @returns {Generator<void, Dome | null | undefined, void>} */
+/** Builds a dome, all of it in the last step. Undefined if that isn't possible at the moment. @param {Place} place @param {Spot} spot @param {number} number @param {Shape} shape @returns {Generator<void, Dome | null | undefined, void>} */
 function* build(place, spot, number, shape) {
     const dimension = overworld(), from = cornerOf(place), [x, y, z] = spot.at, at = add(from, { x, y, z }), toWorld = turned(spot.turn, [at.x, at.y, at.z]);
     /** @param {Block} block */
@@ -152,15 +154,19 @@ function* build(place, spot, number, shape) {
         const [x, y, z] = toWorld(block);
         return { x, y, z };
     };
-    if (isWatched(at, spot.beside.map(placeOf))) return undefined;
+    const beside = spot.beside.map(placeOf);
+    if (isWatched(at, beside)) return undefined;
+    yield;
+    const blocks = yield* plan(spot, number, shape, placeOf), lichen = yield* lichenOf(number, shape);
+    if (isWatched(at, beside)) return undefined;
     // Another one may have been built meanwhile
     if (domesAround(at, APART).length || dimension.containsBlock(new BlockVolume(placeOf(DRY[0]), placeOf(DRY[1])), { includeTypes: wet() }, true)) return finish(place, null);
-    const blocks = plan(spot, number, shape, placeOf), strangers = thoseAt(at);
+    const strangers = thoseAt(at);
     // Somebody was faster
     if (dimension.containsBlock(new ListBlockVolume([...blocks.values()].flat()), { excludeTypes: replaceable() }) || strangers.some((one) => one.nameTag || !one.matches({ families: ["mob"] }) && one.typeId !== "minecraft:item")) return undefined;
     for (const one of strangers) one.remove();
     for (const [type, places] of blocks) dimension.fillBlocks(new ListBlockVolume(places), type);
-    for (const { place: block, side } of lichenOf(number, shape)) {
+    for (const { place: block, side } of lichen) {
         const way = turned(spot.turn, [0, 0, 0])(side).join(" ");
         dimension.setBlockPermutation(placeOf(block), BlockPermutation.resolve("minecraft:glow_lichen", { multi_face_direction_bits: LICHEN[way] }));
     }

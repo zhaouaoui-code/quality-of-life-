@@ -48,7 +48,7 @@ function makeLists() {
 /** @type {ReturnType<typeof makeLists> | undefined} */
 let lists;
 /** The game doesn't say which blocks it has before the world is there. */
-export const blockLists = () => (lists ??= makeLists());
+const blockLists = () => (lists ??= makeLists());
 
 /** Reads a box of whole chunks. All of it has to be loaded. @param {Dimension} dimension @param {Vector3} from @param {Vector3} size */
 export function* readLand(dimension, from, size) {
@@ -66,7 +66,7 @@ const BLOCKS = [
     [VINE, "minecraft:air"], [CAVE, "minecraft:air"], [POOL, "minecraft:water"], [PETALS, "minecraft:pink_petals"],
 ];
 /** What can be put into the world in one go. */
-const MOST = 2048;
+const MOST = 512;
 
 /** How many of the places that one sees are looked at, above and below. */
 const LOOKS = 24;

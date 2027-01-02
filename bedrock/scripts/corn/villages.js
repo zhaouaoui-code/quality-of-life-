@@ -42,13 +42,18 @@ function startIn(x, z, seed) {
 /** What was worked out already: the place in every square, if the land there may be right. @type {Map<string, Place | undefined>} */
 const places = new Map();
 
-/** @param {number} x @param {number} z */
-function placeIn(x, z) {
+/** @param {number} x @param {number} z @returns {Generator<void, Place | undefined, void>} */
+function* placeIn(x, z) {
     const key = `${x} ${z}`;
-    if (!places.has(key)) {
-        const place = startIn(x, z, BigInt(world.seed));
-        places.set(key, isNearLand({ biomes: BIOMES }, world.getDimension("overworld"), place, 128, NEAR) ? place : undefined);
+    if (places.has(key)) return places.get(key);
+    const place = startIn(x, z, BigInt(world.seed));
+    let isNear = false;
+    // To look for one of them takes up to a few milliseconds
+    for (const biome of BIOMES) {
+        isNear ||= isNearLand({ biomes: [biome] }, world.getDimension("overworld"), place, 128, NEAR);
+        yield;
     }
+    places.set(key, isNear ? place : undefined);
     return places.get(key);
 }
 
@@ -58,7 +63,7 @@ export function* villagesAround(from, far, notNearer = 0) {
     for (let x = Math.floor((from.x - far) / SQUARE); x <= Math.floor((from.x + far) / SQUARE); x++) {
         for (let z = Math.floor((from.z - far) / SQUARE); z <= Math.floor((from.z + far) / SQUARE); z++) {
             if (Math.max(Math.abs((x + 0.5) * SQUARE - from.x), Math.abs((z + 0.5) * SQUARE - from.z)) < notNearer - SQUARE) continue;
-            const place = placeIn(x, z);
+            const place = yield* placeIn(x, z);
             if (place) found.push({ ...place, away: Math.hypot(place.x - from.x, place.z - from.z) });
             yield;
         }

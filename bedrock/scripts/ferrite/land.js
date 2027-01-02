@@ -27,8 +27,9 @@ const IS_GROUND = new Uint8Array(KINDS);
 for (const kind of [ROCK, SOIL, SOFT, IRON, THERMITE]) IS_GROUND[kind] = 1;
 const IS_OPEN = new Uint8Array(KINDS);
 for (const kind of [AIR, PLANT, LAID, CAVE, PETALS, VINE]) IS_OPEN[kind] = 1;
-/** How far one has to stay away when digging. @type {Record<number, number>} */
-const DISTANCES = { [WATER]: 2, [LAVA]: 2, [DECOR]: 1, [STRANGE]: 3, [BUILT]: 1, [LAID]: 1 };
+/** How far one has to stay away when digging. */
+const DISTANCES = new Uint8Array(KINDS);
+for (const [kind, far] of [[WATER, 2], [LAVA, 2], [DECOR, 1], [STRANGE, 3], [BUILT, 1], [LAID, 1]]) DISTANCES[kind] = far;
 /** How many blocks of earth there have to be below a tree. */
 export const ROOTS = 4;
 /** How far below the grass there is soil. */
@@ -146,7 +147,7 @@ export class Land {
         const steps = this.steps;
         for (let i = 0; i < cells.length; i++) {
             const kind = cells[i];
-            if (kind in DISTANCES && steps.some((step) => cells[i + step] !== kind)) this.forbid(i, kind);
+            if (DISTANCES[kind] && steps.some((step) => cells[i + step] !== kind)) this.forbid(i, kind);
             if (i % 8192 === 8191) yield;
         }
     }

@@ -1,4 +1,6 @@
 // What the land around a village is like: how high its ground is, and where houses, water and trees are.
+import { BlockVolume } from "@minecraft/server";
+import { known } from "../gremlins/grounds.js";
 import { isNewChunk } from "../lib/places.js";
 
 /** @typedef {import("@minecraft/server").Dimension} Dimension */
@@ -33,6 +35,8 @@ const DEEP = 20;
 /** What is in a column. Snow, sand and rock count as water, because there is no maze either. */
 export const FREE = 0, WET = 1, BUILT = 2, TREE = 3;
 const CHUNK = 16;
+/** Between these heights water matters. No village is lower. */
+const LOW = 50, TOP = 319;
 /** How near the houses are, for columns that are farther than this. */
 export const FAR = 999;
 
@@ -73,36 +77,39 @@ export class Ground {
 
     /** Reads all of it. Its land has to be loaded. */
     * read() {
-        const { dimension, from, size } = this, houses = [];
+        const { dimension, from, size } = this, houses = [], wet = { includeTypes: known(...WATER) };
         for (let x = from.x; x < from.x + size; x += CHUNK) {
             for (let z = from.z; z < from.z + size; z += CHUNK) {
-                const isNew = isNewChunk(dimension, x, z) ? 1 : 0;
+                const isNew = isNewChunk(dimension, x, z) ? 1 : 0, isDry = !dimension.containsBlock(new BlockVolume({ x, y: LOW, z }, { x: x + CHUNK - 1, y: TOP, z: z + CHUNK - 1 }), wet, true);
                 for (let a = x; a < x + CHUNK; a++) {
                     for (let c = z; c < z + CHUNK; c++) {
                         const column = this.at(a, c);
                         this.isNew[column] = isNew;
-                        if (this.readColumn(a, c, column)) houses.push(column);
+                        if (this.readColumn(a, c, column, isDry)) houses.push(column);
                     }
                     yield;
                 }
             }
         }
-        const all = new Set(houses), low = houses.map((column) => this.high[column]).sort((a, b) => a - b)[houses.length >> 1] - DEEP;
-        const real = houses.filter((column) => this.high[column] > low && this.around(column).filter((other) => all.has(other)).length >= MANY);
+        const all = new Set(houses), low = houses.map((column) => this.high[column]).sort((a, b) => a - b)[houses.length >> 1] - DEEP, real = [];
+        for (const [i, column] of houses.entries()) {
+            if (this.high[column] > low && this.around(column).filter((other) => all.has(other)).length >= MANY) real.push(column);
+            if (i % 128 === 127) yield;
+        }
         this.houses = real.length;
         yield* this.spread(real);
     }
 
-    /** Returns whether there is a house. @param {number} x @param {number} z @param {number} column */
-    readColumn(x, z, column) {
+    /** Returns whether there is a house. @param {number} x @param {number} z @param {number} column @param {boolean} isDry whether there is no water anywhere near. To look for it takes longer than everything else */
+    readColumn(x, z, column, isDry) {
         let block = this.dimension.getTopmostBlock({ x, z }), kind = FREE;
         // The game looks through water and snow
-        const above = block?.above();
+        const above = isDry ? undefined : block?.above();
         if (above && (WATER.has(above.typeId) || above.isWaterlogged)) kind = WET;
         for (; block; block = block.below()) {
             const type = block.typeId;
             if (GROUND.has(type)) break;
-            if (WATER.has(type) || block.isWaterlogged) kind = WET;
+            if (!isDry && (WATER.has(type) || block.isWaterlogged)) kind = WET;
             else if (isLog(type)) kind = TREE;
             else if (!block.isAir && !isPlant(type) && !isLeaves(type)) {
                 this.kind[column] = BUILT;
@@ -126,7 +133,7 @@ export class Ground {
                 [far[next], house[next]] = [far[column] + 1, house[column]];
                 houses.push(next);
             }
-            if (i % 512 === 0) yield;
+            if (i % 128 === 0) yield;
         }
     }
 }

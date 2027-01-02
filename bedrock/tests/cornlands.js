@@ -1,5 +1,6 @@
 // Corn mazes in real land. Each of the areas cornwild, cornwildb and cornwildc runs this in a world of its own, where everything was made by the game and grown by the scripts.
 import { BlockVolume, GameMode, system, world } from "@minecraft/server";
+import { comeTo, WAYS } from "./coming.js";
 import { ask, barrelOf, dump, find, HOUSES, inspect, overworld, STALKS, VILLAGE, wrongLoot } from "./cornland.js";
 import { visit } from "./ferriteland.js";
 import { test } from "./harness.js";
@@ -211,6 +212,20 @@ test("no corn maze appears as long as somebody looks at its place", async (t) =>
     }
     t.ok(maze, "no village has one");
 }, { ticks: 20 * 60 * 8, alone: true });
+
+/** From here on nobody sees a maze appear. */
+const SIGHT = 256;
+
+test("a corn maze is there before somebody who comes there can see it", async (t) => {
+    for (const [name, speed] of Object.entries(WAYS)) {
+        const place = places.shift(), { what, away, ticks } = await comeTo(t, place, speed, async () => {
+            const { maze } = await ask(t, "recall", { place });
+            return maze?.plan ? undefined : maze;
+        });
+        t.log(name, "he is still", away, "blocks away after", ticks, "ticks:", what ? "a maze" : "none");
+        t.ok(away >= SIGHT, `${name} he is only ${away} blocks away`);
+    }
+}, { ticks: 20 * 60 * 6, alone: true });
 
 test("villagers don't stay in a corn maze for good", async (t) => {
     const [{ maze }] = grown, player = t.player(0, 0, 0, { mode: GameMode.Creative }), isInside = ({ location }) => Math.abs(location.x - maze.middle.x - 0.5) < 11.5 && Math.abs(location.z - maze.middle.z - 0.5) < 11.5;

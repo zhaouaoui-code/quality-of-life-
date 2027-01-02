@@ -27,17 +27,24 @@ export function inWorld({ middle, turn }, x, z) {
 
 /** Sums of everything to the north and west, so that what is in a rectangle is known at once. */
 class Sums {
-    /** @param {number} size @param {(column: number) => number} value */
-    constructor(size, value) {
+    /** @param {number} size */
+    constructor(size) {
         this.wide = size + 1;
         this.sums = new Float64Array(this.wide * this.wide);
+    }
+
+    /** @param {number} size @param {(column: number) => number} value @returns {Generator<void, Sums, void>} */
+    static* of(size, value) {
+        const all = new Sums(size), { sums, wide } = all;
         for (let x = 0; x < size; x++) {
             let row = 0;
             for (let z = 0; z < size; z++) {
                 row += value(x * size + z);
-                this.sums[(x + 1) * this.wide + z + 1] = this.sums[x * this.wide + z + 1] + row;
+                sums[(x + 1) * wide + z + 1] = sums[x * wide + z + 1] + row;
             }
+            if (x % 16 === 15) yield;
         }
+        return all;
     }
 
     /** @param {number} x1 @param {number} z1 @param {number} x2 @param {number} z2 both ends included */
@@ -53,14 +60,8 @@ class Sums {
  */
 export function* candidates(ground, dice) {
     const { far, from, high, house, isNew, kind, size } = ground;
-    const taken = new Sums(size, (column) => (kind[column] === FREE || kind[column] === TREE) && isNew[column] ? 0 : 1);
-    yield;
-    const heights = new Sums(size, (column) => high[column]);
-    yield;
-    const squares = new Sums(size, (column) => high[column] ** 2);
-    yield;
-    const trees = new Sums(size, (column) => (kind[column] === TREE ? 1 : 0));
-    yield;
+    const taken = yield* Sums.of(size, (column) => (kind[column] === FREE || kind[column] === TREE) && isNew[column] ? 0 : 1), heights = yield* Sums.of(size, (column) => high[column]);
+    const squares = yield* Sums.of(size, (column) => high[column] ** 2), trees = yield* Sums.of(size, (column) => (kind[column] === TREE ? 1 : 0));
     const found = [];
     for (let turn = 0; turn < TURNS.length; turn++) {
         for (let x = 0; x < size; x += APART) {

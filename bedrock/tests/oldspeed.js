@@ -11,6 +11,8 @@ import { test } from "./harness.js";
 const FROM = { x: 370, z: 2340 }, TO = { x: 420, z: 3300 }, STEPS = 1600, HIGH = 180;
 /** Where ten players stand: in land of all kinds that one of them has come past, far apart from each other. */
 const PLACES = Array.from({ length: 10 }, (_, i) => [FROM.x + i * 5, FROM.z + i * 105]);
+/** And then all ten ride away from one place, each of them in a direction of his own: for so many ticks, and so many blocks in each. */
+const CENTER = { x: -2400, z: 2800 }, DIRECTIONS = 1200, FAST = 0.6;
 const mark = (name) => console.info(`[MARK] ${name}`);
 
 /** On the ground, as soon as it is there. */
@@ -75,4 +77,14 @@ test("speed", async (t) => {
     const standing = await measure(1000);
     mark("standing ends");
     t.log("SPEED standing", standing);
-}, { ticks: 9000 });
+    // Everybody gets land of his own all the time, and the caves, mazes and Colories in it
+    mark("ten directions begins");
+    const all = await measure(DIRECTIONS, (i) => {
+        for (const [n, player] of players.entries()) {
+            const turn = n * Math.PI / 5;
+            player.teleport({ x: CENTER.x + Math.cos(turn) * i * FAST, y: HIGH, z: CENTER.z + Math.sin(turn) * i * FAST }, { dimension: overworld });
+        }
+    });
+    mark("ten directions ends");
+    t.log("SPEED ten directions", all);
+}, { ticks: 12000 });
