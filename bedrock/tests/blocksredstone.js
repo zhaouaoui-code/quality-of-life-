@@ -130,8 +130,6 @@ test("short signals while land with redstone on it is unloaded", async (t) => {
         if (way === ways[1] || way === ways[2]) t.set(x, 0, z + 1, "minecraft:stone");
         if (way === ways[2]) t.set(x, 0, z + 2, "minecraft:unpowered_repeater", { "minecraft:cardinal_direction": "south" });
         if (way === ways[3]) t.set(x, 0, z + 1, "minecraft:redstone_wire");
-        // At a very short signal ours can open and close again between two looks. Beside dust that would be no proof, because they also try whether it is meant for them
-        else t.set(x, 0, z - 1, "minecraft:observer", { "minecraft:facing_direction": "south" });
         give(place, false);
     }
     await t.wait(10);
@@ -147,7 +145,7 @@ test("short signals while land with redstone on it is unloaded", async (t) => {
                     give(place, place.on);
                 }
                 place.given ||= isGiven(place);
-                place.heard ||= isOpen(t, x, z) !== place.before || (!turns && way !== ways[3] && t.block(x, 0, z - 1).permutation.getState("powered_bit"));
+                place.heard ||= isOpen(t, x, z) !== place.before;
                 if (age !== ROUND - 1) continue;
                 const name = `${kind.replace(Q, "").replace(M, "m:")} beside ${way}`;
                 if (place.given) {

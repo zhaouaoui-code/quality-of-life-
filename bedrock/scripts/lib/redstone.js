@@ -12,7 +12,7 @@ const DUST = "minecraft:redstone_wire";
 /** These only give power to what is in front of them. */
 const GIVES_AHEAD = /(repeater|comparator|observer)$/;
 /** These use power and keep it, unlike lamps and dispensers, which lead that of a lever on them through like a stone. Nobody can be sure about things of other add-ons. */
-const KEEPS = /(redstone_wire|door|gate|piston|hopper|golden_rail|activator_rail|tnt|bell|bulb|_shelf|head|skull|lightning_rod|dripleaf)$|^(?!minecraft:)/;
+const KEEPS = /(redstone_wire|door|gate|piston|hopper|golden_rail|activator_rail|tnt|bell|bulb|structure_block|_shelf|head|skull|lightning_rod|dripleaf)$|^(?!minecraft:)/;
 
 /** @param {Block} block */
 export const hasPower = (block) => (block.getRedstonePower() ?? 0) > 0;
