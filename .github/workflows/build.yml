@@ -124,7 +124,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ["alone", "with villager buckets", "from 1.10.0", "speed"]
+        # How fast it is and worlds that are older still only with the tag of its own
+        part: ${{ fromJSON(contains(github.event.head_commit.message, '[test old world]') && '["alone", "with villager buckets", "from 1.10.0", "speed"]' || '["alone", "with villager buckets"]') }}
     env:
       # The last commits of the releases 1.10.0 and 1.11.1
       OLD_RELEASE: ${{ matrix.part == 'from 1.10.0' && 'd1204831e91eac4eaf99cc1c49f616ad4da67056' || '1d1f991ebd6dceefe5e5cd3cae311875aaf730c5' }}

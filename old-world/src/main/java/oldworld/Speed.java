@@ -17,6 +17,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -58,7 +59,8 @@ final class Speed {
 	}
 
 	private static String version() {
-		return FabricLoader.getInstance().getModContainer(Goods.MOD).orElseThrow().getMetadata().getVersion().getFriendlyString();
+		String name = System.getProperty("oldworld.name");
+		return name != null ? name : FabricLoader.getInstance().getModContainer(Goods.MOD).orElseThrow().getMetadata().getVersion().getFriendlyString();
 	}
 
 	/** One line for each thing that was measured. They are put together when all servers are done. */
@@ -70,12 +72,23 @@ final class Speed {
 		}
 	}
 
+	/** From when until when something was measured, for who looks at what the server did meanwhile. */
+	private static void writeSpan(String name, long start) {
+		try {
+			Files.writeString(OldWorld.FILES.resolve("spans.txt"), name + " " + start + " " + System.currentTimeMillis() + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+		} catch (IOException problem) {
+			throw new UncheckedIOException(problem);
+		}
+	}
+
 	private static BlockPos find(ServerLevel level, Predicate<Holder<Biome>> isRight) {
 		return level.findClosestBiome3d(isRight, new BlockPos(0, 64, 0), SEARCH, 32, 64).getFirst();
 	}
 
 	static void land(MinecraftServer server, Steps steps) {
 		ServerLevel level = server.overworld();
+		steps.then("what there is", () -> Report.note("structures of the mod in this world: " + level.getChunkSource().getGeneratorState().possibleStructureSets().stream()
+				.flatMap(set -> set.value().structures().stream()).map(entry -> entry.structure().unwrapKey().orElseThrow().identifier()).filter(Goods::isOurs).map(Identifier::getPath).sorted().toList()));
 		// The first chunks are always slow.
 		steps.then("warm up", () -> Land.hold(level, Land.Place.around("warm", "overworld", new ChunkPos(-400, -400), LAND_RADIUS).chunks()));
 		land(steps, level, "cherry_grove", biome -> biome.is(Biomes.CHERRY_GROVE));
@@ -88,12 +101,15 @@ final class Speed {
 		steps.then("land " + name, () -> {
 			ChunkPos middle = ChunkPos.containing(find(level, isRight));
 			Land.Place place = Land.Place.around(name, "overworld", middle, LAND_RADIUS);
+			long date = System.currentTimeMillis();
 			long start = System.nanoTime();
 			Land.hold(level, place.chunks());
 			write("land", name, (System.nanoTime() - start) / 1.0E6);
+			writeSpan(name, date);
 			Land.release(level, place.chunks());
 			double[] times = new double[ROW * ROWS];
 			long began = System.nanoTime();
+			date = System.currentTimeMillis();
 
 			// As if somebody walked there: one chunk after the other.
 			for (int i = 0; i < times.length; i++) {
@@ -103,7 +119,10 @@ final class Speed {
 			}
 
 			write("one_by_one", name, (System.nanoTime() - began) / 1.0E6);
-			write("slowest_chunk", name, Arrays.stream(times).max().orElseThrow());
+			writeSpan(name + "_one_by_one", date);
+			Arrays.sort(times);
+			write("slowest_chunk", name, times[times.length - 1]);
+			write("tenth_slowest_chunk", name, times[times.length - 10]);
 		});
 	}
 
@@ -182,9 +201,12 @@ final class Speed {
 		steps.then("sprint", () -> server.tickRateManager().requestGameToSprint(WARM_UP_TICKS + TICKS + 20));
 		steps.idle(WARM_UP_TICKS);
 		steps.then("begin", times::begin);
+		long[] date = new long[1];
+		steps.then("date", () -> date[0] = System.currentTimeMillis());
 		steps.idle(TICKS);
 		steps.then("end", () -> {
 			double[] sorted = times.end();
+			writeSpan(name, date[0]);
 			write("tick_average", name, Arrays.stream(sorted).average().orElseThrow());
 			write("tick_95_percent", name, sorted[sorted.length * 95 / 100]);
 			write("tick_slowest", name, sorted[sorted.length - 1]);

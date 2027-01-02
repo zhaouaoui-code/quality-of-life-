@@ -9,11 +9,14 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.Map;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
@@ -32,6 +35,8 @@ record Snapshot(CompoundTag all) {
 	/** What time does to a chunk, and what the game works out again. */
 	private static final List<String> IGNORED_IN_CHUNKS = List.of("LastUpdate", "InhabitedTime", SerializableChunkData.HEIGHTMAPS_TAG, SerializableChunkData.IS_LIGHT_ON_TAG);
 	private static final int SECTION = 4096;
+	/** Names of the mod, also in the middle of a text. */
+	static final Pattern NAME = Pattern.compile("\\b" + Goods.MOD + ":[a-z0-9_/.-]+");
 
 	static Snapshot empty() {
 		CompoundTag all = new CompoundTag();
@@ -101,6 +106,48 @@ record Snapshot(CompoundTag all) {
 		CompoundTag tag = output.buildResult();
 		tag.putString("id", entity.getType().toShortString());
 		return tag;
+	}
+
+	/** Says how much of what a version has is in here, and what is not. */
+	void reportNames(CompoundTag ids) {
+		Set<String> saved = new TreeSet<>();
+		collectNames(this.all, saved);
+		Set<String> others = new TreeSet<>(saved);
+		List<String> nowhere = new ArrayList<>();
+
+		for (String registry : ids.keySet()) {
+			Set<String> names = new TreeSet<>(ids.getCompoundOrEmpty(registry).keySet());
+			int count = names.size();
+			others.removeAll(names);
+			names.removeAll(saved);
+
+			if (names.size() == count) {
+				nowhere.add(registry);
+			} else {
+				Report.measured("saved: " + (count - names.size()) + " of " + count + " in " + registry + (names.isEmpty() ? "" : ", but not " + names));
+			}
+		}
+
+		Report.note("saved: nothing of " + nowhere + ", but also " + others);
+	}
+
+	private static void collectNames(Tag tag, Set<String> names) {
+		if (tag instanceof CompoundTag compound) {
+			compound.keySet().forEach(key -> collectNames(key, names));
+			compound.values().forEach(value -> collectNames(value, names));
+		} else if (tag instanceof ListTag list) {
+			list.forEach(entry -> collectNames(entry, names));
+		} else if (tag instanceof StringTag(String text)) {
+			collectNames(text, names);
+		}
+	}
+
+	private static void collectNames(String text, Set<String> names) {
+		Matcher matcher = NAME.matcher(text);
+
+		while (matcher.find()) {
+			names.add(matcher.group());
+		}
 	}
 
 	List<Differences.Difference> compareChunks(Snapshot later) {

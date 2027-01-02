@@ -80,16 +80,16 @@ problems() {
 compare_logs() {
 	local lines
 	lines=$(comm -23 <(problems "$1") <(problems "$2"))
-	echo "$lines" | grep -E "$OURS" | head -25 | while read -r line; do echo "PLAYTHROUGH $3 in the log of $1: ${line:0:500}"; done
-	[ "$3" = "wrong:" ] && echo "$lines" | grep -qE "$OURS" && FAILED=1
-	echo "$lines" | grep -vE "$OURS" | grep . | head -12 | while read -r line; do echo "PLAYTHROUGH note other lines in the log of $1: ${line:0:300}"; done
+	grep -m 25 -E "$OURS" <<< "$lines" | while read -r line; do echo "PLAYTHROUGH $3 in the log of $1: ${line:0:500}"; done
+	[ "$3" = "wrong:" ] && grep -qE "$OURS" <<< "$lines" && FAILED=1
+	grep -vE "$OURS|^$" <<< "$lines" | sed 12q | while read -r line; do echo "PLAYTHROUGH note other lines in the log of $1: ${line:0:300}"; done
 	echo "PLAYTHROUGH measured $(problems "$1" | wc -l) problems in the log of $1, $(problems "$2" | wc -l) in that of $2, $(problems "$1" | grep -cE "$OURS") of $1 name the mod"
 }
 
 worlds() {
 	serve scout scout "$NEW" fresh
 	serve fill fill "$OLD" world
-	problems fill | grep -E "$OURS" | head -10 | while read -r line; do echo "PLAYTHROUGH note in the log of fill: ${line:0:400}"; done
+	problems fill | grep -m 10 -E "$OURS" | while read -r line; do echo "PLAYTHROUGH note in the log of fill: ${line:0:400}"; done
 	cp -r "$WORK/world" "$WORK/copy"
 	serve control control "$OLD" copy
 	serve open open "$NEW" world
@@ -119,8 +119,8 @@ speed() {
 		done
 	done
 
-	for round in 1 2; do
-		for version in $([ $round = 1 ] && echo old new || echo new old); do
+	for round in 1 2 3; do
+		for version in $([ $((round % 2)) = 1 ] && echo old new || echo new old); do
 			local jar=$OLD
 			[ $version = new ] && jar=$NEW
 			serve "ticks-$version-$round" ticks "$jar" "ticks-$version-$round"
@@ -128,14 +128,41 @@ speed() {
 		done
 	done
 
+	echo "== Both versions"
+	java "$HERE/Times.java" "$FILES/times.txt"
+	rm "$FILES/times.txt"
+
+	# What the new things in the land cost: without one of them it goes faster by that.
+	for round in 1 2; do
+		for set in nothing $(ls "$HERE/../src/main/resources/data/quality_of_life/worldgen/structure_set" | sed 's/\.json$//' | grep -v mushroom_huts); do
+			without $set "$WORK/without"
+			serve "without-$set-$round" land "$NEW" without "-Doldworld.name=without_$set"
+			rm -rf "$WORK/without"
+		done
+	done
+
+	echo "== The new version without one thing"
 	java "$HERE/Times.java" "$FILES/times.txt"
 
-	# What the new version does in that time. Watching it makes everything slower, so this doesn't count.
-	cp "$FILES/times.txt" "$WORK/times.txt"
-	serve land-watched land "$NEW" land-watched "-XX:StartFlightRecording=filename=$WORK/land.jfr,settings=profile,dumponexit=true"
-	java "$HERE/Samples.java" "$WORK/land.jfr" land
-	serve ticks-watched ticks "$NEW" ticks-watched "-XX:StartFlightRecording=filename=$WORK/ticks.jfr,settings=profile,dumponexit=true"
-	java "$HERE/Samples.java" "$WORK/ticks.jfr" ticks
+	# Watching it makes everything slower, so these times don't count.
+	local watched=(-XX:FlightRecorderOptions=stackdepth=256 "-XX:StartFlightRecording=filename=$WORK/watched.jfr,settings=profile,dumponexit=true")
+
+	for part in land ticks; do
+		rm -f "$FILES/spans.txt"
+		serve "$part-watched" $part "$NEW" "$part-watched" "${watched[@]}"
+		java "$HERE/Samples.java" "$WORK/watched.jfr" "$FILES/spans.txt"
+	done
+}
+
+# without <name of a structure set> <new world>: a data pack that takes it away.
+without() {
+	local pack=$2/datapacks/without
+	mkdir -p "$pack/data/quality_of_life/worldgen/structure_set"
+	echo '{"pack": {"description": "Without '$1'", "min_format": [121, 0], "max_format": [121, 0]}}' > "$pack/pack.mcmeta"
+
+	if [ $1 != nothing ]; then
+		echo '{"structures": [], "placement": {"type": "minecraft:random_spread", "spacing": 34, "separation": 8, "salt": 1}}' > "$pack/data/quality_of_life/worldgen/structure_set/$1.json"
+	fi
 }
 
 prepare

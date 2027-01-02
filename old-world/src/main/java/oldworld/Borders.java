@@ -16,7 +16,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
-import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -31,13 +30,14 @@ import net.minecraft.world.level.levelgen.structure.StructureStart;
 final class Borders {
 	static final String SCOUTED = "scouted.nbt";
 	/** When a chunk is finished, the game has decided about all buildings that begin this many chunks away. */
-	private static final int DECIDED = 12;
+	private static final int DECIDED = 11;
 	private static final int RADIUS = 6;
 	/** How far away from their beginning buildings can be, in chunks. */
 	private static final int REACH = 8;
 	/** In blocks. */
 	private static final int MARGIN = 24;
-	private static final List<BlockPos> ORIGINS = List.of(new BlockPos(0, 64, 0), new BlockPos(2500, 64, 2500));
+	/** Far away from the other old land, which is around the middle of the world. */
+	private static final List<BlockPos> ORIGINS = List.of(new BlockPos(-3000, 64, -3000), new BlockPos(2500, 64, 2500));
 	private static final List<String> SIDES = List.of("beside", "through");
 
 	private Borders() {
@@ -131,7 +131,9 @@ final class Borders {
 			Set<ChunkPos> old = place.chunks();
 
 			if (place.name().endsWith("beside")) {
-				Report.check(start != null, "\"" + place.name() + "\" is there, next to old land", "it is missing");
+				ChunkPos begin = new ChunkPos(found.getIntOr("x", 0), found.getIntOr("z", 0));
+				List<String> near = places.stream().filter(other -> other.bigger(DECIDED).contains(begin)).map(Land.Place::name).toList();
+				Report.check(start != null, "\"" + place.name() + "\" is there, " + (DECIDED + 1) + " chunks away from old land", "it is missing, and this old land is too near: " + near);
 				Report.check(ours == 0, "\"" + place.name() + "\" has all its blocks", ours + " of them are different");
 				Report.note("\"" + place.name() + "\": " + blocks.size() + " other blocks differ from a world that is only new");
 			} else {
@@ -168,12 +170,10 @@ final class Borders {
 		return Goods.isOurs(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()));
 	}
 
-	/** Everything that begins in these chunks has to be whole: each chunk that it reaches into knows about it, and none of them is old. */
-	static void checkPieces(ServerLevel level, Set<ChunkPos> chunks, Set<ChunkPos> old, java.util.Map<String, Integer> counts) {
-		for (ChunkPos pos : chunks) {
-			LevelChunk chunk = level.getChunkSource().getChunkNow(pos.x(), pos.z());
-
-			for (StructureStart start : chunk.getAllStarts().values()) {
+	/** Everything that begins around this place has to be whole: each chunk that it reaches into knows about it, and none of them is old. */
+	static void checkPieces(ServerLevel level, Land.Place place, int newLand, Set<ChunkPos> old, java.util.Map<String, Integer> counts) {
+		for (ChunkPos pos : place.bigger(newLand + DECIDED)) {
+			for (StructureStart start : level.getChunk(pos.x(), pos.z(), ChunkStatus.STRUCTURE_STARTS).getAllStarts().values()) {
 				Identifier id = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getKey(start.getStructure());
 
 				if (!start.isValid() || !Goods.isOurs(id) || old.contains(pos)) {

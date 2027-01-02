@@ -1,9 +1,14 @@
 package oldworld;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
@@ -36,10 +41,23 @@ final class Again {
 		}
 	}
 
+	/** The game itself does that, whatever mods there are. It also doesn't save a chunk once more only because something in it waits for its next tick. */
+	private static boolean isUsual(Differences.Difference difference) {
+		try {
+			return difference.kind().endsWith("_ticks[].t") || Files.readAllLines(OldWorld.FILES.resolve(Opening.USUAL)).contains(difference.kind());
+		} catch (IOException problem) {
+			throw new UncheckedIOException(problem);
+		}
+	}
+
 	private static final List<String> PARTS = List.of("land", "creatures", "players");
 
 	static void start(MinecraftServer server, Steps steps) {
-		PARTS.forEach(part -> steps.then(part, () -> Report.differences(part + " when the new version opens it again", open(server, part), true)));
+		PARTS.forEach(part -> steps.then(part, () -> {
+			Map<Boolean, List<Differences.Difference>> differences = open(server, part).stream().collect(Collectors.partitioningBy(Again::isUsual));
+			Report.differences(part + " when the new version opens it again", differences.get(false), true);
+			Report.differences(part + " when the new version opens it again, as with the old version", differences.get(true), false);
+		}));
 		steps.then("go", () -> server.tickRateManager().setFrozen(false));
 		steps.idle(200);
 	}
@@ -72,7 +90,7 @@ final class Again {
 	/** The names in it that no block, item or creature of this version has. */
 	private static Set<String> unknown(String text) {
 		Set<String> unknown = new TreeSet<>();
-		java.util.regex.Matcher names = java.util.regex.Pattern.compile("\\b" + Goods.MOD + ":[a-z_/]+").matcher(text);
+		java.util.regex.Matcher names = Snapshot.NAME.matcher(text);
 
 		while (names.find()) {
 			net.minecraft.resources.Identifier id = net.minecraft.resources.Identifier.parse(names.group());

@@ -1,6 +1,9 @@
 package oldworld;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -42,6 +45,8 @@ final class Opening {
 	static final BlockPos NEW_GALLERY = new BlockPos(0, 200, 256);
 	static final String LEFT = "left.nbt";
 	static final String NEW_PLACES = "new-places.txt";
+	/** The kinds of differences that there are without any new version. */
+	static final String USUAL = "usual.txt";
 	/** How much new land comes around each piece of old land, in chunks. */
 	private static final int NEW_LAND = 6;
 	private static final int LATER = 400;
@@ -77,6 +82,12 @@ final class Opening {
 		if (this.isNew) {
 			this.steps.then("borders", () -> Borders.check(this.server, this.places));
 			this.steps.then("pictures", this::drawPictures);
+			// Water that begins to flow in there has come to rest when everything is saved.
+			this.steps.then("land for the new things", () -> {
+				Land.Place place = Gallery.place("new_gallery", NEW_GALLERY);
+				Land.hold(this.level, place.chunks());
+				place.chunks().forEach(pos -> this.level.setChunkForced(pos.x(), pos.z(), true));
+			});
 		}
 
 		this.steps.then("go", this::letGo);
@@ -126,7 +137,14 @@ final class Opening {
 				Report.differences(what + ", what the new version added", all.stream().filter(isAdded).toList(), false);
 			}
 		} else {
-			Report.differences(what + ", compared with what was saved", comparison.compare(this.filled, this.opened), false);
+			List<Differences.Difference> all = comparison.compare(this.filled, this.opened);
+			Report.differences(what + ", compared with what was saved", all, false);
+
+			try {
+				Files.write(OldWorld.FILES.resolve(USUAL), all.stream().map(Differences.Difference::kind).distinct().toList(), StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+			} catch (IOException problem) {
+				throw new UncheckedIOException(problem);
+			}
 		}
 	}
 
@@ -183,7 +201,7 @@ final class Opening {
 			Land.hold(level, all);
 			Report.note("new land around \"" + place.name() + "\": " + (all.size() - place.chunks().size()) + " chunks in " + (System.nanoTime() - start) / 1_000_000 + " ms");
 			Set<ChunkPos> old = oldChunks(place.dimension());
-			Borders.checkPieces(level, all, old, counts);
+			Borders.checkPieces(level, place, NEW_LAND, old, counts);
 			counts.merge("blocks of the mod", all.stream().filter(pos -> !old.contains(pos)).mapToInt(pos -> Borders.count(level.getChunk(pos.x(), pos.z()))).sum(), Integer::sum);
 		}
 
@@ -431,8 +449,6 @@ final class Opening {
 	private void showNewThings() {
 		CompoundTag known = Snapshot.read(OldWorld.FILES.resolve(Fill.KNOWN)).all().getCompoundOrEmpty("ids");
 		Land.Place place = Gallery.place("new_gallery", NEW_GALLERY);
-		Land.hold(this.level, place.chunks());
-		place.chunks().forEach(pos -> this.level.setChunkForced(pos.x(), pos.z(), true));
 		Gallery gallery = new Gallery(this.level, NEW_GALLERY, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
 		ServerPlayer fighter = People.find(this.server, "Fighter");
 		Report.measured(gallery.showCreatures(isNew(known, "minecraft:entity_type"), fighter, true) + " new creatures");
@@ -457,6 +473,7 @@ final class Opening {
 		if (this.isNew) {
 			Fill.addLand(this.server, Land.read(OldWorld.FILES.resolve(NEW_PLACES)), left);
 			left.write(OldWorld.FILES.resolve(LEFT));
+			left.reportNames(Goods.describe(this.server).getCompoundOrEmpty("ids"));
 		}
 	}
 }

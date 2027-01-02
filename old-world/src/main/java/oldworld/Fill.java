@@ -468,6 +468,7 @@ final class Fill {
 		People.leaveAll(this.server);
 		addLand(this.server, this.places, snapshot);
 		snapshot.write(OldWorld.FILES.resolve(FILLED));
+		snapshot.reportNames(Snapshot.read(OldWorld.FILES.resolve(KNOWN)).part("ids"));
 	}
 
 	static void addLand(MinecraftServer server, List<Land.Place> places, Snapshot snapshot) {
