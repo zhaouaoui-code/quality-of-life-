@@ -141,28 +141,33 @@ new_land() {
 	serve sites sites "$NEW" fresh
 	rm -rf "$WORK/fresh"
 
-	# For one run only: the state before the search for Colories was made faster.
-	git -C "$HERE/.." fetch --depth 1 origin 5f678769e8b65dd0b949c9a16e9a4675be92e357
-	git -C "$HERE/.." worktree add "$WORK/before" FETCH_HEAD
-	(cd "$WORK/before" && chmod +x gradlew && for pause in 20 60 180 300 0; do ./gradlew assemble > "$LOGS/before.txt" 2>&1 && break; sleep $pause; done)
-	local before
-	before=$(ls "$WORK"/before/build/libs/*.jar | grep -v sources)
-	local versions=(1.11.1 before after without_colories)
-
-	for round in 0 1 2 3 4 5; do
-		for turn in 0 1 2 3; do
-			local version=${versions[$(((round + turn) % 4))]} jar=$NEW
-			[ $version = 1.11.1 ] && jar=$OLD
-			[ $version = before ] && jar=$before
-			rm -rf "$WORK/land"
-			without $([ $version = without_colories ] && echo colories || echo nothing) "$WORK/land"
-			serve "land-$version-$round" land "$jar" land "-Doldworld.name=$version"
+	for round in 1 2 3; do
+		# Each time the other one begins.
+		for version in $([ $((round % 2)) = 1 ] && echo old new || echo new old); do
+			local jar=$OLD
+			[ $version = new ] && jar=$NEW
+			serve "land-$version-$round" land "$jar" "land-$version-$round"
+			rm -rf "$WORK/land-$version-$round"
 		done
 	done
 
-	echo "== All four"
-	sort -s -k1,1 "$FILES/times.txt" > "$FILES/sorted.txt"
-	java "$HERE/Times.java" "$FILES/sorted.txt"
+	echo "== Both versions"
+	java "$HERE/Times.java" "$FILES/times.txt"
+	rm "$FILES/times.txt"
+
+	# What the new things in the land cost: without one of them it goes faster by that.
+	for round in 1 2; do
+		# A machine gets slower after a while, so the second time the last one begins.
+		for set in $( (echo nothing; ls "$HERE/../src/main/resources/data/quality_of_life/worldgen/structure_set" | sed 's/\.json$//' | grep -v mushroom_huts) | $([ $round = 1 ] && echo cat || echo tac)); do
+			without $set "$WORK/without"
+			serve "without-$set-$round" land "$NEW" without "-Doldworld.name=without_$set"
+			rm -rf "$WORK/without"
+		done
+	done
+
+	echo "== The new version without one thing"
+	java "$HERE/Times.java" "$FILES/times.txt"
+	watch land land-watched
 }
 
 ticks() {
