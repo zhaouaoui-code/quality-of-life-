@@ -22,11 +22,18 @@ async function high(t, size = 20, floor = "minecraft:stone") {
 /** A dark room of 77 blocks with a floor of deepslate, deep below the sea. Other caves around are filled. Somebody is in the middle. */
 async function cave(t, { size = 38, height = 4 } = {}) {
     t.origin.y = -38;
-    // They appear up to 41 blocks away, also above and below the room.
-    for (let x = -43; x <= 43; x += 20) for (let z = -43; z <= 43; z += 20) {
-        t.fill(x, -25, z, Math.min(x + 19, 43), 32, Math.min(z + 19, 43), "minecraft:deepslate");
+    const rock = (x1, z1, x2, z2) => t.fill(x1, -25, z1, x2, 32, z2, "minecraft:deepslate");
+    for (let x = -39; x <= 39; x += 20) for (let z = -39; z <= 39; z += 20) {
+        rock(x, z, Math.min(x + 19, 39), Math.min(z + 19, 39));
         t.fill(Math.max(x, -size), 0, Math.max(z, -size), Math.min(x + 19, size), height - 1, Math.min(z + 19, size), "minecraft:air");
         await t.wait(2);
+    }
+    // They come up to 41 blocks away, so there are no other caves there either. The corners are further away than that.
+    for (const side of [-43, 40]) for (let along = -39; along <= 39; along += 20) {
+        const end = Math.min(along + 19, 39);
+        rock(side, along, side + 3, end);
+        rock(along, side, end, side + 3);
+        await t.wait(1);
     }
     t.player(0, 0, 0, { mode: GameMode.Creative });
     await t.wait(10);
@@ -1031,34 +1038,42 @@ test("every block that shines is known", async (t) => {
     t.equal(unknown.map((id) => id.slice(10)).filter((id) => !nature.includes(id)).join(" "), "", "lights that the add-on does not know");
 }, { ticks: 1500 });
 
-for (const way of ["as it is", "never stops", "eight at once", "stops before"]) test(`TEMPORARY throws: ${way}`, async (t) => {
+for (const part of [1, 2, 3]) test(`TEMPORARY splash again and again ${part}`, async (t) => {
     await high(t);
     const player = t.player(0, 0, -6);
     await t.wait(10);
-    const seen = [];
-    const before = world.beforeEvents.itemUse.subscribe((event) => seen.push(`before ${event.cancel}`));
-    const after = world.afterEvents.itemUse.subscribe(() => seen.push("after"));
-    const start = world.afterEvents.itemStartUse.subscribe(({ useDuration }) => seen.push(`start ${useDuration}`));
-    const stop = world.afterEvents.itemStopUse.subscribe(({ useDuration }) => seen.push(`stop ${useDuration}`));
-    t.cleanup.push(() => { world.beforeEvents.itemUse.unsubscribe(before); world.afterEvents.itemUse.unsubscribe(after); world.afterEvents.itemStartUse.unsubscribe(start); world.afterEvents.itemStopUse.unsubscribe(stop); });
-    let missed = 0, row = 0;
+    let hurt = [];
+    const listener = world.afterEvents.entityHurt.subscribe(({ hurtEntity, damage, damageSource: { cause } }) => hurt.push([hurtEntity.typeId.slice(-10), hurtEntity.id, damage, cause]));
+    t.cleanup.push(() => world.afterEvents.entityHurt.unsubscribe(listener));
+    let bad = 0;
     for (let i = 0; i < 60; i++) {
-        player.setItem(new ItemStack(`${ID}wave_ball`, way === "eight at once" ? 8 : 1), 0, true);
+        gremlins(t).forEach((g) => g.remove());
+        player.getComponent("minecraft:health").resetToMaxValue();
+        const g = t.spawn(`${ID}ancient_debris_gremlin`, 4, 0, 0);
+        g.addEffect("slowness", 20000, { amplifier: 250, showParticles: false });
+        await t.wait(5);
+        hurt = [];
+        const other = t.spawn("minecraft:cow", 0, 0, 0);
+        other.addEffect("slowness", 20000, { amplifier: 250, showParticles: false });
         await t.wait(3);
-        if (way === "stops before") { player.stopUsingItem(); await t.wait(1); }
-        player.lookAtLocation(t.at(0, 1, 10));
+        player.setItem(new ItemStack(`${ID}wave_ball`, 1), 0, true);
+        await t.wait(3);
+        player.lookAtLocation(other.getAABB().center);
         await t.wait(4);
-        seen.length = 0;
         const answer = player.useItemInSlot(0);
-        await t.wait(1);
-        const balls = t.entities(`${ID}wave_ball`).length;
-        if (way === "as it is" || way === "eight at once") player.stopUsingItem();
-        await t.wait(1);
-        const left = player.getComponent("minecraft:inventory").container.getItem(0)?.amount ?? 0;
-        if (i < 2 || !balls && row < 3) t.log(way, i, { answer, balls, left, seen: [...seen], slot: player.selectedSlotIndex, cooldown: player.getItemCooldown("wave_ball") });
-        if (!balls) { missed++; row++; } else row = 0;
-        if (row > 6) break;
-        await t.wait(30);
+        const way = [];
+        for (let n = 0; n < 50; n++) {
+            await t.wait(1);
+            if (n === 0) player.stopUsingItem();
+            for (const ball of t.entities(`${ID}wave_ball`)) { const { x, y, z } = t.relative(ball.location); way.push([x, y, z].map((v) => +v.toFixed(2)).join("/")); }
+            if (hurt.some(([, id]) => id === g.id)) break;
+        }
+        if (!hurt.some(([, id]) => id === g.id)) {
+            bad++;
+            t.log("MISSED", i, { answer, way, hurt, cow: other.isValid && { at: t.relative(other.location), box: other.getAABB(), health: t.health(other) }, gremlin: g.isValid && { at: t.relative(g.location), health: t.health(g) }, player: t.relative(player.location), health: t.health(player), turn: player.getRotation(), held: player.getComponent("minecraft:inventory").container.getItem(0)?.typeId });
+        }
+        if (other.isValid) other.remove();
+        await t.wait(15);
     }
-    t.log(way, "missed", missed);
-}, { ticks: 4000 });
+    t.log("MISSED altogether", bad);
+}, { ticks: 9000 });
