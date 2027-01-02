@@ -894,9 +894,19 @@ public class CornMazeTest {
 		RandomSpreadStructurePlacement mazes = Structures.placement(level, "villages_corn_mazes");
 		Structures.World world = Structures.World.overworld(level, 20261231L);
 		ChunkGeneratorStructureState state = state(world);
-		List<ChunkPos> chunks = IntStream.range(0, 16).mapToObj(i -> mazes.getPotentialStructureChunk(world.seed(), (i % 4 - 2) * mazes.spacing(), (i / 4 - 2) * mazes.spacing())).toList();
-		List<CompoundTag> alone = chunks.stream().map(chunk -> save(level, world.forgetful().ask(Mazes.structure(level), chunk, structure.biomes()::contains))).toList();
+		Structures.World other = world.forgetful();
+		List<ChunkPos> chunks = new ArrayList<>();
+		List<CompoundTag> alone = new ArrayList<>();
 		List<Future<CompoundTag>> together;
+		int found = 0;
+
+		for (int i = 0; i < 144 && found < 6; i++) {
+			chunks.add(mazes.getPotentialStructureChunk(world.seed(), (i % 12 - 6) * mazes.spacing(), (i / 12 - 6) * mazes.spacing()));
+			alone.add(save(level, other.ask(Mazes.structure(level), chunks.getLast(), structure.biomes()::contains)));
+			found += alone.getLast().isEmpty() ? 0 : 1;
+		}
+
+		helper.assertTrue(found == 6, "There are only " + found + " mazes");
 
 		try (ExecutorService threads = Executors.newFixedThreadPool(8)) {
 			// Each chunk four times, two of them as the game makes it.
@@ -910,8 +920,7 @@ public class CornMazeTest {
 			helper.assertTrue(together.get(i).resultNow().equals(alone.get(i / 4)), "At " + chunks.get(i / 4) + " there is " + together.get(i).resultNow() + " instead of " + alone.get(i / 4));
 		}
 
-		long found = alone.stream().filter(maze -> !maze.isEmpty()).count();
-		helper.assertTrue(found > 4, "There are only " + found);
+		System.out.println("CORN eight threads get the same " + found + " mazes at " + chunks.size() + " places");
 		helper.succeed();
 	}
 
