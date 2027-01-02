@@ -160,7 +160,7 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 - New: ferrite caves below cherry groves and, less often, pale gardens that nobody has explored yet, with iron ferrite that smelts into purest iron ingots, and normal ores in patches of cobblestone. Some have an opening, and some a small spike of thermite in the grass. `/ferritecave` brings you to the nearest one, if cheats are on.
 - New: the Purest Iron Gremlin. 1 of 10 gremlins in ferrite caves is one, and it drops 3 to 6 purest iron nuggets. The others there are mostly coal, copper and iron gremlins.
 - New: Colories, small domes of smooth basalt and ore in the walls of large caves that nobody has explored yet. About 40 blocks of the wall are ores, and 1 or 2 of them are diamond. Inside live an ore jock, who leaves you alone until you open the wall, and three ore gremlins. They are pretty rare. `/colory` brings you to the nearest one, if cheats are on.
-- New: corn mazes beside villages of plains and taiga forests that nobody has explored yet. They never replace anything that you have built. `/cornmaze` brings you to the nearest one, if cheats are on.
+- New: corn mazes beside villages of plains and taiga forests that nobody has explored yet. They leave alone what you have built. `/cornmaze` brings you to the nearest one, if cheats are on.
 - New: corn, which grows on farmland from kernels and gets two blocks high, and corn stalks to build a maze of your own.
 - New: butter from a milk bucket, and popcorn in bundles, plain or buttered, from a furnace, a smoker or a campfire. Eating it gives the bundle back.
 - New: thermite. Burning gunpowder, lava or other burning thermite lights it, and it turns into lava.
