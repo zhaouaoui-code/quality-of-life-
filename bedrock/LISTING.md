@@ -171,6 +171,7 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 - Changed: spores can't be found any more. Each one that you still have becomes a ball in the crafting grid.
 - Fixed: a strong hit right after a weaker one did nothing to players, ore jocks and the Shroomlord. Now it adds what it is stronger, as in the normal game.
 - Fixed: the Shroomlord could die while he still had some health left.
+- Fixed: the splash of a wave ball missed small mobs when it hit one of them near the ground.
 - Fixed: snow lay in the air above copper wire, lines of gunpowder, resistors, batteries, tesla coils, Thor's Hammer and chipped obsidian.
 - Fixed: fences, walls, panes and bars reached out to copper wire, lines of gunpowder, resistors, tesla coils, Thor's Hammer and roots.
 - Fixed: resistors missed redstone signals that came through a block.
