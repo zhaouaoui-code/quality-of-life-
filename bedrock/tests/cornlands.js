@@ -5,7 +5,7 @@ import { ask, barrelOf, dump, find, HOUSES, inspect, overworld, STALKS, VILLAGE,
 import { visit } from "./ferriteland.js";
 import { test } from "./harness.js";
 
-/** How far from the middle of the world it looks, how long that may take in milliseconds, and how many mazes are written down. */
+/** How far from the middle of the world it looks, how long that may take in milliseconds, and how many mazes are written down. The server is stopped after 25 minutes, and the other tests need up to 12 of them. */
 const FAR = 9000, TIME = 9 * 60 * 1000, PICTURES = 4;
 const HALF = 96, LOW = 50, TOP = 160;
 const round = (n) => Math.round(n * 10) / 10;
