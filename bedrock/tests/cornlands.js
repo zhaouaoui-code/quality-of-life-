@@ -140,7 +140,7 @@ test("the command brings somebody to the entrance of a corn maze", async (t) => 
         await t.wait(5);
         const start = system.currentTick;
         player.runCommand(z === 300 ? "cornmaze" : "quality_of_life:cornmaze");
-        await t.until(() => player.location.y < 200, 6000, `brought somewhere from ${x} ${z}`);
+        await t.until(() => Math.hypot(player.location.x - x, player.location.z - z) > 20, 6000, `brought somewhere from ${x} ${z}`);
         const ticks = system.currentTick - start;
         await t.wait(25);
         const { location } = player, near = grown.find(({ maze }) => Math.hypot(maze.feet.x - location.x, maze.feet.z - location.z) < 3);
@@ -195,7 +195,7 @@ test("villagers don't stay in a corn maze for good", async (t) => {
     const [{ maze }] = grown, player = t.player(0, 0, 0, { mode: GameMode.Creative }), isInside = ({ location }) => Math.abs(location.x - maze.middle.x - 0.5) < 11.5 && Math.abs(location.z - maze.middle.z - 0.5) < 11.5;
     player.teleport({ x: maze.middle.x + 40, y: maze.middle.y + 30, z: maze.middle.z }, { dimension: overworld() });
     await visit(t, maze.middle, 48, async () => {
-        const all = ["villager_v2", "villager_v2", "iron_golem", "cat"].map((type, i) => overworld().spawnEntity(`minecraft:${type}`, { x: maze.middle.x - 0.5 + i % 2 * 2, y: maze.middle.y + 1, z: maze.middle.z - 0.5 + (i >> 1) * 2 }));
+        const all = ["villager_v2", "villager_v2", "iron_golem", "villager_v2", "villager_v2", "villager_v2", "iron_golem", "villager_v2", "villager_v2", "iron_golem"].map((type, i) => overworld().spawnEntity(`minecraft:${type}`, { x: maze.middle.x - 0.5 + i % 2 * 2, y: maze.middle.y + 1, z: maze.middle.z - 0.5 + (i >> 1 & 1) * 2 }));
         // And some who don't walk, everywhere in the maze
         const ways = [], { x, z } = maze.middle;
         for (let a = x - 12; a <= x + 12; a++) for (let c = z - 12; c <= z + 12; c++) {
