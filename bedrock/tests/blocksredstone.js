@@ -8,8 +8,8 @@ const KINDS = [...TNT, `${Q}coffee_trapdoor`, `${Q}coffee_fence_gate`, `${Q}coff
 const WAYS = ["a block of redstone", "a lever behind a stone", "dust"];
 /** When a place gets its signal and loses it again, in ticks since a new block was put down there. TNT hears only one of them. */
 const SIGNALS = new Map([[7, true], [25, false], [43, true], [61, false]]), ROUND = 79;
-/** So long anything takes at most to hear a signal. If the game forgets about it and a stone is in between, it has to look for itself whether there is one, and does so less often. */
-const SOON = 8, LATER = 18;
+/** So long anything takes at most to hear a signal, also if the game has forgotten about it. */
+const SOON = 8;
 
 /** Loads land with redstone on it, and lets go of it again. Whatever is placed or changes in that moment, the game may never tell about redstone again. */
 function unloadLand(t, lanes) {
@@ -68,7 +68,7 @@ test("signals are heard while land with redstone on it is unloaded", async (t) =
                 if (place.wanted !== undefined && isOn(place) === place.wanted) {
                     const took = system.currentTick - place.since;
                     count(delays[`${name}, ${place.wanted ? "on" : "off"}`] ??= {}, took);
-                    if (took > (way === WAYS[1] ? LATER : SOON)) count(wrong, `${name}: late`);
+                    if (took > SOON) count(wrong, `${name}: late`);
                     place.wanted = undefined;
                 }
                 if (!place.isUsed && age) continue;
