@@ -6,6 +6,7 @@ import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
@@ -51,9 +52,12 @@ public class SaplingerModel extends EntityModel<LivingEntityRenderState> {
 		root.addOrReplaceChild("trunk", CubeListBuilder.create().texOffs(shape.trunkU, shape.trunkV)
 				.addBox(-half, 0.0F, -half, shape.trunkWidth, shape.trunkHeight, shape.trunkWidth), trunkTop);
 		CubeListBuilder leaves = CubeListBuilder.create();
+		float larger = 0.0F;
 
 		for (Box box : shape.leaves) {
-			leaves.texOffs(box.u, box.v).addBox(box.x, box.y, box.z, box.width, box.height, box.depth);
+			// Each is a tiny bit larger than the one before. Two sides in exactly the same place would flicker.
+			larger += 0.01F;
+			leaves.texOffs(box.u, box.v).addBox(box.x, box.y, box.z, box.width, box.height, box.depth, new CubeDeformation(larger));
 		}
 
 		root.addOrReplaceChild("leaves", leaves, trunkTop);

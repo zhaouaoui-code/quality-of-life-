@@ -16,6 +16,7 @@ import java.util.stream.Stream;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -26,6 +27,7 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -95,6 +97,7 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import qualityoflife.client.SaplingerModel;
 import qualityoflife.dynamite.Dynamite;
 import qualityoflife.dynamite.FilledTntBlock;
 import qualityoflife.dynamite.GasCloud;
@@ -268,6 +271,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		command("recipe give @p *");
 		context.waitTicks(5);
 		context.runOnClient(client -> client.gui.toastManager().clear());
+		step("no sides of saplingers in the same place", this::noSidesInTheSamePlace);
 		step("saplingers picture", this::photographSaplingers);
 		step("mangrove, acacia and coffee saplinger together", this::photographTogether);
 
@@ -276,6 +280,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 			step(type.id() + " saplinger on the wrong ground", () -> feedOnWrongGround(type));
 		}
 
+		step("mangrove saplinger above sand in water", this::feedAboveSand);
 		step("mangrove saplinger in shallow water", this::feedInWater);
 		step("growing around a player", this::growAroundPlayer);
 		step("saplinger beside another", this::feedBesideAnother);
@@ -913,6 +918,62 @@ public class PlaythroughTest implements FabricClientGameTest {
 		};
 	}
 
+	/** One would see them flicker. */
+	private void noSidesInTheSamePlace() {
+		for (SaplingerType type : SaplingerType.values()) {
+			List<List<float[]>> boxes = new ArrayList<>();
+			SaplingerModel.createLayer(type).bakeRoot().visit(new PoseStack(), (pose, path, index, cube) -> {
+				if (path.equals("/trunk") || path.equals("/leaves")) {
+					boxes.add(Stream.of(cube.polygons).map(PlaythroughTest::extent).toList());
+				}
+			});
+			check(boxes.size() > 3, type + " has only " + boxes.size() + " boxes");
+
+			for (int i = 0; i < boxes.size(); i++) {
+				for (int j = 0; j < i; j++) {
+					for (float[] one : boxes.get(i)) {
+						for (float[] other : boxes.get(j)) {
+							check(!isSamePlace(one, other), "Boxes " + j + " and " + i + " of " + type + " have sides in the same place");
+						}
+					}
+				}
+			}
+		}
+	}
+
+	/** The lowest and the highest x, y and z of one side of a box. */
+	private static float[] extent(ModelPart.Polygon side) {
+		float[] extent = {Float.MAX_VALUE, -Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE};
+
+		for (ModelPart.Vertex corner : side.vertices()) {
+			float[] place = {corner.x(), corner.y(), corner.z()};
+
+			for (int axis = 0; axis < 3; axis++) {
+				extent[2 * axis] = Math.min(extent[2 * axis], place[axis]);
+				extent[2 * axis + 1] = Math.max(extent[2 * axis + 1], place[axis]);
+			}
+		}
+
+		return extent;
+	}
+
+	private static boolean isSamePlace(float[] one, float[] other) {
+		int flat = 0;
+
+		for (int axis = 0; axis < 3; axis++) {
+			float shared = Math.min(one[2 * axis + 1], other[2 * axis + 1]) - Math.max(one[2 * axis], other[2 * axis]);
+			boolean areFlat = one[2 * axis + 1] == one[2 * axis] && other[2 * axis + 1] == other[2 * axis];
+
+			if (areFlat && Math.abs(shared) < 0.005F) {
+				flat++;
+			} else if (shared <= 0.5F) {
+				return false;
+			}
+		}
+
+		return flat == 1;
+	}
+
 	private void photographSaplingers() {
 		arena(Blocks.GRASS_BLOCK);
 		server(level -> {
@@ -969,6 +1030,14 @@ public class PlaythroughTest implements FabricClientGameTest {
 		film("saplingers-follow-away-from-trees", 60, 1);
 		check(onServer(level -> all(level, Saplinger.class).stream().filter(saplinger -> saplinger.getZ() < 2.0).count()) == 3, "Not all three follow the carrot");
 		settle("plains");
+		// The trees behind them are larger than the arena.
+		command("fill -20 " + FLOOR + " 1 20 " + (FLOOR + 24) + " 22 air");
+	}
+
+	/** Leaves that float there would be in the picture of a plant. */
+	private static List<BlockPos> leftoversAround(ServerLevel level) {
+		return BlockPos.betweenClosedStream(-28, FLOOR - 6, -28, 28, FLOOR + 30, 28).filter(pos -> Math.max(Math.abs(pos.getX()), Math.abs(pos.getZ())) > 15 && !level.isEmptyBlock(pos))
+				.map(BlockPos::immutable).toList();
 	}
 
 	/** Mud all around and below, water this deep in the middle, and a small island for the player. */
@@ -978,10 +1047,35 @@ public class PlaythroughTest implements FabricClientGameTest {
 		command("fill 0 " + (FLOOR - depth) + " -2 1 " + (FLOOR - 1) + " -1 mud");
 	}
 
+	/** It stays, and the player reads what it is that is missing. */
+	private void feedAboveSand() {
+		arena(Blocks.MUD);
+		settle("mangrove_swamp");
+		swamp(1);
+		command("fill -3 " + (FLOOR - 2) + " 0 4 " + (FLOOR - 2) + " 7 sand");
+		server(level -> spawn(level, Saplingers.TYPES.get(SaplingerType.MANGROVE), new Vec3(0.5, FLOOR - 0.5, 0.5), 180.0F).setNoAi(true));
+		hold(new ItemStack(Items.CARROT, 3));
+		placePlayer(0.5, -1.4, 0.0F, 38.0F);
+		ActionBar.text = "";
+		use();
+		check(treatsLeft() == 3 && onServer(level -> all(level, Saplinger.class).size()) == 1, "It grows above sand");
+		check(ActionBar.text.equals("It needs mud, clay, grass or dirt, also under calm water up to 2 blocks deep"), "The player reads " + ActionBar.text);
+		photographWithHud("mangrove-saplinger-above-sand-in-water");
+	}
+
 	private void feedInWater() {
 		arena(Blocks.MUD);
 		settle("mangrove_swamp");
 		swamp(2);
+		server(level -> {
+			RandomSource random = RandomSource.create(7);
+
+			for (BlockPos pos : BlockPos.betweenClosed(-12, FLOOR, -12, 12, FLOOR, 12)) {
+				if (random.nextInt(12) == 0 && pos.distManhattan(new BlockPos(0, FLOOR, 0)) > 3 && level.getFluidState(pos.below()).is(Fluids.WATER)) {
+					level.setBlock(pos, Blocks.LILY_PAD.defaultBlockState(), Block.UPDATE_CLIENTS);
+				}
+			}
+		});
 		server(level -> spawn(level, Saplingers.TYPES.get(SaplingerType.MANGROVE), new Vec3(0.5, FLOOR - 1.5, 0.5), 180.0F));
 		placePlayer(0.5, -1.4, 0.0F, 38.0F);
 		context.waitTicks(40);
@@ -1025,10 +1119,10 @@ public class PlaythroughTest implements FabricClientGameTest {
 		return water;
 	}
 
-	/** In a straight line from one side of the tree to the other, as close to the trunk as there is a way. */
+	/** In a straight line from one side of the tree to the other, as close to the trunk as there is a way. Boats break lily pads. */
 	private void rowBetweenRoots() {
 		Integer lane = onServer(level -> Stream.of(1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6).filter(x ->
-				BlockPos.betweenClosedStream(x, FLOOR - 1, -12, x + 1, FLOOR + 1, 12).allMatch(pos -> level.getBlockState(pos).getCollisionShape(level, pos).isEmpty())).findFirst().orElse(null));
+				BlockPos.betweenClosedStream(x, FLOOR - 1, -12, x + 1, FLOOR + 1, 12).allMatch(pos -> level.getBlockState(pos).is(Blocks.LILY_PAD) || level.getBlockState(pos).getCollisionShape(level, pos).isEmpty())).findFirst().orElse(null));
 		check(lane != null, "There is no way for a boat");
 		server(level -> {
 			player().setGameMode(GameType.SURVIVAL);
@@ -1115,6 +1209,8 @@ public class PlaythroughTest implements FabricClientGameTest {
 		placePlayer(0.5, -9.0, 0.0F, 0.0F);
 		check(onServer(level -> SaplingerType.isTrunk(level.getBlockState(new BlockPos(0, FLOOR, 0)))), "No trunk where the saplinger stood");
 		check(onServer(level -> !GrowingPlant.isGrowing()), "Part of the plant is still missing");
+		List<BlockPos> leftovers = onServer(PlaythroughTest::leftoversAround);
+		check(leftovers.isEmpty(), "Beside the arena floats something at " + leftovers);
 		fly(0.5, FLOOR + 1.0 + top * 0.45, -12.0 - top * 0.9, 2.0F);
 		photograph("grown-" + type.id());
 		fly(4.5, FLOOR + 0.2, -8.0, -32.0F);

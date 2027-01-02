@@ -64,7 +64,7 @@ won't find anywhere else in the world, from a wide old oak to a mangrove on arch
 - **Crimson and warped saplingers** like either nether fungus.
 - **Chorus saplingers** like chorus fruit.
 
-The plant needs the same ground as in vanilla, and spruce, jungle, dark oak and pale oak need a flat 2×2 patch. Mangroves also grow in calm water up to 2 blocks deep. It only pushes aside
+The plant needs the same ground as in vanilla, and spruce, jungle, dark oak and pale oak need a flat 2×2 patch. Mangroves need mud, clay, grass or dirt, dry or under calm water up to 2 blocks deep. It only pushes aside
 leaves and weak plants, never your blocks: branches stop at whatever is in their way. If there isn't enough room for the plant,
 you get a message and keep both your treat and the saplinger.
 You can lead saplingers on a lead.

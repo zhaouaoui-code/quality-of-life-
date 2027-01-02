@@ -130,9 +130,15 @@ public enum SaplingerType {
 		return ground;
 	}
 
-	/** Mangroves grow through the moss on other roots, as in vanilla. */
+	/** Mangroves grow through the moss on other roots, as in vanilla, and through the lily pads on the water they stand in. */
 	private boolean canReplace(BlockState state) {
-		return GrowingPlant.canReplace(state) || this == MANGROVE && state.is(Blocks.MOSS_CARPET);
+		return GrowingPlant.canReplace(state) || this == MANGROVE && (state.is(Blocks.MOSS_CARPET) || state.is(Blocks.LILY_PAD));
+	}
+
+	/** Farmland and paths are a little lower than a whole block. */
+	private static boolean isFirm(ServerLevel level, BlockPos pos) {
+		BlockState state = level.getBlockState(pos);
+		return state.isFaceSturdy(level, pos, Direction.UP) || state.is(Blocks.FARMLAND) || state.is(Blocks.DIRT_PATH);
 	}
 
 	/**
@@ -143,9 +149,17 @@ public enum SaplingerType {
 		Set<BlockPos> decorated = new HashSet<>();
 		level.getEntitiesOfClass(HangingEntity.class, new AABB(base).inflate(LARGEST)).forEach(entity ->
 				BlockPos.betweenClosedStream(entity.getBoundingBox()).forEach(near -> decorated.add(near.immutable())));
-		PlantShape.Room room = cell -> {
-			BlockPos pos = PlantBlocks.at(base, cell);
-			return level.isInsideBuildHeight(pos) && !decorated.contains(pos) && (this == CHORUS ? hasRoomForChorus(level, base, pos) : canReplace(level.getBlockState(pos)));
+		PlantShape.Room room = new PlantShape.Room() {
+			@Override
+			public boolean isFree(PlantShape.Cell cell) {
+				BlockPos pos = PlantBlocks.at(base, cell);
+				return level.isInsideBuildHeight(pos) && !decorated.contains(pos) && (SaplingerType.this == CHORUS ? hasRoomForChorus(level, base, pos) : canReplace(level.getBlockState(pos)));
+			}
+
+			@Override
+			public boolean isFirm(PlantShape.Cell cell) {
+				return SaplingerType.isFirm(level, PlantBlocks.at(base, cell));
+			}
 		};
 		PlantShape biggest = null;
 

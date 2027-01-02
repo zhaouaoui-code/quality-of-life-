@@ -26,9 +26,11 @@ public final class PlantShape {
 		}
 	}
 
-	/** Knows which blocks a plant may take the place of. */
+	/** Knows which blocks a plant may take the place of, and which ones a root can stand on. */
 	public interface Room {
 		boolean isFree(Cell cell);
+
+		boolean isFirm(Cell cell);
 	}
 
 	private final Room room;
@@ -57,6 +59,10 @@ public final class PlantShape {
 
 	public boolean isFree(Cell cell) {
 		return this.room.isFree(cell);
+	}
+
+	public boolean isFirm(Cell cell) {
+		return this.room.isFirm(cell);
 	}
 
 	public PlantPart get(Cell cell) {

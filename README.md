@@ -151,12 +151,13 @@ forests, and the End. Each looks like its sapling, fungus or chorus flower in 3D
   It turns into a giant plant that grows up in front of you within a few seconds.
 - Each kind has its own shape, drawn anew each time. The tallest are about 40 blocks high, the widest about 27 wide.
 - It needs the ground the plant needs in vanilla. Spruce, jungle, dark oak and pale oak need a flat 2×2 patch.
-- The **mangrove** stands on arched roots that you can walk and paddle a boat between. Its saplinger may also stand in calm water up to
-  2 blocks deep: the roots then stand in the water and leave no hole in it. The **acacia** holds up 3 or 4 flat umbrellas at different
-  heights. The **coffee** tree is the smallest one, a bush about 16 blocks high and 19 wide with at most 400 leaves full of berries.
-- Plants replace only air, leaves, water, one layer of snow and the weak plants that saplings push aside in vanilla. If anything
-  else is in the way, branches end there. If the trunk is blocked or too little of the plant would be left, a message tells you,
-  the treat isn't used up and the saplinger stays.
+- The **mangrove** stands on arched roots that you can walk and paddle a boat between. It needs mud, clay, grass or dirt, which may also
+  lie under calm water up to 2 blocks deep: the roots then stand in the water and leave no hole in it. The **acacia** holds up 3 or 4
+  flat umbrellas at different heights. The **coffee** tree is the smallest one, a bush about 16 blocks high and 19 wide with at most
+  400 leaves full of berries.
+- Plants replace only air, leaves, water, one layer of snow and the weak plants that saplings push aside in vanilla, and the mangrove
+  also moss carpets and lily pads. If anything else is in the way, branches end there. If the trunk is blocked or too little of the
+  plant would be left, a message tells you, the treat isn't used up and the saplinger stays.
 - Growing blocks wait for anyone standing in their way, so nobody suffocates. Whoever is close to the trunk keeps a way out.
 - They can be led on a lead. You get it back when they turn into a plant.
 

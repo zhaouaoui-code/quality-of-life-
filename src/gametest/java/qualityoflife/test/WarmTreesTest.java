@@ -15,6 +15,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
@@ -44,6 +45,28 @@ public class WarmTreesTest {
 		}
 	}
 
+	/** Lily pads on the water, one of them above the place of the trunk, and torches that somebody put up on the land. */
+	private static void litter(ServerLevel level, BlockPos base, int depth) {
+		RandomSource random = RandomSource.create(depth);
+
+		for (int x = 1 - AROUND; x < AROUND; x++) {
+			for (int z = 1 - AROUND; z < AROUND; z++) {
+				BlockPos pos = base.offset(x, 3, z);
+
+				while (level.getBlockState(pos.below()).isAir()) {
+					pos = pos.below();
+				}
+
+				boolean isWater = isInWater(level.getBlockState(pos.below()));
+				boolean isMiddle = Math.abs(x) + Math.abs(z) <= 2;
+
+				if (isWater && x == 0 && z == 0 || random.nextInt(8) == 0 && (isWater || !isMiddle)) {
+					level.setBlock(pos, (isWater ? Blocks.LILY_PAD : Blocks.TORCH).defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+				}
+			}
+		}
+	}
+
 	private static void clear(ServerLevel level, BlockPos base) {
 		BlockPos.betweenClosed(base.offset(-AROUND, -DEEPEST, -AROUND), base.offset(AROUND, 26, AROUND))
 				.forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS));
@@ -61,6 +84,13 @@ public class WarmTreesTest {
 		return plant.values().stream().filter(which).count();
 	}
 
+	/** Ends of roots that neither stand on firm ground nor lean on it. */
+	static List<BlockPos> looseRoots(ServerLevel level, Map<BlockPos, BlockState> plant) {
+		return plant.keySet().stream().filter(pos -> plant.get(pos).is(Blocks.MANGROVE_ROOTS)
+				&& Direction.stream().filter(side -> SaplingerType.isTrunk(plant.getOrDefault(pos.relative(side), Blocks.AIR.defaultBlockState()))).count() < 2
+				&& Direction.stream().map(pos::relative).noneMatch(near -> level.getBlockState(near).isFaceSturdy(level, near, Direction.UP))).toList();
+	}
+
 	private static boolean isInWater(BlockState state) {
 		return state.getFluidState().is(Fluids.WATER);
 	}
@@ -72,6 +102,7 @@ public class WarmTreesTest {
 
 		for (int depth = 0; depth <= 3; depth++) {
 			swamp(level, base, depth, 1.0);
+			litter(level, base, depth);
 			helper.assertTrue(SaplingerType.MANGROVE.canGrowAt(level, base) == depth <= 2, "Wrong in water " + depth + " deep");
 			helper.assertTrue(depth == 0 || !SaplingerType.OAK.canGrowAt(level, base), "An oak grows in water");
 
@@ -89,16 +120,11 @@ public class WarmTreesTest {
 
 				plant.forEach((pos, state) -> {
 					BlockState before = level.getBlockState(pos);
-					helper.assertTrue(before.isAir() || before.is(Blocks.WATER), "It replaces " + before + where);
+					helper.assertTrue(before.isAir() || before.is(Blocks.WATER) || before.is(Blocks.LILY_PAD), "It replaces " + before + where);
 					helper.assertTrue(isInWater(before) == isInWater(state), state + " in place of " + before + where);
 
 					if (state.is(Blocks.MANGROVE_ROOTS)) {
-						boolean isOnGround = level.getBlockState(pos.below()).is(Blocks.MUD);
-						long beside = Direction.stream().filter(side -> SaplingerType.isTrunk(plant.getOrDefault(pos.relative(side), Blocks.AIR.defaultBlockState()))).count();
-						boolean isHeld = Direction.stream().anyMatch(side -> level.getBlockState(pos.relative(side)).is(Blocks.MUD));
-						helper.assertTrue(isHeld || beside > 1, "A root ends in the air at " + pos.subtract(base) + where);
-
-						if (isOnGround && !pos.equals(base)) {
+						if (level.getBlockState(pos.below()).is(Blocks.MUD) && !pos.equals(base)) {
 							standing.add(pos);
 						}
 					} else if (state.is(Blocks.MOSS_CARPET)) {
@@ -107,6 +133,8 @@ public class WarmTreesTest {
 						helper.assertTrue(state.getValue(MangrovePropaguleBlock.HANGING) && plant.get(pos.above()).is(Blocks.MANGROVE_LEAVES), "A propagule hangs from " + plant.get(pos.above()));
 					}
 				});
+				List<BlockPos> loose = looseRoots(level, plant);
+				helper.assertTrue(loose.isEmpty(), "A root ends in the air or on a lily pad or torch at " + loose + where);
 				feet += standing.size();
 				carpets += count(plant, state -> state.is(Blocks.MOSS_CARPET));
 				helper.assertTrue(standing.size() >= 4, "Only " + standing.size() + " roots on the ground" + where);
@@ -119,6 +147,26 @@ public class WarmTreesTest {
 		}
 
 		clear(level, base);
+		helper.succeed();
+	}
+
+	/** Sand, gravel and stone are no ground for it, whatever is above them. */
+	@GameTest
+	public void mangrovesNeedTheirGround(GameTestHelper helper) {
+		BlockPos ground = helper.absolutePos(new BlockPos(3, 1, 3));
+		ServerLevel level = helper.getLevel();
+
+		for (int depth = 0; depth <= 2; depth++) {
+			for (Block block : List.of(Blocks.MUD, Blocks.CLAY, Blocks.DIRT, Blocks.GRASS_BLOCK, Blocks.SAND, Blocks.GRAVEL, Blocks.STONE)) {
+				boolean isRight = !List.of(Blocks.SAND, Blocks.GRAVEL, Blocks.STONE).contains(block);
+				level.setBlock(ground, block.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+				helper.assertTrue(SaplingerType.MANGROVE.canGrowAt(level, ground.above()) == isRight, "Wrong on " + block + " below " + depth + " blocks of water");
+			}
+
+			level.setBlock(ground.above(depth + 1), Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+		}
+
+		BlockPos.betweenClosed(ground, ground.above(3)).forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS));
 		helper.succeed();
 	}
 

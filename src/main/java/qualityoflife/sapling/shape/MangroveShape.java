@@ -75,8 +75,8 @@ public final class MangroveShape {
 	}
 
 	/**
-	 * An arch that leaves the trunk level and comes down steeply, until it stands on something. It gets narrower where
-	 * there is no ground in reach.
+	 * An arch that leaves the trunk level and comes down steeply, until it stands on firm ground. It gets narrower where
+	 * there is none in reach, or where something like a torch or a fence is in the way.
 	 */
 	private static void drawRoot(PlantShape plant, Cell from, double angle, double reach) {
 		for (int i = 0; i < ROUTES_TO_TRY; i++) {
@@ -93,7 +93,7 @@ public final class MangroveShape {
 				length++;
 			}
 
-			if (length < way.size()) {
+			if (length < way.size() && plant.isFirm(way.get(length))) {
 				way.subList(0, length).forEach(cell -> drawRootBlock(plant, cell));
 				return;
 			}

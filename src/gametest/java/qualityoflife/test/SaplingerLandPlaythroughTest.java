@@ -1,9 +1,11 @@
 package qualityoflife.test;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -20,6 +22,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -72,12 +75,14 @@ public class SaplingerLandPlaythroughTest extends Playthrough {
 		world.getConnection().waitForChunksRender();
 		command("time set noon");
 		Map<SaplingerType, Integer> met = new EnumMap<>(SaplingerType.class);
+		List<BlockPos> looseRoots = new ArrayList<>();
 
 		for (int i = 0; i < MINUTES; i++) {
 			Saplinger saplinger = next(middle);
 
 			if (saplinger != null) {
 				met.merge(saplinger.sapling, 1, Integer::sum);
+				looseRoots.addAll(onServer(level -> looseRoots(level, saplinger)));
 			}
 		}
 
@@ -85,7 +90,16 @@ public class SaplingerLandPlaythroughTest extends Playthrough {
 		System.out.println("PLAYTHROUGH measured: in " + MINUTES + " minutes in a " + name + " at " + middle.toShortString() + " there came " + all + " saplingers: " + met);
 		check(all >= MINUTES / 4, "Only " + all + " saplingers came");
 		check(met.keySet().containsAll(living) && onServer(level -> met.keySet().stream().allMatch(type -> living.contains(type) || level.getBiome(middle).is(type.biomes))), "There live " + met);
+		long lilyPads = onServer(level -> BlockPos.betweenClosedStream(middle.offset(-48, 62 - middle.getY(), -48), middle.offset(48, 64 - middle.getY(), 48)).filter(pos -> level.getBlockState(pos).is(Blocks.LILY_PAD)).count());
+		System.out.println("PLAYTHROUGH measured: " + lilyPads + " lily pads in the " + name + ", and " + looseRoots.size() + " roots that would not reach the ground");
+		check(looseRoots.isEmpty(), "Roots end in the air at " + looseRoots);
 		growing.forEach(type -> grow(name, middle, type));
+	}
+
+	/** Of the tree that it would become here. */
+	private static List<BlockPos> looseRoots(ServerLevel level, Saplinger saplinger) {
+		List<GrowingPlant.Growth> plan = saplinger.sapling.plan(level, saplinger.blockPosition());
+		return plan == null ? List.of() : WarmTreesTest.looseRoots(level, plan.stream().collect(Collectors.toMap(GrowingPlant.Growth::pos, GrowingPlant.Growth::after)));
 	}
 
 	/** The place in the nearest land of this kind with the most of it around. */
