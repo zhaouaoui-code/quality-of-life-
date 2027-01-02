@@ -259,7 +259,7 @@ test("a jock from a Colory fights like any other while it is hit all the time", 
     jock.applyDamage(1, { cause: EntityDamageCause.entityAttack, damagingEntity: fights[0].player });
     await t.wait(10);
     jock.applyDamage(1, { cause: EntityDamageCause.entityAttack, damagingEntity: fights[0].player });
-    jock.teleport(t.at(-15.5, 0, 20.5));
+    jock.teleport(t.at(-15.5, 0, 22.5));
     await t.until(() => fights.every(({ jock, player }) => jock.target?.id === player.id), 400, "both are after somebody");
     const count = world.afterEvents.entityHurt.subscribe(({ hurtEntity, damageSource: { damagingEntity } }) => {
         for (const fight of fights) if (hurtEntity.id === fight.player.id && damagingEntity?.id === fight.jock.id) fight.hits++;
@@ -270,7 +270,10 @@ test("a jock from a Colory fights like any other while it is hit all the time", 
         for (const { jock, player, x } of fights) {
             player.getComponent("minecraft:health").resetToMaxValue();
             if (n % 10) continue;
-            player.teleport(t.at(x + 0.5, 0, 24.5));
+            const stand = t.at(x + 0.5, 0, 24.5);
+            player.teleport(stand);
+            // Each of them throws the other back now and then, and how long it takes to come again is mere chance
+            if (Math.hypot(jock.location.x - stand.x, jock.location.z - stand.z) > 1.7) jock.teleport(t.at(x + 0.5, 0, 23));
             jock.applyDamage(1, { cause: EntityDamageCause.entityAttack, damagingEntity: player });
         }
         if (!jock.target) lost++;

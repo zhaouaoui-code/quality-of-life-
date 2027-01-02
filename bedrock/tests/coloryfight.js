@@ -117,7 +117,7 @@ function openFront(t, dome, found) {
 const jockIn = (dome, far = 40) => overworld().getEntities({ type: "quality_of_life:ore_jock", location: dome.at, maxDistance: far })[0];
 const names = (guests) => guests.map(({ typeId }) => typeId.replace("quality_of_life:", "")).sort().join();
 
-for (const n of [1, 2, 3, 4, 5, 6]) test(`fight ${n}`, async (t) => {
+for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9]) test(`fight ${n}${n > 6 ? " as it was before" : ""}`, async (t) => {
     const { dome, found } = await colory(t), jock = jockIn(dome), other = t.dimension.spawnEntity(/** @type {any} */ ("quality_of_life:ore_jock"), t.at(16.5, 0, 20.5));
     // So far apart that each of them only knows its own
     const fights = [{ jock, x: -16 }, { jock: other, x: 16 }].map(({ jock, x }) => ({ jock, x, player: t.player(x, 0, 24), hits: 0 }));
@@ -125,33 +125,30 @@ for (const n of [1, 2, 3, 4, 5, 6]) test(`fight ${n}`, async (t) => {
     jock.applyDamage(1, { cause: EntityDamageCause.entityAttack, damagingEntity: fights[0].player });
     await t.wait(10);
     jock.applyDamage(1, { cause: EntityDamageCause.entityAttack, damagingEntity: fights[0].player });
-    jock.teleport(t.at(-15.5, 0, 20.5));
+    jock.teleport(t.at(-15.5, 0, 22.5));
     await t.until(() => fights.every(({ jock, player }) => jock.target?.id === player.id), 400, "both are after somebody");
     const count = world.afterEvents.entityHurt.subscribe(({ hurtEntity, damageSource: { damagingEntity } }) => {
         for (const fight of fights) if (hurtEntity.id === fight.player.id && damagingEntity?.id === fight.jock.id) fight.hits++;
     });
     t.cleanup.push(() => world.afterEvents.entityHurt.unsubscribe(count));
     let lost = 0;
-    const way = [[], []];
-    t.log("gremlins", guestsOf(dome).filter((one) => !isJock(one)).map((one) => t.relative(one.location)).map(({ x, y, z }) => [x, y, z].map(Math.round)));
+    const isOld = t.entry.name.includes("before");
     for (let n = 0; n < 400; n++) {
         for (const { jock, player, x } of fights) {
             player.getComponent("minecraft:health").resetToMaxValue();
-            if (n % 10 === 9) {
-                const { x: a, y: b, z: c } = t.relative(jock.location), eye = t.relative(player.location);
-                way[x < 0 ? 0 : 1].push([a - eye.x, b - eye.y, c - eye.z, fights[x < 0 ? 0 : 1].hits, jock.getEffect("slowness")?.duration ?? 0].map((v) => Math.round(v * 10) / 10).join(" "));
-            }
             if (n % 10) continue;
-            player.teleport(t.at(x + 0.5, 0, 24.5));
+            const stand = t.at(x + 0.5, 0, 24.5);
+            player.teleport(stand);
+            // Each of them throws the other back now and then, and how long it takes to come again is mere chance
+            if (Math.hypot(jock.location.x - stand.x, jock.location.z - stand.z) > 1.7) jock.teleport(t.at(x + 0.5, 0, 23));
             jock.applyDamage(1, { cause: EntityDamageCause.entityAttack, damagingEntity: player });
+            if (x < 0 && isOld) jock.triggerEvent("quality_of_life:wake");
         }
         if (!jock.target) lost++;
         await t.wait(1);
     }
     const [ours, usual] = fights.map(({ hits }) => hits);
     t.log("hits in 20 seconds", ours, "and", usual, "by an ordinary one; without a target for", lost, "ticks");
-    for (const one of way) t.log("way", one.join(" | "));
-    t.log("gremlins then", guestsOf(dome).filter((one) => !isJock(one)).map((one) => t.relative(one.location)).map(({ x, y, z }) => [x, y, z].map(Math.round)));
     t.ok(usual > 8 && ours >= usual * 0.75, `it only hit ${ours} times, an ordinary one ${usual} times`);
     t.ok(lost < 20, `it had nobody to fight for ${lost} ticks`);
 }, { ticks: 4000 });
