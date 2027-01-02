@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.stream.DoubleStream;
 import java.util.stream.IntStream;
 
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -290,7 +289,7 @@ public class ColoryPlaythroughTest extends Playthrough {
 		server(level -> {
 			player().setGameMode(GameType.SPECTATOR);
 			Vec3 front = Colories.front(colory, 7.0, 0.0, 2.5);
-			Vec3 open = colory.isHollow(BlockPos.containing(eyes)) ? eyes : Colories.look(level, front, eyes).getLocation().lerp(front, 0.1);
+			Vec3 open = colory.isHollow(BlockPos.containing(eyes)) ? eyes : Colories.look(level, front, eyes).getLocation().lerp(front, 0.25);
 			player().teleportTo(open.x, open.y - Colories.EYES, open.z);
 		});
 		context.waitTicks(5);
@@ -326,8 +325,10 @@ public class ColoryPlaythroughTest extends Playthrough {
 			double nearest = all.stream().mapToDouble(eyes::distanceTo).min().orElseThrow();
 			long seen = all.stream().filter(one -> Colories.look(level, eyes, one).getLocation().distanceTo(one) < 0.01).count();
 			// Nothing of the wall right before the eyes.
-			double open = DoubleStream.of(-50.0, -25.0, 0.0, 25.0, 50.0).map(turn -> Colories.look(level, eyes, eyes.add(ahead.yRot((float) Math.toRadians(turn)).scale(3.0))).getLocation().distanceTo(eyes)).min().orElseThrow();
-			double good = 0.5 * seen + 4.0 * Math.min(widest, 0.8) + Math.min(nearest, 2.5) + Math.min(open, 2.0);
+			Vec3 side = ahead.cross(new Vec3(0.0, 1.0, 0.0)).normalize();
+			Vec3 up = side.cross(ahead);
+			double open = IntStream.range(0, 15).mapToObj(i -> ahead.add(side.scale((i % 5 - 2) * 0.6)).add(up.scale((i / 5 - 1) * 0.7)).normalize()).mapToDouble(way -> Colories.look(level, eyes, eyes.add(way.scale(3.0))).getLocation().distanceTo(eyes)).min().orElseThrow();
+			double good = 0.5 * seen + 4.0 * Math.min(widest, 0.8) + Math.min(nearest, 2.5) + 2.0 * Math.min(open, 1.5);
 
 			if (good > most) {
 				most = good;

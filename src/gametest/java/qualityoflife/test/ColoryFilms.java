@@ -170,6 +170,8 @@ final class ColoryFilms extends CaveFilms {
 		});
 		context.waitTicks(2);
 		lookAt(inside[1]);
+		// Or the first picture still looks to the side from before.
+		context.waitTick();
 	}
 
 	/** One block of the wall after the other in front of somebody, from there to the air inside. */
