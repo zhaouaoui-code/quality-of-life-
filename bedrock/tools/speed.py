@@ -20,8 +20,11 @@ WATCHDOG = {"script-watchdog-hang-threshold": 10000, "script-watchdog-spike-thre
 # The game doesn't say how much memory scripts need, only when it is more than this, in megabytes. So one of the runs of the new version asks for half as much.
 MEMORY = (100, 100, 50, 100, 100)
 SECONDS = os.sysconf("SC_CLK_TCK")
-# What is measured, and how many times as much as with the older release the processor may work then. New land has more in it now, and old land should cost next to nothing.
-PARTS = {"compare": {"travel": 1.8, "standing": 2.4, "ten directions": 1.4}, "again": {"at home": 1.5, "there": 1.5, "back": 1.3, "at home again": 1.3}}
+# What is measured, and how many times as much as with the older release the processor may work then. New land has more in it now.
+# Around old land, the land that is still missing is made before anybody gets there. That costs nothing any more when it is done, so nothing may be left of it at home.
+PARTS = {"compare": {"travel": 1.8, "standing": 2.4, "ten directions": 1.4}, "again": {"at home": 3, "there": 3, "back": 2.5, "at home again": 1.3}}
+# What of that is in the ticks, in the thread with this name, and how many milliseconds more than with the older release that may be in each of them on average.
+TICKS, MORE = "MC_SERVER", {"compare": 8, "again": 5}
 # How long a tick may take, in milliseconds, how many seconds of work don't matter, and how often the game may say that the scripts of some ticks were slow.
 LONGEST, ANYWAY, SLOWDOWNS = 250, 2, {"compare": 20, "again": 0}
 
@@ -53,8 +56,9 @@ def play(server, name, players, profiled=False):
             if profiled:
                 profile(process, server, part)
             if process.wait(f"MARK. {part} ends|TESTS DONE", 300):
-                work[part] = {"processor": round(worked(process.process) - begin, 1), "seconds": round(time.time() - since, 1)}
-                print(f"SPEED threads, {part}:", ", ".join(f"{thread} {seconds:.1f}" for thread, seconds in (threads(process.process) - each).most_common(6)))
+                each = threads(process.process) - each
+                work[part] = {"processor": round(worked(process.process) - begin, 1), "ticks": round(each[TICKS], 1), "seconds": round(time.time() - since, 1)}
+                print(f"SPEED threads, {part}:", ", ".join(f"{thread} {seconds:.1f}" for thread, seconds in each.most_common(6)))
             if profiled and part == "travel":
                 profile(process, server, "nine more come")
     process.wait("TESTS DONE", 300)
@@ -121,10 +125,14 @@ def too_much_work(results, kind):
         if any(part not in took for _, took in results):
             wrong.append(f"{part}: it was not measured every time")
             continue
-        old, new = (sum(took[part]["processor"] for which, took in results if which == name) for name in ("old", "new"))
-        print(f"SPEED {part}: the processor works {old:.1f} seconds with the older release and {new:.1f} with the new one, {new / old:.2f} times as much")
+        ours = {name: [took[part] for which, took in results if which == name] for name in ("old", "new")}
+        old, new = (sum(took["processor"] for took in ours[name]) for name in ("old", "new"))
+        more = (sum(took["ticks"] for took in ours["new"]) - sum(took["ticks"] for took in ours["old"])) * 50 / sum(took["seconds"] for took in ours["new"])
+        print(f"SPEED {part}: the processor works {old:.1f} seconds with the older release and {new:.1f} with the new one, {new / old:.2f} times as much, and {more:.1f} ms more in each tick")
         if new > old * times + ANYWAY * ORDER.count("new"):
             wrong.append(f"{part}: the processor works {new:.1f} seconds instead of {old:.1f}")
+        if more > MORE[kind]:
+            wrong.append(f"{part}: each tick takes {more:.1f} ms more")
     return wrong
 
 

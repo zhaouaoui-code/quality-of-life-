@@ -41,6 +41,7 @@ Armor of a swift alloy could make you a little faster each time you joined with 
 - Land in which something has changed stays as it is. Mushroom huts, coffee trees, cafés, ferrite caves, Colories and corn mazes come on new land, so walk or fly to where you haven't been yet. With cheats on, the commands of each of them find places on new land.
 - Minecraft only saves pieces of land in which something has changed. Where you only came by, it makes the land again the next time. So a coffee tree or a corn maze can stand in a place that you saw before, but never where you built something.
 - A café stands there as a whole or not at all, also right beside old land.
+- The first time that you are somewhere, your device works more for a few minutes, because the land farther away is made before you get there. Afterwards it is as it was with 1.11.1.
 - Everything that isn't part of the land works at once: old goats can be tamed, old hammers, wires and gunpowder do what is new in 1.12.0, and the new recipes are there.
 
 ## Different from Java
