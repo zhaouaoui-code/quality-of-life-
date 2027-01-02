@@ -14,11 +14,11 @@ const NAME = "cornmaze";
 /** How far it looks, and in how wide rings. */
 const RADIUS = 16384, RING = 1024;
 
-/** The nearest maze. It grows first if nobody was there yet. @param {{x: number, z: number}} from */
-async function find(from) {
+/** The nearest maze. It grows first if nobody was there yet. @param {{x: number, z: number}} from @param {string} asker the id of the player who asked */
+async function find(from, asker) {
     for (let far = RING; far <= RADIUS; far += RING) {
         for (const village of await slowly(villagesAround(from, far, far - RING), AT_ONCE)) {
-            const known = recall(village), maze = isMaze(known) ? known : known === null ? null : await visited(village);
+            const known = recall(village), maze = isMaze(known) ? known : known === null ? null : await visited(village, undefined, undefined, asker);
             if (maze) return maze;
         }
     }
@@ -41,7 +41,7 @@ async function bring(player, others) {
         if (!player.isValid) return;
         // From the Nether it counts from where a portal would lead to
         const scale = player.dimension.id === "minecraft:nether" ? 8 : 1;
-        const maze = await find({ x: player.location.x * scale, z: player.location.z * scale });
+        const maze = await find({ x: player.location.x * scale, z: player.location.z * scale }, player.id);
         if (!maze) return say("not_found", RADIUS);
         await stayAt(maze.feet, async () => {
             if (!player.isValid) return;

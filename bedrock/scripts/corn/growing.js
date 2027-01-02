@@ -1,6 +1,7 @@
 // Lets corn mazes grow beside villages. That happens as soon as somebody comes near enough, long before he sees the place, and a little in every tick.
-import { system, world } from "@minecraft/server";
+import { BlockVolume, system, world } from "@minecraft/server";
 import { Dice, mix } from "../ferrite/dice.js";
+import { known as existing } from "../gremlins/grounds.js";
 import { askFor, isOnTheWay, isSeen, placesToCome } from "../lib/coming.js";
 import { biomeAt } from "../lib/places.js";
 import { slowly } from "../lib/slowly.js";
@@ -32,6 +33,8 @@ const WIDE = 64;
 const TOO_NEAR = 40;
 /** How far the leaves of trees reach that stand in the maze. */
 const CROWN = 8, TALLEST = 34;
+/** Huts of earth look like hills, and rooms below the grass like land. Who lives in one has some of these there, and no maze comes so near to them, in blocks: beside, below the lowest ground and above the highest. */
+const HOME = ["chest", "barrel", "bed", "crafting_table", "furnace", "lit_furnace", "torch", "wooden_door", "spruce_door", "ladder"], BESIDE = 5, BELOW = 3, ABOVE = 6;
 
 const overworld = () => world.getDimension("overworld");
 
@@ -45,6 +48,8 @@ export function* planAt(ground, place, number) {
     const low = Math.min(...heights.after, ...heights.before), high = Math.max(...heights.after, ...heights.before);
     const felled = yield* treesIn(ground.dimension, { x: west - CROWN, y: low, z: north - CROWN }, { x: east + CROWN, y: high + TALLEST, z: south + CROWN }, ({ x, z }) => x >= west && x <= east && z >= north && z <= south);
     if (!felled) return undefined;
+    const around = new BlockVolume({ x: west - BESIDE, y: low - BELOW, z: north - BESIDE }, { x: east + BESIDE, y: high + ABOVE, z: south + BESIDE });
+    if (ground.dimension.containsBlock(around, { includeTypes: existing(...HOME) }, true)) return undefined;
     /** @type {Plan} */
     const plan = { ...place, number, ...packed(heights.after) };
     return { plan, felled };
@@ -90,13 +95,13 @@ function visible({ middle, heights, low }, felled) {
     return [-12, -6, 0, 6, 12].flatMap((x) => [-12, -6, 0, 6, 12].map((z) => ({ x: middle.x + x, y: high, z: middle.z + z }))).concat(tops);
 }
 
-/** What becomes of a village whose land is there. Undefined if somebody would see it, or is in the way. @param {Place} village @param {Turn} turn @returns {Promise<Maze | null | undefined>} */
-async function grow(village, turn) {
+/** What becomes of a village whose land is there. Undefined if somebody would see it, or is in the way. @param {Place} village @param {Turn} turn @param {string} [asker] see isSeen() @returns {Promise<Maze | null | undefined>} */
+async function grow(village, turn, asker) {
     const dimension = overworld(), before = recall(village);
     /** @param {Plan} plan @param {import("@minecraft/server").Vector3[]} [felled] */
     const watched = (plan, felled = []) => {
         const places = visible(plan, felled);
-        return () => isBeside(plan.middle) || isSeen(places, SIGHT);
+        return () => isBeside(plan.middle) || isSeen(places, SIGHT, asker);
     };
     if (isHalf(before)) return await turn.untilUnseen(watched(before.plan)) ? turn.slowly(build(dimension, before.plan)) : undefined;
     const middle = { x: village.x + 8, z: village.z + 8 };
@@ -115,14 +120,14 @@ async function grow(village, turn) {
     return turn.slowly(build(dimension, plan));
 }
 
-/** What became of a village. Its maze grows now if it hasn't yet. Undefined if the land can't be loaded, or if somebody would see it. @param {Place} village @param {import("../lib/slowly.js").Need} [need] in which tick somebody gets there. If it is missing he waits for it @param {() => boolean} [isNeeded] whether anybody still comes there when it is its turn @returns {Promise<Maze | null | undefined>} */
-export async function visited(village, need, isNeeded) {
+/** What became of a village. Its maze grows now if it hasn't yet. Undefined if the land can't be loaded, or if somebody would see it. @param {Place} village @param {import("../lib/slowly.js").Need} [need] in which tick somebody gets there. If it is missing he waits for it @param {() => boolean} [isNeeded] whether anybody still comes there when it is its turn @returns {Promise<Maze | null | undefined>} @param {string} [asker] see isSeen() */
+export async function visited(village, need, isNeeded, asker) {
     /** @type {Maze | null | undefined} */
     let result;
     await stayAt({ ...village, y: 0 }, async (turn) => {
         const known = recall(village);
         // Somebody else may have asked for it in the meantime
-        const grown = known === undefined || isHalf(known) ? await grow(village, turn) : undefined;
+        const grown = known === undefined || isHalf(known) ? await grow(village, turn, asker) : undefined;
         if (grown !== undefined) remember(village, grown);
         const now = recall(village);
         result = isHalf(now) ? undefined : now;

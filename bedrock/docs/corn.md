@@ -10,7 +10,7 @@ Beside about 3 of 4 villages of **plains** and **forests** (taiga, where the hou
 - 1 of 6 blocks of corn at the height of your eyes has **ears** on it. Each gives 1 corn, so there are about 40 in a whole maze. They don't grow back.
 - It stands on level ground at most 40 blocks from the nearest house, and never on a path, a field or anything that somebody has built. If there is no such place, the village has no maze. Villages in the snow, in deserts and in savannas never have one.
 - Villagers, iron golems and stray cats that get lost in a maze are brought back to its entrance after 2 minutes, when no player is near them or the entrance. If you have built something in front of it, they come out beside the maze. Those with a name tag stay where they are, and so do those within 3 blocks of something that you have built.
-- With cheats on, `/quality_of_life:cornmaze` (or `/cornmaze`) brings you to the entrance of the nearest one. This takes a few seconds, because the land has to be made first.
+- With cheats on, `/quality_of_life:cornmaze` (or `/cornmaze`) brings you to the entrance of the nearest one. This takes a few seconds, because the land has to be made first. It doesn't wait until you look away then, so you may see the maze appear for a moment.
 
 ## What you make of it
 
@@ -47,7 +47,7 @@ The walls of a maze are made of **corn stalks**. Nobody walks through them, but 
 
 ## Different from Java
 
-- Mazes are not built together with the land, but usually 10 to 40 seconds after somebody has come within 576 blocks of a village for the first time. On foot or on a horse you usually get there later than that. If your world starts beside a village, if you fly there fast or if you teleport, the maze may still be missing when you arrive. It only grows while nobody looks at its place and nobody is within 40 blocks of its middle, also if you closed the world while it was half done. Until then you can build there: a maze leaves what you have built, and if that is in the way, it looks for another place. Only dirt, stone, logs and other blocks that the land there is made of look like land to it, so it can take those.
+- Mazes are not built together with the land, but usually 10 to 40 seconds after somebody has come within 576 blocks of a village for the first time. On foot or on a horse you usually get there later than that. If your world starts beside a village, if you fly there fast or if you teleport, the maze may still be missing when you arrive. It only grows while nobody looks at its place and nobody is within 40 blocks of its middle, also if you closed the world while it was half done. Until then you can build there: a maze leaves what you have built, and if that is in the way, it looks for another place. Only bare heaps or huts of earth, without a bed, a chest, a table, a furnace, a door or a light, look like land to it, so it can take those.
 - On a slow device, or when many players explore in different directions at once, mazes can also come later than that. Then you see the village first, and the maze grows as soon as nobody looks.
 - The command is `/quality_of_life:cornmaze` or `/cornmaze`, because on Bedrock nothing can be added to `/teleport` and `/locate`.
 - A recipe of Bedrock can't ask for an empty bundle. So if you put a full one between the kernels at a crafting table, you get the bag, and everything that was in the bundle comes back into your inventory, or to your feet if that is full. A crafter block takes a full bundle as well, see above.

@@ -64,13 +64,13 @@ function isWatched(at, beside) {
     });
 }
 
-/** What became of a place. It is built now if it hasn't been yet. Undefined if that isn't possible at the moment. @param {Place} place @param {import("../lib/slowly.js").Need} [need] in which tick somebody gets there. If it is missing he waits for it @param {() => boolean} [isNeeded] whether anybody still comes there when it is its turn @returns {Promise<Dome | null | undefined>} */
-export async function visited(place, need, isNeeded) {
+/** What became of a place. It is built now if it hasn't been yet. Undefined if that isn't possible at the moment. @param {Place} place @param {import("../lib/slowly.js").Need} [need] in which tick somebody gets there. If it is missing he waits for it @param {() => boolean} [isNeeded] whether anybody still comes there when it is its turn @returns {Promise<Dome | null | undefined>} @param {string} [asker] the id of a player who has asked for it with a command. Ferrite caves beside it don't wait until he looks away */
+export async function visited(place, need, isNeeded, asker) {
     const before = recall(place);
     if (before !== undefined) return before;
     for (const cave of await slowly(ferriteAround(place, FERRITE))) {
         const known = recallFerrite(cave);
-        if (known !== null && !isCave(known) && await visitedFerrite(cave, need, isNeeded) === undefined) return undefined;
+        if (known !== null && !isCave(known) && await visitedFerrite(cave, need, isNeeded, asker) === undefined) return undefined;
     }
     const number = mix(place.x, place.z, Number(BigInt.asIntN(32, BigInt(world.seed)))), shape = shapeOf(number), middle = { ...place, y: 0 }, what = `colory ${place.x} ${place.z}`;
     /** @type {Dome | null | undefined} */

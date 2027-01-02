@@ -93,8 +93,9 @@ export function askFor(asked, places, visit, failed) {
     }
 }
 
-/** Whether somebody would see it if something changed at one of these places. @param {Vector3[]} places @param {number} far from farther away nobody notices it */
-export const isSeen = (places, far) => world.getDimension("overworld").getPlayers().some((player) => {
+/** Whether somebody would see it if something changed at one of these places. @param {Vector3[]} places @param {number} far from farther away nobody notices it @param {string} [asker] the id of a player who has asked for it with a command and is brought there right after that. He doesn't count, or else what he looks towards would never come */
+export const isSeen = (places, far, asker) => world.getDimension("overworld").getPlayers().some((player) => {
+    if (player.id === asker) return false;
     const eyes = player.getHeadLocation(), looks = player.getViewDirection();
     return places.some((place) => {
         const away = distance(place, eyes);

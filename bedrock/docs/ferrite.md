@@ -10,7 +10,7 @@ From above you find them like this:
 - Of the others, about half have a **small spike of thermite** in the grass, 2 or 3 blocks high, now and then 4. Right below it is one of the cave's rooms, and a thin vein of thermite and ferrite leads down to it.
 - The rest shows nothing. You only come upon them from other caves, or while digging.
 
-With cheats on, `/quality_of_life:ferritecave` (or `/ferritecave`) brings you to the nearest one. You arrive in front of its opening or its spike. If there is neither, you stand right above its biggest room, and the chat says how many blocks below you the cave is. This can take up to a minute if nobody was there before, because the cave has to grow first.
+With cheats on, `/quality_of_life:ferritecave` (or `/ferritecave`) brings you to the nearest one. You arrive in front of its opening or its spike. If there is neither, you stand right above its biggest room, and the chat says how many blocks below you the cave is. This can take up to a minute if nobody was there before, because the cave has to grow first. It doesn't wait until you look away then, so you may see the cave appear for a moment.
 
 ## What is in them
 

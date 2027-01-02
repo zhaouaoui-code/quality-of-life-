@@ -24,11 +24,11 @@ const NEAREST = 5, BEST = 7, FARTHEST = 12;
 /** How high a spike can be. */
 const HIGHEST = 4;
 
-/** The nearest cave. It grows first if nobody was there yet. @param {{x: number, z: number}} from */
-async function find(from) {
+/** The nearest cave. It grows first if nobody was there yet. @param {{x: number, z: number}} from @param {string} asker the id of the player who asked */
+async function find(from, asker) {
     for (let far = RING; far <= RADIUS; far += RING) {
         for (const place of await slowly(placesAround(from, far, far - RING), AT_ONCE)) {
-            const known = recall(place), cave = isCave(known) ? known : known === null ? null : await visited(place);
+            const known = recall(place), cave = isCave(known) ? known : known === null ? null : await visited(place, undefined, undefined, asker);
             if (cave) return cave;
         }
     }
@@ -112,7 +112,7 @@ async function bring(player, others) {
         if (!player.isValid) return;
         // From the Nether it counts from where a portal would lead to
         const scale = player.dimension.id === "minecraft:nether" ? 8 : 1;
-        const cave = await find({ x: player.location.x * scale, z: player.location.z * scale });
+        const cave = await find({ x: player.location.x * scale, z: player.location.z * scale }, player.id);
         if (!cave) return say("not_found", RADIUS);
         await stayAt(cave.at, async () => {
             const spot = findSpot(cave), name = `${cave.at.x}, ${cave.at.y}, ${cave.at.z}`;

@@ -23,6 +23,8 @@ import { listChanges, readLand, writeLand } from "./reading.js";
 const NEAR = 640;
 /** When a place can be tried again after the land didn't come, and after somebody was in the way or looked all the time. Then everything is thought out already, and it doesn't wait long while others need land too. */
 const LATER = 1200, SOON = 100, SHORT = 20;
+/** Each time that somebody was in the way again it waits twice as long, up to this. Who stays there would keep it busy all the time otherwise, and take the turns of others. */
+const LONGEST = 800;
 /** How far below the hidden block, and how far above the highest ground, the land is looked at. */
 const DOWN = 52, UP = 12;
 const BOTTOM = -60, TOP = 319;
@@ -47,8 +49,8 @@ const keyOf = ({ x, z }) => `${x} ${z}`;
 /** The last cave that was thought out and couldn't grow because somebody looked. Only one, because all of its land is in there. @type {{key: string, tick: number, thought: Thought} | undefined} */
 let ready;
 
-/** What became of the place for a cave. It grows now if it hasn't yet. Undefined if the land can't be loaded, or if somebody would see it. @param {Place} place @param {Turn} turn @returns {Promise<Cave | null | undefined>} */
-async function visit(place, turn) {
+/** What became of the place for a cave. It grows now if it hasn't yet. Undefined if the land can't be loaded, or if somebody would see it. @param {Place} place @param {Turn} turn @param {string} [asker] see isSeen() @returns {Promise<Cave | null | undefined>} */
+async function visit(place, turn, asker) {
     const before = recall(place);
     if (before === null || isCave(before)) return before;
     if (!await turn.load(place, 16)) return undefined;
@@ -58,7 +60,7 @@ async function visit(place, turn) {
         remember(place, null);
         return null;
     }
-    const cave = await grow(place, seed ?? { ...place, y: overworld().getTopmostBlock(place)?.y ?? 64 }, turn, before ?? undefined);
+    const cave = await grow(place, seed ?? { ...place, y: overworld().getTopmostBlock(place)?.y ?? 64 }, turn, before ?? undefined, asker);
     if (cave === undefined) return undefined;
     const rest = findSeed(place);
     if (rest) overworld().setBlockType(rest, "minecraft:stone");
@@ -120,8 +122,8 @@ function* thinkOut(place, seed, number, wide, known) {
     return { land, plan, sign, changes: yield* listChanges(land, sign) };
 }
 
-/** @param {Place} place @param {import("@minecraft/server").Vector3} seed @param {Turn} turn @param {import("./places.js").Half} [half] @returns {Promise<Cave | null | undefined>} */
-async function grow(place, seed, turn, half) {
+/** @param {Place} place @param {import("@minecraft/server").Vector3} seed @param {Turn} turn @param {import("./places.js").Half} [half] @param {string} [asker] @returns {Promise<Cave | null | undefined>} */
+async function grow(place, seed, turn, half, asker) {
     const dimension = overworld(), number = half?.number ?? mix(place.x, place.z, Number(BigInt.asIntN(32, BigInt(world.seed)))), wide = half?.plan.half ?? SIZES[sizeOf(new Dice(number))].half;
     if (!await turn.load(place, wide)) return undefined;
     // What somebody did there in the meantime stays: nothing is written where it isn't as it was
@@ -135,7 +137,7 @@ async function grow(place, seed, turn, half) {
     const spot = (x, y, z) => ({ x: Math.round(x) + from.x, y: Math.round(y) + from.y, z: Math.round(z) + from.z });
     const at = mouth ? spot(mouth.x, mouth.y, mouth.z) : spike ? spot(spike.x, spike.y + 1, spike.z) : spot(room.x, land.ground[Math.round(room.x) * land.deep + Math.round(room.z)] + 1, room.z);
     const isInTheWay = () => dimension.getPlayers().some(({ location: { x, y, z } }) => land.turnsNear({ x: Math.floor(x) - from.x, y: Math.floor(y) - from.y, z: Math.floor(z) - from.z }, IN_THE_WAY));
-    if (!await turn.untilUnseen(() => isInTheWay() || isSeen(changes.visible, SIGHT), SHORT)) {
+    if (!await turn.untilUnseen(() => isInTheWay() || isSeen(changes.visible, SIGHT, asker), SHORT)) {
         ready = { key: keyOf(place), tick: system.currentTick, thought };
         return undefined;
     }
@@ -145,11 +147,13 @@ async function grow(place, seed, turn, half) {
     return { ...(sign && { sign: mouth ? "opening" : "spike" }), at, ...(mouth && { ahead: mouth.ahead }), room: spot(room.x, room.y, room.z), middle: { x: plan.middle.x + from.x, z: plan.middle.z + from.z }, size: plan.size };
 }
 
-/** What became of the place for a cave, after it grew. @param {Place} place @param {import("../lib/slowly.js").Need} [need] in which tick somebody gets there. If it is missing he waits for it @param {() => boolean} [isNeeded] whether anybody still comes there when it is its turn */
-export const visited = (place, need, isNeeded) => inTurn((turn) => visit(place, turn), need, isNeeded, `cave ${keyOf(place)}`);
+/** What became of the place for a cave, after it grew. @param {Place} place @param {import("../lib/slowly.js").Need} [need] in which tick somebody gets there. If it is missing he waits for it @param {() => boolean} [isNeeded] whether anybody still comes there when it is its turn @param {string} [asker] see isSeen() */
+export const visited = (place, need, isNeeded, asker) => inTurn((turn) => visit(place, turn, asker), need, isNeeded, `cave ${keyOf(place)}`);
 
 /** Places that could not be loaded or where somebody was in the way, and when they can be tried again. @type {Map<string, number>} */
 const again = new Map();
+/** How often somebody was in the way there, one time after the other. @type {Map<string, number>} */
+const tries = new Map();
 /** Caves that were half done when the world was closed. Those that were only thought out wait until somebody comes again. @type {Place[] | undefined} */
 let waiting;
 /** What is asked for, and when somebody needs it. @type {Map<string, import("../lib/slowly.js").Need>} */
@@ -171,7 +175,16 @@ async function look() {
     const halfDone = new Set(waiting.map(keyOf)), places = [...waiting.map((place) => ({ ...place, soon: 0 })), ...(await slowly(placesToCome(placesAround, NEAR, SIGHT + WIDE))).filter((place) => !halfDone.has(keyOf(place)))];
     /** @param {Place} place */
     const isNeeded = (place) => halfDone.has(keyOf(place)) || isOnTheWay(place, NEAR, SIGHT + WIDE);
-    askFor(asked, places.filter(isLeft), (place, need) => visited(place, need, () => isNeeded(place)), (place) => void (isNeeded(place) && again.set(keyOf(place), system.currentTick + (ready?.key === keyOf(place) ? SOON : LATER))));
+    askFor(asked, places.filter(isLeft), (place, need) => visited(place, need, () => isNeeded(place)), (place) => putOff(place, isNeeded(place)));
+}
+
+/** When a place that can't be done now is tried again. @param {Place} place @param {boolean} isNeeded */
+function putOff(place, isNeeded) {
+    const key = keyOf(place), times = tries.get(key) ?? 0;
+    if (!isNeeded) return void tries.delete(key);
+    if (ready?.key !== key) return void again.set(key, system.currentTick + LATER);
+    again.set(key, system.currentTick + Math.min(LONGEST, SOON * 2 ** times));
+    tries.set(key, times + 1);
 }
 
 /** Starts to look after the caves. */

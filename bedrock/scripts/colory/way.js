@@ -76,7 +76,7 @@ async function bring(player, others) {
         for (let far = RING; far <= RADIUS; far += RING) {
             for (const place of await slowly(placesAround(from, far, far - RING), AT_ONCE)) {
                 if (system.currentTick - start > PATIENCE) return say("not_yet", Math.floor(place.away));
-                const dome = await visited(place);
+                const dome = await visited(place, undefined, undefined, player.id);
                 if (dome) await bringTo(dome);
                 if (found || !player.isValid) return;
                 if (isFlat(place) && ++flat === MOST_FLAT) return say("flat");
