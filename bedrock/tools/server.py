@@ -68,7 +68,7 @@ def wants_land():
 
 
 def change_world(server, tests):
-    """For the tests: makes the world flat, and turns the Beta APIs on. level.dat is little-endian NBT after a header of 8 bytes."""
+    """For the tests: makes the world flat, and turns the Beta APIs on, unless they have the line "// experiments: none". level.dat is little-endian NBT after a header of 8 bytes."""
     file = server / "worlds/test/level.dat"
     data = file.read_bytes()
     version, = struct.unpack("<I", data[:4])
@@ -86,7 +86,7 @@ def change_world(server, tests):
 
     if tests and not wants_land():
         body = set_int(body, "Generator", 2)
-    if tests:
+    if tests and asked_for("experiments") != "none":
         flags = b"".join(b"\x01" + name(key) + b"\x01" for key in ("gametest", "experiments_ever_used", "saved_with_toggled_experiments"))
         entry = b"\x0a" + name("experiments")
         at = body.find(entry)
@@ -189,7 +189,8 @@ def main():
     if tests and asked_for("release"):
         # A world of an older release, which this one is put into
         import oldworld
-        report(*oldworld.run(folder, asked_for("release")))
+        import speed
+        report(*(speed if asked_for("speed") else oldworld).run(folder, asked_for("release")))
     install(folder, tests)
     server = Server(folder)
     wrong = []

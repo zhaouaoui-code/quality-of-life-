@@ -52,8 +52,10 @@
   "restart": [],
   "play": [],
   "oldworld": [],
+  "oldworldplain": [],
   "oldworldforgotten": [],
   "oldworldbehavior": [],
   "oldworldresource": [],
-  "oldland": []
+  "oldland": [],
+  "oldspeed": []
 }

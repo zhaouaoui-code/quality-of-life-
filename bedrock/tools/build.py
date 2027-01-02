@@ -48,9 +48,14 @@ def manifests():
 
 
 def write_tests(out, areas):
-    """The tests are an add-on of their own, which looks at the real one from outside. Only they need the Beta APIs."""
+    """The tests are an add-on of their own, which looks at the real one from outside. Only they need the Beta APIs, and those with the line "// experiments: none" do without."""
     tests = out / "tests"
     shutil.copytree(HERE / "tests", tests / "scripts")
+    apis = {"@minecraft/server": "2.13.0-beta", "@minecraft/server-gametest": "1.0.0-beta"}
+    if any("// experiments: none\n" in (HERE / "tests" / f"{area}.js").read_text() for area in areas if (HERE / "tests" / f"{area}.js").exists()):
+        apis = {"@minecraft/server": "2.12.0"}
+        harness = tests / "scripts/harness.js"
+        harness.write_text(harness.read_text().replace('import { spawnSimulatedPlayer } from "@minecraft/server-gametest";', "const spawnSimulatedPlayer = undefined;"))
     for folder in ("structures", "loot_tables", "functions"):
         shutil.move(tests / "scripts" / folder, tests / folder)
     (tests / "manifest.json").write_text(json.dumps({
@@ -58,7 +63,7 @@ def write_tests(out, areas):
         "header": {"name": "Tests", "description": "Tests", "uuid": IDS["tests"], "version": VERSION, "min_engine_version": ENGINE},
         "modules": [{"type": "data", "uuid": IDS["tests_data"], "version": VERSION},
                     {"type": "script", "language": "javascript", "entry": "scripts/main.js", "uuid": IDS["tests_script"], "version": VERSION}],
-        "dependencies": [{"module_name": "@minecraft/server", "version": "2.13.0-beta"}, {"module_name": "@minecraft/server-gametest", "version": "1.0.0-beta"}],
+        "dependencies": [{"module_name": name, "version": version} for name, version in apis.items()],
     }, indent=2))
     lines = [f'import "./{area}.js";' for area in areas if (HERE / "tests" / f"{area}.js").exists()]
     (tests / "scripts/main.js").write_text("\n".join(lines + ['import { run } from "./harness.js";', "run();", ""]))

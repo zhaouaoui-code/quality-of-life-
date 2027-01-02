@@ -2,6 +2,9 @@
 import { BlockPermutation, BlockVolume, EquipmentSlot, GameMode, ItemStack, system, world } from "@minecraft/server";
 import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
 
+/** Worlds without experiments have no simulated players, see write_tests in tools/build.py. */
+export const canSimulate = typeof spawnSimulatedPlayer === "function";
+
 const tests = [];
 const AT_ONCE = 6;
 const FLOOR = -60;

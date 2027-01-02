@@ -92,13 +92,13 @@ class Players:
                     line = server.lines[at]
                 at += 1
                 if found := re.search(r"\[PLAYER\] (\w+)", line):
-                    self.running.append(subprocess.Popen(["node", "player.js", found.group(1)], cwd=PLAYER))
+                    self.running.append(subprocess.Popen(f"for i in 1 2 3 4 5; do node player.js {found.group(1)} && break; sleep 2; done", shell=True, cwd=PLAYER, start_new_session=True))
         threading.Thread(target=look, daemon=True).start()
 
     def leave(self):
         for process in self.running:
             if process.poll() is None:
-                process.send_signal(signal.SIGKILL)
+                os.killpg(process.pid, signal.SIGKILL)
         self.running = []
 
 

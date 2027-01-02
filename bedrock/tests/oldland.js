@@ -41,11 +41,21 @@ function blocksAround({ x, y, z }, far, types, low = -60, high = 200) {
     return found;
 }
 
+/** One player in the middle of each piece. */
+function visit(t) {
+    const players = {};
+    for (const [name, land] of Object.entries(LANDS)) {
+        players[name] = t.player(0, 0, 0, { mode: GameMode.Creative, name: `old ${Object.keys(players).length}` });
+        players[name].teleport(stand({ x: middle(land).x + 0.5, z: middle(land).z + 0.5 }), { dimension: overworld() });
+    }
+    return players;
+}
+
 /** What each command leads to. */
 const WAYS = {
     cafe: { from: "the edge of a cafe in a savanna", types: [`${Q}coffee_planks`], far: 32 },
     ferritecave: { from: "a cherry grove with a cave", types: [`${Q}ferrite`, `${Q}thermite`], far: 96 },
-    cornmaze: { from: "a village", types: [`${Q}corn_stalk`, `${Q}corn_crop`], far: 64 },
+    cornmaze: { from: "a village", types: [`${Q}corn_stalks`, `${Q}corn_crop`], far: 64 },
     colory: { from: "the edge of a Colory", types: ["minecraft:smooth_basalt"], far: 32 },
     mushroom_hut: { from: "a mushroom hut", types: ["minecraft:mushroom_stem"], far: 32 },
 };
@@ -53,22 +63,20 @@ const stand = (place) => ({ ...place, y: (overworld().getTopmostBlock(place)?.y 
 
 restartTest("old land and new land", async (t) => {
     await load(t);
-    await t.wait(600);
+    // The game puts trees, ores and caves into it a little later
+    visit(t);
+    await t.wait(3000);
     const ours = blocksAround({ ...middle(LANDS["a mushroom hut"]), y: 0 }, 80, ["minecraft:mushroom_stem"], 50, 120);
     t.log("blocks of the hut", ours.length);
     letGo();
     return {};
 }, async (t) => {
     await load(t);
-    const players = {};
-    for (const [name, land] of Object.entries(LANDS)) {
-        players[name] = t.player(0, 0, 0, { mode: GameMode.Creative, name: `old ${Object.keys(players).length}` });
-        players[name].teleport(stand({ x: middle(land).x + 0.5, z: middle(land).z + 0.5 }), { dimension: overworld() });
-    }
+    const players = visit(t);
     await t.wait(t.round === 1 ? 3600 : 600);
     for (const [name, land] of Object.entries(LANDS)) {
         const counts = {};
-        for (const type of ["ferrite", "iron_ferrite", "thermite", "coffee_log", "coffee_planks", "corn_stalk", "corn_crop"]) {
+        for (const type of ["ferrite", "iron_ferrite", "thermite", "coffee_log", "coffee_planks", "corn_stalks", "corn_crop"]) {
             let all = [];
             try { all = blocksAround({ ...middle(land), y: 0 }, 160, [Q + type]); } catch (error) { t.log(type, String(error)); }
             if (all.length) counts[type] = { old: all.filter(isOld).length, new: all.filter((place) => !isOld(place)).length, first: all.find(isOld) };

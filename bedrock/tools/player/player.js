@@ -1,13 +1,19 @@
 // A real player for the tests, in contrast to simulated ones: the server knows them again when they come back, with everything that they have.
 // They stand where the server puts them, and do what a message tells them that begins with "DO ".
 //     node player.js <name>
+// Ends with an error if they never got there, because the server was not ready yet.
 const rak = require.resolve("bedrock-protocol/src/rak.js");
 require.cache[rak] = { id: rak, filename: rak, loaded: true, exports: require("./nether.js") };
 const { createClient } = require("bedrock-protocol");
 
 const name = process.argv[2];
 const say = (...parts) => console.log(`[TEST] note player ${name}:`, ...parts.map((part) => (typeof part === "string" ? part : JSON.stringify(part, (_, value) => (typeof value === "bigint" ? String(value) : value)))));
-process.on("uncaughtException", (error) => say("broken", String(error.stack).slice(0, 600)));
+let isThere = false;
+process.on("uncaughtException", (error) => {
+    say("broken", String(error.stack).slice(0, 600));
+    if (!isThere) process.exit(1);
+});
+setTimeout(() => isThere || process.exit(1), 30000);
 const idOf = (what) => require("crypto").createHash("md5").update(`${name} ${what}`).digest("hex").replace(/^(.{8})(.{4}).(.{3}).(.{3})(.{12})$/, "$1-$2-4$3-9$4-$5");
 const client = createClient({
     host: "127.0.0.1", port: 19132, username: name, offline: true, version: "1.26.70", skipPing: true, conLog: (...parts) => say(...parts),
@@ -19,7 +25,7 @@ const leave = () => {
 };
 process.on("SIGTERM", leave);
 client.on("error", (error) => say("error", String(error.message ?? error).slice(0, 300)));
-client.on("close", () => process.exit(0));
+client.on("close", () => process.exit(isThere ? 0 : 1));
 client.enableEncryption = () => {};
 client.on("play_status", ({ status }) => {
     if (status === "login_success" && client.status < 3) client.status = 3;
@@ -45,6 +51,7 @@ client.on("respawn", (packet) => {
     client.write("player_action", { runtime_entity_id: client.entityId, action: "respawn", position: NONE, result_position: NONE, face: -1 });
 });
 client.on("spawn", () => {
+    isThere = true;
     say("is there");
     loaded(undefined);
     setInterval(() => {
@@ -65,6 +72,10 @@ const use = (how) => client.write("inventory_transaction", { transaction: { lega
 } } });
 const does = {
     use: () => use({ action_type: "click_air", block_position: NONE, face: 255, click_pos: NONE }),
+    /** Lets go of it again. */
+    release: () => client.write("inventory_transaction", { transaction: { legacy: { legacy_request_id: 0, legacy_transactions: undefined }, transaction_type: "item_release", actions: [], transaction_data: {
+        action_type: "release", hotbar_slot: 0, held_item: inventory[0], head_pos: position, hand: "main_hand",
+    } } }),
     /** Uses it on the north side of a block. */
     block(where) {
         const [x, y, z] = where.split(" ").map(Number);
