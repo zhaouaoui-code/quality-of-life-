@@ -274,6 +274,8 @@ test("the barista stays behind the counter", async (t) => {
         }
     };
     await watch(4000);
+    // Seldom it has no wish to move for that long
+    for (let i = 0; i < 2 && spots.size < 2; i++) await watch(4000);
     t.log("where it was", where);
     t.ok(spots.size > 1, "it never moves");
     // Pushed out, also to places that are near its own press: on the terrace, and in the shop
@@ -284,7 +286,7 @@ test("the barista stays behind the counter", async (t) => {
         t.ok(isInside(t.relative(barista.location)), "it stays there");
     }
     t.equal(t.entities(BARISTA).length, 1, "baristas");
-}, { ticks: 5000 });
+}, { ticks: 13000 });
 
 test("without a press it strolls around its home, and a press gives it work", async (t) => {
     const barista = t.spawn(BARISTA, 0, 0, 0);

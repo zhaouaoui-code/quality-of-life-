@@ -9,6 +9,7 @@ import re
 import shutil
 import time
 from collections import Counter
+from pathlib import Path
 
 import oldworld
 import server as bedrock
@@ -20,7 +21,7 @@ WATCHDOG = {"script-watchdog-hang-threshold": 10000, "script-watchdog-spike-thre
 MEMORY = (100, 100, 50, 100, 100)
 SECONDS = os.sysconf("SC_CLK_TCK")
 # What is measured, and how many times as much as with the older release the processor may work then. New land has more in it now, and old land should cost next to nothing.
-PARTS = {"compare": {"travel": 1.8, "standing": 2.4, "ten directions": 1.4}, "again": {"at home": 1.5, "there": 1.5, "back": 1.3}}
+PARTS = {"compare": {"travel": 1.8, "standing": 2.4, "ten directions": 1.4}, "again": {"at home": 1.5, "there": 1.5, "back": 1.3, "at home again": 1.3}}
 # How long a tick may take, in milliseconds, how many seconds of work don't matter, and how often the game may say that the scripts of some ticks were slow.
 LONGEST, ANYWAY, SLOWDOWNS = 250, 2, {"compare": 20, "again": 0}
 
@@ -31,6 +32,15 @@ def worked(process):
     return (int(numbers[11]) + int(numbers[12])) / SECONDS
 
 
+def threads(process):
+    """The same for each kind of thread of the server. Only one of them does the ticks, and the others make and load land and send it to players."""
+    work = Counter()
+    for file in Path(f"/proc/{process.pid}/task").glob("*/stat"):
+        name, numbers = file.read_text().split("(", 1)[1].rsplit(")", 1)
+        work[name] += sum(map(int, numbers.split()[11:13])) / SECONDS
+    return work
+
+
 def play(server, name, players, profiled=False):
     """Runs the tests once. Returns the lines, and how long the processor worked between two marks. The profiler makes everything slower, so that time doesn't count then."""
     print(f"::group::{name}", flush=True)
@@ -39,11 +49,12 @@ def play(server, name, players, profiled=False):
     players.watch(process)
     for part in PARTS[bedrock.asked_for("speed")]:
         if process.wait(f"MARK. {part} begins|TESTS DONE", 300):
-            begin, since = worked(process.process), time.time()
+            begin, each, since = worked(process.process), threads(process.process), time.time()
             if profiled:
                 profile(process, server, part)
             if process.wait(f"MARK. {part} ends|TESTS DONE", 300):
                 work[part] = {"processor": round(worked(process.process) - begin, 1), "seconds": round(time.time() - since, 1)}
+                print(f"SPEED threads, {part}:", ", ".join(f"{thread} {seconds:.1f}" for thread, seconds in (threads(process.process) - each).most_common(6)))
             if profiled and part == "travel":
                 profile(process, server, "nine more come")
     process.wait("TESTS DONE", 300)
@@ -132,7 +143,7 @@ def run(server, commit):
         if not goes_on:
             return wrong + ["There is no old land"], lines
     shutil.copytree(server / "worlds/test", work / "world")
-    for i, which in enumerate((*ORDER, "new") if kind == "compare" else ORDER):
+    for i, which in enumerate((*ORDER, "new")):
         shutil.rmtree(server / "worlds/test")
         shutil.copytree(work / "world", server / "worlds/test")
         lists = oldworld.put_in(server, addons[which])

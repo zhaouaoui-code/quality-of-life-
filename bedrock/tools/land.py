@@ -13,11 +13,12 @@ from pathlib import Path
 import numpy as np
 
 SUBCHUNK, BLOCK_ENTITIES, FINISHED = 47, 49, 54
-# What the game does by itself in a world that is open for a while: grass spreads and dies, and water, lava, sand and plants come and go. Everything else is the work of somebody.
+# What the game does by itself in a world that is open for a while: grass spreads and dies, copper gets green, and water, lava, sand and plants come and go. Everything else is the work of somebody.
 SOIL = r"grass_block|dirt|grass_path|farmland|podzol|mycelium"
 COMES_AND_GOES = (r"air|(flowing_)?(water|lava)|(red_)?sand|gravel|(small|medium|large)_amethyst_bud|amethyst_cluster|(brown|red)_mushroom|(short|tall)_grass|(large_)?fern|deadbush|glow_lichen|snow_layer|fire|pointed_dripstone"
                   r"|vine|cave_vines\w*|seagrass|kelp|reeds|cactus|bamboo|sweet_berry_bush|wheat|carrots|potatoes|beetroot")
-BY_ITSELF = re.compile(rf"minecraft:({SOIL}) minecraft:({SOIL})|minecraft:({COMES_AND_GOES}) minecraft:({COMES_AND_GOES})|minecraft:(flowing_)?(water|lava) minecraft:(obsidian|cobblestone|stone)")
+BY_ITSELF = re.compile(rf"minecraft:({SOIL}) minecraft:({SOIL})|minecraft:({COMES_AND_GOES}) minecraft:({COMES_AND_GOES})|minecraft:(flowing_)?(water|lava) minecraft:(obsidian|cobblestone|stone)"
+                       r"|minecraft:\w*copper\w* minecraft:(exposed|weathered|oxidized)_\w*copper\w*")
 # And these only change their states: plants grow, leaves look whether they have to fall, bees bring honey, and villagers open doors and sleep.
 CHANGES = re.compile(rf"minecraft:({SOIL}|{COMES_AND_GOES}|\w*leaves\w*|bee_nest|big_dripleaf|\w+_door|bed)")
 

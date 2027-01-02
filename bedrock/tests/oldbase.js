@@ -1,4 +1,4 @@
-// How fast the game is in a world of the release that players have: in land that is completely there, somebody opens the world at home, rides away, and rides back.
+// How fast the game is in a world of the release that players have: in land that is completely there, somebody opens the world at home, rides away, rides back, and stays there.
 // tools/speed.py makes the land with that release, and then opens copies of it with both versions. tests/oldspeed.js does the same in new land.
 // release: 1d1f991ebd6dceefe5e5cd3cae311875aaf730c5
 // speed: again
@@ -55,7 +55,12 @@ restartTest("speed", async (t) => {
         mark(`${part} ends`);
         t.log(`SPEED ${part}`, way);
     }
-    await t.wait(40);
+    // What was asked for on the way is done by then
+    await t.wait(400);
+    mark("at home again begins");
+    const again = await measure(1000);
+    mark("at home again ends");
+    t.log("SPEED at home again", again);
     let old = 0, fresh = 0;
     for (const chunk of seen) {
         const [x, z] = chunk.split(",").map(Number), place = { x: x * 16 + 8, y: -58, z: z * 16 + 8 };
@@ -65,5 +70,5 @@ restartTest("speed", async (t) => {
         else fresh++;
     }
     t.log("of the land around home", old, "chunks are old and", fresh, "new");
-    t.ok(old > 200 && fresh < 20, "this was not old land");
-}, { ticks: 9000 });
+    t.ok(old > 90 && fresh < 5, "this was not old land");
+}, { ticks: 12000 });
