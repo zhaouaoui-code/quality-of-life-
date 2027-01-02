@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import net.minecraft.core.Holder;
@@ -38,13 +39,17 @@ final class OtherStructures {
 	private static final int DISTANCE_TO_CHANGES = 26;
 	/** Nothing of our own buildings is lower than this, because they stand on dry and level land. */
 	private static final int LOWEST_BUILDING = 40;
-	/** And nothing of villages and outposts. Their streets can go down into caves that are open at the top. */
+	/** And nothing of villages and outposts. Their streets can go down into caves that are open at the top. To put one together takes long, and deeper down there are enough other walls, so nothing above that comes near one at all. */
 	private static final int LOWEST_STREET = 16;
 	/** How much room a structure with jigsaws leaves between its edge and the furthest chunk that hears of it, if it changes the land around it. */
 	private static final int JIGSAW_EDGE = 12;
 
-	/** @param lowest nothing of it is lower than this */
-	private record Kind(Structure structure, StructurePlacement placement, int lowest) {
+	/** @param hasStreets whether it is a village or an outpost */
+	private record Kind(Structure structure, StructurePlacement placement, boolean hasStreets) {
+		private int lowest() {
+			return structure instanceof Findable ? LOWEST_BUILDING : hasStreets ? LOWEST_STREET : Integer.MIN_VALUE;
+		}
+
 		private BoundingBox around(BoundingBox box) {
 			return box.inflatedBy(structure.terrainAdaptation() == TerrainAdjustment.NONE ? DISTANCE : DISTANCE_TO_CHANGES);
 		}
@@ -66,7 +71,7 @@ final class OtherStructures {
 		this.climate = climate;
 		this.biomes = biomes;
 		kinds = context.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).listElements()
-				.flatMap(set -> set.value().structures().stream().map(entry -> entry.structure().value()).map(structure -> new Kind(structure, set.value().placement(), structure instanceof Findable ? LOWEST_BUILDING : hasStreets(set) ? LOWEST_STREET : Integer.MIN_VALUE)))
+				.flatMap(set -> set.value().structures().stream().map(entry -> entry.structure().value()).map(structure -> new Kind(structure, set.value().placement(), hasStreets(set))))
 				.filter(kind -> isOther(kind.structure) && kind.structure.biomes().stream().anyMatch(context.biomeSource().possibleBiomes()::contains))
 				.sorted(Comparator.comparing(kind -> kind.structure instanceof JigsawStructure)).toList();
 	}
@@ -82,18 +87,27 @@ final class OtherStructures {
 
 	/** Whether any of them comes near this box. */
 	boolean isNear(BoundingBox box) {
-		return kinds.stream().anyMatch(kind -> findStarts(kind, box).anyMatch(start -> canReach(start, box) && findPieces(start).stream().anyMatch(start.kind.around(box)::intersects)));
+		return isNear(box, start -> true);
+	}
+
+	/** Whether that is already clear without any work. */
+	boolean isClearlyNear(BoundingBox box) {
+		return isNear(box, start -> start.kind.hasStreets || pieces.containsKey(start));
+	}
+
+	private boolean isNear(BoundingBox box, Predicate<Start> which) {
+		return kinds.stream().anyMatch(kind -> findStarts(kind, box).filter(which).anyMatch(start -> canReach(start, box) && (kind.hasStreets || findPieces(start).stream().anyMatch(kind.around(box)::intersects))));
 	}
 
 	/** Whether it takes long to answer that, because all parts of a large structure have to be put together. */
 	boolean takesLong(BoundingBox box) {
-		return kinds.stream().filter(kind -> kind.structure instanceof JigsawStructure).anyMatch(kind -> findStarts(kind, box).anyMatch(start -> canReach(start, box)));
+		return kinds.stream().filter(kind -> kind.structure instanceof JigsawStructure && !kind.hasStreets).anyMatch(kind -> findStarts(kind, box).anyMatch(start -> canReach(start, box)));
 	}
 
 	/** Where the game asks for a structure of this kind that could come near this box. */
 	private Stream<Start> findStarts(Kind kind, BoundingBox box) {
 		BoundingBox around = kind.around(box);
-		return around.maxY() < kind.lowest ? Stream.empty() : findStarts(context, kind.placement, new ChunkPos((around.minX() >> 4) - RANGE, (around.minZ() >> 4) - RANGE), new ChunkPos((around.maxX() >> 4) + RANGE, (around.maxZ() >> 4) + RANGE))
+		return around.maxY() < kind.lowest() ? Stream.empty() : findStarts(context, kind.placement, new ChunkPos((around.minX() >> 4) - RANGE, (around.minZ() >> 4) - RANGE), new ChunkPos((around.maxX() >> 4) + RANGE, (around.maxZ() >> 4) + RANGE))
 				.map(chunk -> new Start(kind, chunk));
 	}
 

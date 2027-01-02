@@ -29,6 +29,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.BuiltinStructureSets;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
@@ -108,6 +109,17 @@ public class FerriteCaveStructure extends Structure implements Findable {
 		}));
 	}
 
+	/** Whether the cave that the game asks for in the chunk of this context can come into this box. Nothing is dug for that. */
+	public boolean canReach(GenerationContext context, BoundingBox box) {
+		return findValidGenerationPoint(context).map(GenerationStub::position)
+				.filter(middle -> box.inflatedBy(furthest(context.chunkPos().getChessboardDistance(ChunkPos.containing(middle)))).isInside(middle.getX(), box.minY(), middle.getZ())).isPresent();
+	}
+
+	/** How far the cave goes to each side at most, if its middle is so many chunks away from the one in which the game asks for it. In blocks. */
+	private static int furthest(int chunks) {
+		return FURTHEST - 16 * chunks;
+	}
+
 	private Optional<FerriteCavePiece> digOnce(GenerationContext context, Callable<Optional<FerriteCavePiece>> work) {
 		try {
 			return caves.computeIfAbsent(context.randomState(), world -> CacheBuilder.newBuilder().maximumSize(MAX_KNOWN).build()).get(context.chunkPos(), work);
@@ -123,7 +135,7 @@ public class FerriteCaveStructure extends Structure implements Findable {
 		double reach = SMALLEST + (largest - SMALLEST) * Math.pow(random.nextDouble(), 1.4);
 		double dice = random.nextDouble();
 		CaveLook look = dice < 0.26 ? CaveLook.OPENING : dice < 0.77 ? CaveLook.SPIKE : CaveLook.HIDDEN;
-		CavePlan plan = CavePlan.make(land, seed, middle.getX(), middle.getZ(), reach, FURTHEST - 16 * site.distanceToStart(), look);
+		CavePlan plan = CavePlan.make(land, seed, middle.getX(), middle.getZ(), reach, furthest(site.distanceToStart()), look);
 		return Optional.ofNullable(plan).map(cave -> new FerriteCavePiece(cave, seed, CaveLand.BOTTOM + land.column(cave.showX(), cave.showZ()).length));
 	}
 

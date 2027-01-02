@@ -32,7 +32,7 @@ public class Samples {
 
 		for (Span span : spans) {
 			System.out.printf("PLAYTHROUGH measured %s: the mod has %.1f %% of %d samples, parts: %s; methods: %s%n", span.name, 100.0 * span.samples[1] / Math.max(span.samples[0], 1), span.samples[0],
-					most(span.parts, span.samples[0], 8), most(span.methods, span.samples[0], 40));
+					most(span.parts, span.samples[0], 8), most(span.methods, span.samples[0], 6));
 		}
 	}
 
@@ -43,7 +43,7 @@ public class Samples {
 		if (!names.isEmpty()) {
 			span.samples[1]++;
 			// The one in which the time was spent, and the one that the game called.
-			span.methods.merge(event.getStackTrace().getFrames().stream().filter(RecordedFrame::isJavaFrame).filter(frame -> name(frame) != null).findFirst().map(frame -> name(frame) + ":" + frame.getLineNumber()).orElseThrow(), 1, Integer::sum);
+			span.methods.merge(names.getFirst(), 1, Integer::sum);
 			String called = names.getLast();
 			span.parts.merge(called.contains(".") ? called.substring(0, called.indexOf('.')) : called, 1, Integer::sum);
 		}

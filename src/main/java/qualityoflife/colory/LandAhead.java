@@ -78,7 +78,7 @@ final class LandAhead implements AutoCloseable {
 		biomes = context.biomeSource().createResolver(climate);
 		carvers = new Carvers(generator, biomes, context.heightAccessor(), context.seed());
 		others = new OtherStructures(context, climate, biomes);
-		ferriteCaves = findFerriteCaves();
+		ferriteCaves = findFerriteCaves(ColorySites.around(middles));
 		int highest = ferriteCaves.stream().map(cave -> FerriteCavePiece.of(cave).cave()).filter(cave -> cave.intersects(middles.minX(), middles.minZ(), middles.maxX(), middles.maxZ()))
 				.mapToInt(BoundingBox::maxY).reduce(middles.maxY(), Math::max);
 		this.middles = middles.encapsulate(new BlockPos(middles.minX(), highest, middles.minZ()));
@@ -116,7 +116,8 @@ final class LandAhead implements AutoCloseable {
 		return ferriteCaves.stream().anyMatch(cave -> FerriteCavePiece.of(cave).isHollow(pos));
 	}
 
-	private List<StructureStart> findFerriteCaves() {
+	/** Those that can come into this box. */
+	private List<StructureStart> findFerriteCaves(BoundingBox around) {
 		ChunkPos here = context.chunkPos();
 		return context.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).listElements().filter(set -> set.value().placement() instanceof RandomSpreadStructurePlacement)
 				.flatMap(set -> set.value().structures().stream().map(entry -> entry.structure()).filter(structure -> structure.value() instanceof FerriteCaveStructure).flatMap(structure -> {
@@ -126,6 +127,7 @@ final class LandAhead implements AutoCloseable {
 					// To ask for a cave takes long, and nearly everywhere there is no cherry grove.
 					return OtherStructures.findStarts(context, set.value().placement(), new ChunkPos(here.x() - RANGE, here.z() - RANGE), new ChunkPos(here.x() + RANGE, here.z() + RANGE))
 							.filter(start -> caves.isPossible(start, ((RandomSpreadStructurePlacement) set.value().placement()).spacing(), chunk -> groves.isThere(chunk.getMiddleBlockX(), height, chunk.getMiddleBlockZ())))
+							.filter(start -> caves.canReach(new Structure.GenerationContext(context.registryAccess(), generator, context.biomeSource(), climate, context.randomState(), context.structureTemplateManager(), context.seed(), start, context.heightAccessor(), caves.biomes()::contains), around))
 							.map(start -> caves.generate(structure, Level.OVERWORLD, context.registryAccess(), generator, context.biomeSource(), climate, context.randomState(), context.structureTemplateManager(), context.seed(), start, 0, context.heightAccessor(), caves.biomes()::contains));
 				})).filter(StructureStart::isValid).toList();
 	}

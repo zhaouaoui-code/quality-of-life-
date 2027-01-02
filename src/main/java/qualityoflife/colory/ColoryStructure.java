@@ -130,7 +130,7 @@ public class ColoryStructure extends Structure implements Findable {
 
 	/** Looks closely at a place that was only seen from afar. What takes longer is only asked if everything else is right. */
 	private static @Nullable Place look(LandAhead land, Rooms rooms, ColorySites.Site far, long seed) {
-		if (isTooHigh(land, far) || !rooms.isDry(far) || !isBelowGround(land, far, 0)) {
+		if (isTooHigh(land, far) || land.others().isClearlyNear(surroundings(far)) || !rooms.isDry(far) || !isBelowGround(land, far, 0)) {
 			return null;
 		}
 
