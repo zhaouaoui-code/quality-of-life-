@@ -20,8 +20,8 @@ const LONG = 1500, SOON = 600;
 const FREE = 36;
 /** Land stays for so many ticks after something was built there. The game isn't done with light, water and what falls yet, and land that goes at that moment and comes back right away is not safe with it. */
 const REST = 40;
-/** After how many steps of a long job it looks whether anybody still needs it. */
-const OFTEN = 256;
+/** After how many steps of a long job it looks whether anybody still needs it, and after how many ticks while the land comes. */
+const OFTEN = 256, LOOK = 20;
 /** What a turn ends with that nobody needs any more, or that makes room. Nothing was changed there. */
 const OVER = new Error("nobody comes there any more, or not soon");
 /** All of this add-on begin like that, also those of buildings.js. */
@@ -80,7 +80,8 @@ export class Turn {
         for (let a = x - half; a < x + half; a += 16) for (let c = z - half; c < z + half; c += 16) chunks.push({ x: a, y: 64, z: c });
         let name = "", most = -1, since = 0;
         for (let n = 0; n < PATIENCE; n += 5) {
-            if (this.isInTheWay) throw OVER;
+            // Who rides or flies may be gone before the land is there
+            if (this.isInTheWay || n % LOOK === 0 && !this.isNeeded()) throw OVER;
             const count = chunks.filter((chunk) => dimension.isChunkLoaded(chunk)).length;
             if (name && count === chunks.length) {
                 // What was asked for before is only let go now. Land that is let go and asked for again at the same moment may never come.
