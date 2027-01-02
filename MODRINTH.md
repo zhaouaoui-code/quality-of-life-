@@ -26,17 +26,17 @@ placed on the ground. Hoglins already attacking you calm down and back off. The 
 
 ### Mushlings and spore balls
 
-Break a mushroom or nether fungus and 1 in 10 times it jumps up as a **mushling**, a shy little creature
-that runs away from you. They drop spores, and sometimes a
+Break a mushroom or nether fungus and 1 in 5 times it jumps up as a **mushling**, a shy little creature
+that runs away from you. Each drops a **spore ball** of its kind, and sometimes a
 **mushroom cap** you can wear.
 Now and then they also leave a piece of **mushroom tissue**, which repairs the Spore Chestplate in an anvil.
 
-Craft the spores into balls and throw them:
+Throw the balls:
 
-- **Warped** (copper ingot): covers the ground for 20 to 30 seconds in thorny roots that slow whoever walks through and hurt them. Bosses are immune.
-- **Crimson** (gunpowder): grows a giant crimson fungus and other plants of the Nether on natural ground, with a few flames between them. Careful with wooden floors.
-- **Red** (apple): grows random trees, crops and flowers on natural ground, even sand and stone.
-- **Brown** (apple): covers the ground for 20 to 30 seconds in roots that slow anything walking through. Like the thorny ones, they take over 4 seconds each to break.
+- **Warped**: covers the ground for 20 to 30 seconds in thorny roots that slow whoever walks through and hurt them. Bosses are immune.
+- **Crimson**: grows a giant crimson fungus and other plants of the Nether on natural ground, with a few flames between them. Careful with wooden floors.
+- **Red**: grows random trees, crops and flowers on natural ground, even sand and stone.
+- **Brown**: covers the ground for 20 to 30 seconds in roots that slow anything walking through. Like the thorny ones, they take over 4 seconds each to break.
 
 ### Mushroom huts and the Shroomlord
 
@@ -334,6 +334,8 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - New: corn. It makes 12 kernels, which you can plant. Corn stalks with shears or Silk Touch let you build a maze of your own.
 - New: butter, 4 out of a milk bucket in the crafting grid.
 - New: popcorn, made of 8 kernels around an empty bundle and then popped in a furnace, a smoker or on a campfire, plain or with butter. You get the bundle back when you eat it.
+- Changed: mushlings drop finished spore balls, so you don't craft them any more, and 1 in 5 broken mushrooms and nether fungi becomes a mushling instead of 1 in 10. The chests of mushroom huts and the Shroomlord give balls instead of spores too.
+- Changed: spores can't be found any more. Each one that you still have becomes a ball in the crafting grid.
 - Worlds from older versions keep everything. Land that you have seen stays as it is, coffee trees grow right behind it, and the first new buildings and caves come about 200 blocks further out. Copy your world before you update: an older version throws away all blocks and items that it doesn't know, so there is no way back.
 
 ## Changelog for 1.11.1

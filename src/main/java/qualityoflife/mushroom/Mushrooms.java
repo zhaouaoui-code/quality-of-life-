@@ -37,7 +37,7 @@ import qualityoflife.QualityOfLife;
 
 public final class Mushrooms {
 	/** One in this many broken mushrooms turns into a mushling. */
-	private static final int MUSHLING_ODDS = 10;
+	private static final int MUSHLING_ODDS = 5;
 	/** Four and a half seconds to break one, with any tool. */
 	private static final float ROOT_HARDNESS = 3.0F;
 
@@ -45,6 +45,7 @@ public final class Mushrooms {
 	public static final EntityType<SporeBall> SPORE_BALL = registerEntity("spore_ball",
 			EntityType.Builder.<SporeBall>of(SporeBall::new, MobCategory.MISC).sized(0.25F, 0.25F).clientTrackingRange(4).updateInterval(10));
 
+	/** Nothing drops them any more. Whoever still has some can turn each of them into a ball. */
 	public static final Map<MushroomType, Item> SPORES = forEachType(type ->
 			registerItem(type.id() + "_spores", Item::new, new Item.Properties()));
 	public static final Map<MushroomType, Item> SPORE_BALLS = forEachType(type ->
@@ -66,7 +67,6 @@ public final class Mushrooms {
 	public static void initialize() {
 		QualityOfLife.registerLast(PlayerBlockBreakEvents.BEFORE, Mushrooms::beforeBreak);
 
-		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.INGREDIENTS).register(tab -> SPORES.values().forEach(tab::accept));
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.COMBAT).register(tab -> {
 			SPORE_BALLS.values().forEach(tab::accept);
 			CAPS.values().forEach(tab::accept);

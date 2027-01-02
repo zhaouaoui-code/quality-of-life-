@@ -452,7 +452,7 @@ public class MushroomHutPlaythroughTest extends Playthrough {
 			photographWithHud("shroom-hut-chest-" + (i + 1));
 			List<ItemStack> loot = onServer(level -> player().containerMenu.getItems().subList(0, 27).stream().filter(stack -> !stack.isEmpty()).map(ItemStack::copy).toList());
 			System.out.println("PLAYTHROUGH measured: in chest " + (i + 1) + " " + loot);
-			check(loot.stream().map(ItemStack::getItem).toList().containsAll(List.of(Mushrooms.SPORES.get(MushroomType.BROWN), Mushrooms.SPORES.get(MushroomType.RED))), "Not both kinds of spores: " + loot);
+			check(loot.stream().map(ItemStack::getItem).toList().containsAll(List.of(Mushrooms.SPORE_BALLS.get(MushroomType.BROWN), Mushrooms.SPORE_BALLS.get(MushroomType.RED))), "Not both kinds of spore balls: " + loot);
 			server(level -> player().closeContainer());
 			context.waitTicks(5);
 		}

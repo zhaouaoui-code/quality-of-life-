@@ -543,7 +543,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 				MushroomType type = MushroomType.values()[i];
 				double x = -2.25 + i * 1.5;
 				spawn(level, Mushrooms.MUSHLINGS.get(type), new Vec3(x, FLOOR, 4.0), 180.0F).setNoAi(true);
-				List<Item> drops = List.of(Mushrooms.SPORES.get(type), Mushrooms.TISSUE, Mushrooms.CAPS.get(type));
+				List<Item> drops = List.of(Mushrooms.SPORE_BALLS.get(type), Mushrooms.TISSUE, Mushrooms.CAPS.get(type));
 
 				for (int j = 0; j < 3; j++) {
 					ItemEntity drop = new ItemEntity(level, x - 0.45 + j * 0.45, FLOOR, 2.8, new ItemStack(drops.get(j)), 0.0, 0.0, 0.0);

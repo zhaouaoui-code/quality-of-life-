@@ -1,35 +1,53 @@
 package qualityoflife.test;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.util.context.ContextMap;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.chicken.Chicken;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.display.SlotDisplayContext;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
@@ -43,6 +61,7 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import qualityoflife.QualityOfLife;
 import qualityoflife.mushroom.MushroomType;
 import qualityoflife.mushroom.Mushling;
 import qualityoflife.mushroom.Mushrooms;
@@ -53,17 +72,68 @@ import qualityoflife.sapling.GrowingPlant;
 public class MushroomTest {
 	private static final BlockPos CENTER = new BlockPos(3, 1, 3);
 
+	/** One spore from an older world is enough for a ball now, and nothing else can be crafted into one. */
 	@GameTest
-	public void craftsEverySporeBall(GameTestHelper helper) {
-		Map.of(
-				MushroomType.WARPED, Items.COPPER_INGOT,
-				MushroomType.CRIMSON, Items.GUNPOWDER,
-				MushroomType.RED, Items.APPLE,
-				MushroomType.BROWN, Items.APPLE
-		).forEach((type, other) -> {
-			ItemStack result = craft(helper, new ItemStack(Mushrooms.SPORES.get(type)), new ItemStack(other));
-			helper.assertTrue(result.is(Mushrooms.SPORE_BALLS.get(type)), "Wrong ball for " + type + ": " + result);
-		});
+	public void oldSporesBecomeBalls(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		ContextMap context = SlotDisplayContext.fromLevel(level);
+		List<Identifier> recipes = level.getServer().getRecipeManager().getRecipes().stream()
+				.filter(recipe -> recipe.value().display().stream().anyMatch(display -> Mushrooms.SPORE_BALLS.containsValue(display.result().resolveForFirstStack(context).getItem())))
+				.map(recipe -> recipe.id().identifier()).sorted().toList();
+		helper.assertTrue(recipes.equals(Stream.of(MushroomType.values()).map(type -> QualityOfLife.id(type.id() + "_spore_ball")).sorted().toList()), "Balls come from " + recipes);
+
+		for (MushroomType type : MushroomType.values()) {
+			Item spores = Mushrooms.SPORES.get(type);
+			Item ball = Mushrooms.SPORE_BALLS.get(type);
+			ItemStack result = craft(helper, new ItemStack(spores));
+			helper.assertTrue(result.is(ball) && result.getCount() == 1, "One of the " + type + " spores becomes " + result);
+
+			for (Item other : List.of(Items.COPPER_INGOT, Items.GUNPOWDER, Items.APPLE, spores)) {
+				result = craft(helper, new ItemStack(spores), new ItemStack(other));
+				helper.assertTrue(result.isEmpty(), type + " spores and " + other + " become " + result);
+			}
+
+			// A whole stack, with a real player at the small grid of the inventory.
+			CoffeeTest.Reader player = CoffeeTest.player(helper, ItemStack.EMPTY);
+			player.inventoryMenu.getSlot(InventoryMenu.CRAFT_SLOT_START).set(new ItemStack(spores, 64));
+			player.inventoryMenu.clicked(InventoryMenu.RESULT_SLOT, 0, ContainerInput.QUICK_MOVE, player);
+			helper.assertTrue(player.getInventory().countItem(ball) == 64 && player.inventoryMenu.getCraftSlots().isEmpty(), "64 spores became " + player.getInventory().countItem(ball) + " balls");
+			CoffeeTest.leave(player);
+		}
+
+		helper.succeed();
+	}
+
+	/** Only whoever still has spores finds them in the recipe book, and nothing announces it. */
+	@GameTest
+	public void onlyOldSporesAreInTheRecipeBook(GameTestHelper helper) {
+		for (MushroomType type : MushroomType.values()) {
+			for (Item item : List.of(Mushrooms.SPORE_BALLS.get(type), Mushrooms.CAPS.get(type), Mushrooms.TISSUE, type.block.asItem(), Items.APPLE, Items.GUNPOWDER, Items.COPPER_INGOT, Mushrooms.SPORES.get(type))) {
+				CoffeeTest.Reader player = CoffeeTest.player(helper, ItemStack.EMPTY);
+				player.getInventory().setItem(3, new ItemStack(item));
+				player.inventoryMenu.broadcastChanges();
+				List<MushroomType> known = Stream.of(MushroomType.values()).filter(other -> player.getRecipeBook().contains(ballRecipe(other))).toList();
+				CoffeeTest.leave(player);
+				helper.assertTrue(known.equals(item == Mushrooms.SPORES.get(type) ? List.of(type) : List.of()), "With " + item + " they know the balls " + known);
+			}
+
+			helper.assertFalse(helper.getLevel().getServer().getRecipeManager().byKey(ballRecipe(type)).orElseThrow().value().showNotification(), "Spores are announced");
+		}
+
+		helper.succeed();
+	}
+
+	private static ResourceKey<Recipe<?>> ballRecipe(MushroomType type) {
+		return ResourceKey.create(Registries.RECIPE, QualityOfLife.id(type.id() + "_spore_ball"));
+	}
+
+	@GameTest
+	public void creativeTabsHaveBallsButNoSpores(GameTestHelper helper) {
+		CreativeModeTabs.tryRebuildTabContents(helper.getLevel().enabledFeatures(), true, helper.getLevel().registryAccess());
+		Set<Item> items = new HashSet<>();
+		CreativeModeTabs.allTabs().forEach(tab -> tab.getDisplayItems().forEach(stack -> items.add(stack.getItem())));
+		helper.assertTrue(items.containsAll(Mushrooms.SPORE_BALLS.values()) && items.containsAll(Mushrooms.CAPS.values()) && items.contains(Mushrooms.TISSUE), "Something is missing");
+		helper.assertTrue(Collections.disjoint(items, Mushrooms.SPORES.values()), "There are still spores");
 		helper.succeed();
 	}
 
@@ -74,12 +144,13 @@ public class MushroomTest {
 	}
 
 	@GameTest
-	public void aboutOneInTenMushroomsBecomesMushling(GameTestHelper helper) {
+	public void aboutOneInFiveMushroomsBecomesMushling(GameTestHelper helper) {
 		ServerPlayer player = helper.makeMockServerPlayerInLevel();
 		player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
 		BlockPos pos = helper.absolutePos(CENTER);
 		player.setPos(Vec3.atBottomCenterOf(pos.offset(0, 0, 1)));
 		helper.setBlock(CENTER.below(), Blocks.MYCELIUM);
+		Map<MushroomType, Integer> counts = new EnumMap<>(MushroomType.class);
 
 		for (MushroomType type : MushroomType.values()) {
 			int mushlings = 0;
@@ -96,24 +167,74 @@ public class MushroomTest {
 				helper.getEntities(EntityTypes.ITEM).forEach(net.minecraft.world.entity.Entity::discard);
 			}
 
-			helper.assertTrue(mushlings >= 8 && mushlings <= 65, mushlings + " of 300 became mushlings for " + type);
+			counts.put(type, mushlings);
 		}
 
+		System.out.println("MEASURED mushlings out of 300 broken mushrooms of each kind: " + counts);
+		helper.assertTrue(counts.values().stream().allMatch(count -> count >= 30 && count <= 95), "Of 300 each became mushlings: " + counts);
 		helper.succeed();
 	}
 
 	@GameTest
-	public void mushlingsMatchChickensAndDropTheirSpores(GameTestHelper helper) {
+	public void mushlingsMatchChickens(GameTestHelper helper) {
 		Chicken chicken = helper.spawnWithNoFreeWill(EntityTypes.CHICKEN, new BlockPos(6, 1, 6));
 
 		for (MushroomType type : MushroomType.values()) {
 			Mushling mushling = helper.spawnWithNoFreeWill(Mushrooms.MUSHLINGS.get(type), CENTER);
 			helper.assertTrue(mushling.getMaxHealth() == chicken.getMaxHealth(), "Health differs from a chicken");
 			helper.assertTrue(mushling.getAttributeValue(Attributes.MOVEMENT_SPEED) == chicken.getAttributeValue(Attributes.MOVEMENT_SPEED), "Speed differs from a chicken");
-			mushling.kill(helper.getLevel());
-			helper.assertTrue(helper.getEntities(EntityTypes.ITEM).stream().filter(item -> item.getItem().is(Mushrooms.SPORES.get(type))).count() == 1, "Should drop its spores");
+			mushling.discard();
 		}
 
+		helper.succeed();
+	}
+
+	/** One ball, and up to one more for each level of Looting. Caps and tissue are as rare as ever. */
+	@GameTest
+	public void mushlingsDropTheirBall(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		CoffeeTest.Reader player = CoffeeTest.player(helper, ItemStack.EMPTY);
+
+		for (MushroomType type : MushroomType.values()) {
+			for (int looting : new int[] {0, 1, 3}) {
+				ItemStack sword = new ItemStack(Items.IRON_SWORD);
+
+				if (looting > 0) {
+					sword.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.LOOTING), looting);
+				}
+
+				player.setItemInHand(InteractionHand.MAIN_HAND, sword);
+				Map<Integer, Integer> balls = new TreeMap<>();
+				Map<Item, Integer> others = new HashMap<>();
+
+				for (int i = 0; i < 300; i++) {
+					Mushling mushling = helper.spawnWithNoFreeWill(Mushrooms.MUSHLINGS.get(type), CENTER);
+					mushling.hurtServer(level, level.damageSources().playerAttack(player), 100.0F);
+					int count = 0;
+
+					for (ItemEntity drop : helper.getEntities(EntityTypes.ITEM)) {
+						if (drop.getItem().is(Mushrooms.SPORE_BALLS.get(type))) {
+							count += drop.getItem().getCount();
+						} else {
+							others.merge(drop.getItem().getItem(), drop.getItem().getCount(), Integer::sum);
+						}
+
+						drop.discard();
+					}
+
+					balls.merge(count, 1, Integer::sum);
+					mushling.discard();
+				}
+
+				System.out.println("MEASURED 300 " + type + " mushlings with Looting " + looting + ": balls " + balls + ", others " + others);
+				helper.assertTrue(balls.keySet().equals(IntStream.rangeClosed(1, 1 + looting).boxed().collect(Collectors.toSet())), type + " with Looting " + looting + " drops balls: " + balls);
+				helper.assertTrue(others.keySet().equals(Set.of(Mushrooms.CAPS.get(type), Mushrooms.TISSUE)) && others.values().stream().allMatch(count -> count >= 10 && count <= 55), type + " drops " + others);
+			}
+
+			helper.killAllEntitiesOfClass(ExperienceOrb.class);
+		}
+
+		CoffeeTest.leave(player);
 		helper.succeed();
 	}
 

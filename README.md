@@ -79,25 +79,25 @@ You have 2.5 extra hearts while wearing an aether **chestplate**, or any **two o
 
 ### Mushlings
 
-Breaking a brown mushroom, red mushroom, warped fungus or crimson fungus has a 1 in 10 chance to turn
+Breaking a brown mushroom, red mushroom, warped fungus or crimson fungus has a 1 in 5 chance to turn
 it into a **mushling** instead of dropping the item. Mushlings have the health and speed of a chicken
 and run away from players.
 
 - Nothing tempts them, and they can't be bred. Only breaking mushrooms gives you more of them.
-- They drop 1 spore of their kind, and possibly more with Looting.
+- They drop 1 **spore ball** of their kind, and up to 1 more for each level of Looting.
 - 1 in 10 also drops its **mushroom cap**, which you can wear on your head. It does nothing but look silly.
 - 1 in 10 also drops a piece of **mushroom tissue**, which repairs a quarter of a Spore Chestplate in an anvil.
 
 ### Spore balls
 
-Craft spores with one other item, then throw the ball.
+Mushlings drop them, ready to throw.
 
-| Ball | Craft with | Where it lands |
-| --- | --- | --- |
-| Warped | Copper ingot | Thorny roots cover the ground, slow whoever walks through them and hurt them all the time, a heart per second |
-| Crimson | Gunpowder | A giant crimson fungus and small plants of the Nether grow on natural ground, with a few flames between them |
-| Red | Apple | Random oak, birch, spruce or acacia trees, crops, flowers and berries grow on natural ground |
-| Brown | Apple | Roots cover the ground and slow anything that walks through them |
+| Ball | Where it lands |
+| --- | --- |
+| Warped | Thorny roots cover the ground, slow whoever walks through them and hurt them all the time, a heart per second |
+| Crimson | A giant crimson fungus and small plants of the Nether grow on natural ground, with a few flames between them |
+| Red | Random oak, birch, spruce or acacia trees, crops, flowers and berries grow on natural ground |
+| Brown | Roots cover the ground and slow anything that walks through them |
 
 - Thorny roots hurt you too, and pets and villagers. Bosses and near-bosses (ender dragon, wither, warden, elder guardian,
   ravager and breeze) are neither hurt nor slowed down by them. Other mods can add to the `quality_of_life:warp_immune` entity tag.
@@ -108,11 +108,12 @@ Craft spores with one other item, then throw the ball.
 - Where a crop grows, the ground turns into farmland. Under plants of the Nether it turns into nylium or soul sand if they can't grow otherwise.
 - Both kinds of roots wither away after 20 to 30 seconds, counted from the last ball that landed there. Breaking one takes about 4½ seconds, whatever you hold. Water washes them away.
 - Balls do not work on the surface of water or lava.
+- Spores are gone, but those from older worlds still work: each one becomes a ball of its kind in the crafting grid.
 
 ### Mushroom hut and the Shroomlord
 
 Every mushroom island that you haven't explored yet has one **mushroom hut**, a house in a giant red mushroom. Only some
-small islands have none. Its chests hold spores, spore balls and some everyday loot. Nothing in it comes from the Nether.
+small islands have none. Each of its chests holds 3 to 6 brown and 3 to 6 red spore balls, and some everyday loot. Nothing in it comes from the Nether.
 
 - With cheats on, `/teleport mushroom_hut` (or `/tp mushroom_hut`) brings you to the door of the nearest one.
 - In the middle stands a T of mushroom stems with a **Spore Heart** in it, a block that is found nowhere else. Put any mushroom cap on top
@@ -127,7 +128,7 @@ The Shroomlord has 180 health, between an iron golem and a wither, and can be be
 - He calls 3 or 4 small angry mushlings now and then. They drop nothing, and wither when he dies.
 - If you hide from him, he digs his way to you.
 - When a quarter of his health is left, he stands still, swells up, and after 2 seconds green spores burst out of him, but only once. They do 6 damage right beside him and less further away, down to 2, and make everyone within 8 blocks dizzy for about 10 seconds. A wall keeps them off.
-- He always drops a **Spore Chestplate**, and a few spores and mushrooms.
+- He always drops a **Spore Chestplate**, 2 to 4 spore balls of each kind, and a few mushrooms.
 
 ### Spore Chestplate
 

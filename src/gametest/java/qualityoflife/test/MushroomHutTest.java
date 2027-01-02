@@ -114,28 +114,32 @@ public class MushroomHutTest {
 	}
 
 	@GameTest
-	public void chestsAlwaysHaveSpores(GameTestHelper helper) {
+	public void chestsAlwaysHaveBalls(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		LootTable table = level.getServer().reloadableRegistries().getLootTable(LOOT);
-		Set<Item> spores = Set.of(Mushrooms.SPORES.get(MushroomType.BROWN), Mushrooms.SPORES.get(MushroomType.RED));
 		Set<Item> balls = Set.of(Mushrooms.SPORE_BALLS.get(MushroomType.BROWN), Mushrooms.SPORE_BALLS.get(MushroomType.RED));
 		Set<Item> all = new HashSet<>();
-		int withBalls = 0;
+		Set<Integer> counts = new HashSet<>();
 
 		for (int i = 0; i < 400; i++) {
 			LootParams params = new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, helper.absoluteVec(Vec3.ZERO)).create(LootContextParamSets.CHEST);
 			List<ItemStack> loot = table.getRandomItems(params);
 			Set<Item> items = loot.stream().map(ItemStack::getItem).collect(Collectors.toSet());
 			helper.assertTrue(loot.size() <= 27, loot.size() + " stacks don't fit");
-			helper.assertTrue(items.containsAll(spores), "Not both kinds of spores in " + loot);
+
+			for (Item ball : balls) {
+				List<Integer> stacks = loot.stream().filter(stack -> stack.is(ball)).map(ItemStack::getCount).toList();
+				helper.assertTrue(stacks.size() == 1, "Not one stack of " + ball + " in " + loot);
+				counts.addAll(stacks);
+			}
+
 			helper.assertTrue(loot.stream().noneMatch(MushroomHutTest::isFromTheNether), "Something from the nether in " + loot);
-			helper.assertTrue(items.stream().anyMatch(item -> !spores.contains(item) && !balls.contains(item)), "Nothing else in " + loot);
-			withBalls += items.stream().anyMatch(balls::contains) ? 1 : 0;
+			helper.assertTrue(items.stream().anyMatch(item -> !balls.contains(item)), "Nothing else in " + loot);
 			all.addAll(items);
 		}
 
-		helper.assertTrue(withBalls > 280 && withBalls < 400, "Spore balls in " + withBalls + " of 400 chests");
-		helper.assertTrue(all.containsAll(balls), "One kind of spore balls is missing in " + all);
+		helper.assertTrue(counts.equals(Set.of(3, 4, 5, 6)), "There are so many balls of a kind: " + counts);
+		helper.assertTrue(Collections.disjoint(all, Mushrooms.SPORES.values()), "There are still spores in " + all);
 		helper.assertTrue(all.containsAll(Set.of(Items.BREAD, Items.IRON_INGOT, Items.GOLD_INGOT, Items.EMERALD, Items.ARROW, Items.NAME_TAG)), "No regular loot in " + all);
 		helper.assertTrue(Collections.disjoint(all, Mushrooms.CAPS.values()) && !all.contains(Shrooms.SPORE_CHESTPLATE), "The boss would be too easy to get: " + all);
 		helper.assertFalse(all.contains(Mushrooms.TISSUE), "Only mushlings should have tissue");
@@ -276,7 +280,7 @@ public class MushroomHutTest {
 				chests++;
 				helper.assertTrue(LOOT.equals(chest.getLootTable()), "A chest has the loot of " + chest.getLootTable() + where);
 				chest.unpackLootTable(null);
-				helper.assertTrue(chest.countItem(Mushrooms.SPORES.get(MushroomType.BROWN)) >= 3 && chest.countItem(Mushrooms.SPORES.get(MushroomType.RED)) >= 3, "Not enough spores in a chest" + where);
+				helper.assertTrue(chest.countItem(Mushrooms.SPORE_BALLS.get(MushroomType.BROWN)) >= 3 && chest.countItem(Mushrooms.SPORE_BALLS.get(MushroomType.RED)) >= 3, "Not enough spore balls in a chest" + where);
 			} else if (level.getBlockEntity(pos) instanceof ShelfBlockEntity shelf) {
 				shelves++;
 				helper.assertTrue(shelf.getItems().stream().noneMatch(ItemStack::isEmpty), "Not all three things are on a shelf: " + shelf.getItems() + where);

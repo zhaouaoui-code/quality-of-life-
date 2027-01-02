@@ -5,6 +5,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -14,6 +15,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import net.fabricmc.fabric.api.attachment.v1.AttachmentTarget;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -32,6 +34,7 @@ import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
@@ -41,6 +44,8 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.goat.Goat;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -121,6 +126,7 @@ final class Opening {
 			this.steps.then("recipes", this::prepareRecipes);
 			this.steps.idle(10);
 			this.steps.then("recipes", this::compareRecipes);
+			this.steps.then("old spores", this::useOldSpores);
 			addEverything();
 			Journeys.add(this.server, this.steps);
 			this.steps.then("new things", this::showNewThings);
@@ -466,6 +472,26 @@ final class Opening {
 
 		unlocked.removeIf(known::contains);
 		Report.measured(unlocked.size() + " new recipes are unlocked at once for those who played before: " + unlocked);
+	}
+
+	/** Nothing drops spores any more. Those from before are still in the chests, and each of them becomes a ball. */
+	private void useOldSpores() {
+		ServerPlayer player = People.find(this.server, collectors().getFirst());
+		Set<String> known = recipesOf(collectors().getFirst());
+
+		for (String kind : List.of("brown", "red", "warped", "crimson")) {
+			String ball = Goods.MOD + ":" + kind + "_spore_ball";
+			ItemStack spores = this.places.stream().filter(place -> place.name().equals("gallery")).flatMap(place -> place.chunks().stream())
+					.flatMap(pos -> this.level.getChunk(pos.x(), pos.z()).getBlockEntities().values().stream())
+					.filter(Container.class::isInstance).flatMap(chest -> IntStream.range(0, ((Container) chest).getContainerSize()).mapToObj(((Container) chest)::getItem))
+					.filter(stack -> BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals(Goods.MOD + ":" + kind + "_spores")).max(Comparator.comparingInt(ItemStack::getCount)).orElse(ItemStack.EMPTY).copy();
+			player.getInventory().clearContent();
+			player.inventoryMenu.getSlot(InventoryMenu.CRAFT_SLOT_START).set(spores.copy());
+			player.inventoryMenu.clicked(InventoryMenu.RESULT_SLOT, 0, ContainerInput.QUICK_MOVE, player);
+			Item made = BuiltInRegistries.ITEM.getValue(Identifier.parse(ball));
+			Report.check(known.contains(ball) && spores.getCount() == 64 && player.getInventory().countItem(made) == 64 && player.inventoryMenu.getCraftSlots().isEmpty(),
+					spores + " from a chest become 64 balls, and the recipe is still known", "there are " + player.getInventory().countItem(made) + " balls, known is " + known.contains(ball));
+		}
 	}
 
 	/** Everything that only the new version has, for the next time that the world is opened. */

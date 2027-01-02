@@ -1,9 +1,9 @@
 {
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
+  "show_notification": false,
   "ingredients": [
-    "quality_of_life:brown_spores",
-    "minecraft:apple"
+    "quality_of_life:brown_spores"
   ],
   "result": {
     "id": "quality_of_life:brown_spore_ball"

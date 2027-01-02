@@ -1,9 +1,9 @@
 {
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
+  "show_notification": false,
   "ingredients": [
-    "quality_of_life:crimson_spores",
-    "minecraft:gunpowder"
+    "quality_of_life:crimson_spores"
   ],
   "result": {
     "id": "quality_of_life:crimson_spore_ball"

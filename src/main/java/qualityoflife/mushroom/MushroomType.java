@@ -21,7 +21,7 @@ public enum MushroomType {
 		this.sporeColor = sporeColor;
 	}
 
-	/** Name used in ids, such as "brown" in "brown_spores". */
+	/** Name used in ids, such as "brown" in "brown_spore_ball". */
 	public String id() {
 		return name().toLowerCase(Locale.ROOT);
 	}

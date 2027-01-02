@@ -98,6 +98,7 @@
 			"qualityoflife.test.RiverPanningPlaythroughTest",
 			"qualityoflife.test.ShroomlordPlaythroughTest",
 			"qualityoflife.test.ShulkerPlaythroughTest",
+			"qualityoflife.test.SporeBallPlaythroughTest",
 			"qualityoflife.test.SporeChestplatePlaythroughTest",
 			"qualityoflife.test.SurvivalTest"
 		]
