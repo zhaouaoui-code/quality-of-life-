@@ -32,7 +32,6 @@ import net.minecraft.world.phys.Vec3;
 
 import qualityoflife.colory.ColoryCheck;
 import qualityoflife.colory.ColoryPiece;
-import qualityoflife.colory.ColoryTimes;
 import qualityoflife.ferrite.FerriteCavePiece;
 
 /** Looks for Colories in real worlds, and at what has become of them there: how many there are and where, whether they are whole, who lives in them, and how one gets there. */
@@ -52,12 +51,6 @@ public class ColoryPlaythroughTest extends Playthrough {
 		}
 
 		this.context = context;
-
-		if (isOnlyTimes()) {
-			measureTimes();
-			return;
-		}
-
 		step("the films", () -> new ColoryFilms().runTest(context));
 
 		for (String seed : SEEDS) {
@@ -90,30 +83,6 @@ public class ColoryPlaythroughTest extends Playthrough {
 			try (TestSingleplayerContext singleplayer = save.open()) {
 				this.world = singleplayer;
 				step("the next day in " + seed, this::comeBack);
-			}
-		}
-
-		finish();
-	}
-
-	/** While the search is made faster. */
-	private static boolean isOnlyTimes() {
-		try {
-			return java.nio.file.Files.readString(java.nio.file.Path.of(System.getenv("GITHUB_EVENT_PATH"))).contains("[only times]");
-		} catch (java.io.IOException problem) {
-			throw new java.io.UncheckedIOException(problem);
-		}
-	}
-
-	private void measureTimes() {
-		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
-			this.world = singleplayer;
-			context.waitTicks(100);
-
-			for (long seed : new long[] {1, 42, 7, 2, 3, 4, 5, 6}) {
-				for (var kind : List.of(net.minecraft.world.level.levelgen.NoiseGeneratorSettings.LARGE_BIOMES, net.minecraft.world.level.levelgen.NoiseGeneratorSettings.OVERWORLD, net.minecraft.world.level.levelgen.NoiseGeneratorSettings.AMPLIFIED)) {
-					step("places in " + seed + kind.identifier(), () -> server(level -> new ColoryTimes(level).judge((net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator) Structures.World.of(level, kind, Structures.World.overworld(level, seed).generator().getBiomeSource(), seed).generator(), seed, 230, kind.identifier().getPath())));
-				}
 			}
 		}
 
