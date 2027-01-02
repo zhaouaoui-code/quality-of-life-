@@ -114,6 +114,7 @@ public class ApplesPlaythroughTest extends Playthrough {
 			step("silver drumsticks", this::photographSilver);
 			step("on a horse", this::ride);
 			step("without hunger there is no silver", this::hide);
+			step("through the eyes of a mob", this::watchThroughCow);
 			step("the names of the effects", this::photographEffects);
 			step("running with an empty stomach", this::run);
 			step("somebody else", this::meetSomebody);
@@ -485,6 +486,33 @@ public class ApplesPlaythroughTest extends Playthrough {
 		server(level -> player().setGameMode(GameType.SURVIVAL));
 		context.waitTicks(5);
 		photograph("silver-hidden-with-f1");
+	}
+
+	/** A mob has no bars. Spectators can do this, and with some other mods everybody. */
+	private void watchThroughCow() {
+		clear();
+		stand(at(0.5, 0.0, 0.0), at(0.5, 1.5, 8.0));
+		Mob cow = onServer(level -> spawn(level, EntityTypes.COW, at(0.5, 0.0, 3.0), 0.0F));
+		server(level -> {
+			eat(player(), PurestIronApples.ENCHANTED_APPLE, 0);
+			player().setGameMode(GameType.SPECTATOR);
+			player().setCamera(cow);
+		});
+		context.waitTicks(10);
+		check(context.computeOnClient(client -> client.getCameraEntity() != null && client.getCameraEntity().getId() == cow.getId()), "They don't look through the eyes of the cow");
+		photographWithHud("silver-through-the-eyes-of-a-cow");
+		server(level -> {
+			player().setCamera(player());
+			player().setGameMode(GameType.SURVIVAL);
+		});
+		context.waitTicks(10);
+		context.runOnClient(client -> client.setCameraEntity(client.level.getEntity(cow.getId())));
+		context.waitTicks(5);
+		photographWithHud("silver-through-the-eyes-of-a-cow-in-survival-mode");
+		context.runOnClient(client -> client.setCameraEntity(client.player));
+		context.waitTicks(5);
+		checkHeight("silver_hunger", 49);
+		server(level -> cow.discard());
 	}
 
 	private void photographEffects() {

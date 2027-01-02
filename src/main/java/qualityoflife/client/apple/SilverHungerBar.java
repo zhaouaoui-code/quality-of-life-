@@ -35,13 +35,22 @@ public final class SilverHungerBar {
 
 	public static void initialize() {
 		HudStatusBarHeightRegistry.addRight(ID, player -> points(player) > 0 && showsHunger() ? ROW : 0);
-		HudElementRegistry.attachElementAfter(VanillaHudElements.FOOD_BAR, ID, (graphics, time) -> draw(graphics, ID));
+		HudElementRegistry.attachElementAfter(VanillaHudElements.FOOD_BAR, ID, (graphics, time) -> {
+			if (isWatchingPlayer()) {
+				draw(graphics, ID);
+			}
+		});
 		HudStatusBarHeightRegistry.addRight(RIDING_ID, player -> points(player) > 0 && !showsHunger() ? ROW : 0);
 		HudElementRegistry.attachElementBefore(VanillaHudElements.MOUNT_HEALTH, RIDING_ID, (graphics, time) -> {
-			if (!showsHunger()) {
+			if (isWatchingPlayer() && !showsHunger()) {
 				draw(graphics, RIDING_ID);
 			}
 		});
+	}
+
+	/** Spectators can look through the eyes of a mob. It has no such bars, and the game stops if somebody asks for their height. */
+	private static boolean isWatchingPlayer() {
+		return Minecraft.getInstance().getCameraEntity() instanceof Player;
 	}
 
 	private static boolean showsHunger() {
@@ -54,11 +63,7 @@ public final class SilverHungerBar {
 	}
 
 	private static void draw(GuiGraphicsExtractor graphics, Identifier id) {
-		if (!(Minecraft.getInstance().getCameraEntity() instanceof Player player)) {
-			return;
-		}
-
-		int points = points(player);
+		int points = points((Player) Minecraft.getInstance().getCameraEntity());
 		int y = graphics.guiHeight() - HudStatusBarHeightRegistry.getHeight(id);
 
 		for (int i = 0; i < MOST && 2 * i < points; i++) {
