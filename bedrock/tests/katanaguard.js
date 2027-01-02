@@ -828,30 +828,43 @@ test("as if they had left", async (t) => {
 });
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-/** Waits until the blades go down, and tells how far each of them gets within 20 ticks, and how high. Who flies can be on the way back by then. @param {any} t @param {any} player @param {any[]} mobs */
+/** Nobody flies so far in a tick, in blocks. Endermen go away by themselves like that. */
+const FAR_AWAY = 3;
+/** Waits until the blades go down, and tells how far each of them gets within 20 ticks, and how high. Who flies can be on the way back by then. left: whether somebody went away by themselves before the shove or right after it. @param {any} t @param {any} player @param {any[]} mobs */
 async function letDown(t, player, mobs, place = () => {}) {
     await t.wait(40);
     t.ok(await isOn(t, player), "it ended early");
     place();
     await t.wait(1);
     const from = mobs.map((mob) => mob.location), health = mobs.map((mob) => healthOf(mob)?.currentValue);
-    const up = mobs.map(() => 0), far = mobs.map(() => 0);
-    await t.until(() => player.getItemCooldown(COOLDOWN) > 100, 15, "it ends");
+    const up = mobs.map(() => 0), far = mobs.map(() => 0), last = [...from], left = mobs.map(() => false);
+    const watch = () => mobs.forEach((mob, n) => {
+        if (!mob.isValid) return;
+        left[n] ||= flat(mob.location, last[n]) > FAR_AWAY;
+        last[n] = mob.location;
+    });
+    await t.until(() => {
+        watch();
+        return player.getItemCooldown(COOLDOWN) > 100;
+    }, 15, "it ends");
     for (let i = 0; i < 20; i++) {
         await t.wait(1);
+        // The shove looks one tick later how many it has moved
+        if (i < 2) watch();
         mobs.forEach((mob, n) => {
             if (!mob.isValid) return;
             up[n] = Math.max(up[n], mob.location.y - from[n].y);
             far[n] = Math.max(far[n], flat(mob.location, from[n]));
         });
     }
-    return mobs.map((mob, n) => mob.isValid ? { far: round(far[n]), up: round(up[n]), away: round(flat(mob.location, player.location) - flat(from[n], player.location)), lost: round((health[n] ?? 0) - (healthOf(mob)?.currentValue ?? 0)) } : { gone: true });
+    return mobs.map((mob, n) => mob.isValid ? { far: round(far[n]), up: round(up[n]), away: round(flat(mob.location, player.location) - flat(from[n], player.location)), lost: round((health[n] ?? 0) - (healthOf(mob)?.currentValue ?? 0)), left: left[n] } : { gone: true });
 }
 /** Several players far apart from each other, each with one of them in front. @param {any} t @param {[string, string, ((mob: any, player: any, t: any) => void)?][]} cases what, whether it is thrown "far", a "little" or "not", and what happens before */
 async function each(t, cases) {
     t.fill(-40, 8, -6, 40, 8, 10, "minecraft:stone");
-    for (let i = 0; i < cases.length; i += 5) {
-        const some = cases.slice(i, i + 5), players = [];
+    const todo = [...cases];
+    while (todo.length) {
+        const some = todo.splice(0, 5), players = [];
         for (const n of some.keys()) players.push(t.players[n] ?? await fighter(t, { x: -32 + n * 16 }));
         for (const [n, player] of players.entries()) player.teleport(t.at(-31.5 + n * 16, 0, 0.5), { rotation: { x: 0, y: 0 } });
         await Promise.all(players.map((player) => cross(t, player)));
@@ -862,7 +875,12 @@ async function each(t, cases) {
         const moved = (await Promise.all(players.map((player, n) => letDown(t, player, [mobs[n]], () => mobs[n].isValid && mobs[n].teleport(t.at(-31.5 + n * 16, 0, 2.5)))))).map(([one]) => one);
         for (const [n, [type, how]] of some.entries()) t.log(type, how, moved[n], "moves", shoved.get(players[n].id));
         for (const [n, [type, how]] of some.entries()) {
-            const { far, lost } = moved[n];
+            const { far, left, lost } = moved[n];
+            // Once more, until it stays there
+            if (left) {
+                todo.push(some[n]);
+                continue;
+            }
             // Some also go away by themselves, and a spider that is just jumping at the player flies higher and not as far
             t.ok(how === "far" ? far >= (type === "spider" ? 2 : 2.5) && (far <= 6 || /^(enderman|bee|breeze)$/.test(type)) : how === "little" ? far < 2.5 : far < 0.3, `${type} should be thrown ${how}, and was ${far}`);
             // A wave can't breathe here

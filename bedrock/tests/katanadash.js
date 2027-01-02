@@ -1,4 +1,4 @@
-import { Difficulty, EnchantmentType, EnchantmentTypes, EntityDamageCause as Cause, EquipmentSlot, GameMode, InputPermissionCategory, ItemStack, system, world } from "@minecraft/server";
+import { Difficulty, Direction, EnchantmentType, EnchantmentTypes, EntityDamageCause as Cause, EquipmentSlot, GameMode, InputPermissionCategory, ItemStack, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const M = "minecraft:", Q = "quality_of_life:", SLASH = `${Q}katana`, DASH = `${Q}dash_katana`, SWORD = `${M}iron_sword`, COOLDOWN = "quality_of_life_dash_katana";
@@ -1641,8 +1641,101 @@ test("calm endermen and piglins, and angry ones", async (t) => {
     t.equal(bad, "", "whom it cuts");
 }, { ticks: 1200 });
 
+test("angry piglins and somebody who wears gold", async (t) => {
+    const told = [];
+    let start = 0;
+    const listener = world.afterEvents.dataDrivenEntityTrigger.subscribe(({ entity, eventId }) => void told.push(`${system.currentTick - start} ${entity.typeId.slice(M.length)} ${eventId}`), { eventTypes: ["become_angry_event", "become_calm_event", "important_block_destroyed_event"] });
+    t.cleanup.push(() => world.afterEvents.dataDrivenEntityTrigger.unsubscribe(listener));
+    const dress = (player, item) => t.wear(player, "Feet", item && new ItemStack(item));
+    /** What somebody does at the block beside them. @type {Record<string, (player: any, row: any[]) => Promise<any>>} */
+    const deeds = {
+        "opens a chest": async (player) => {
+            t.set(1, 0, 1, M + "chest");
+            arm(player, null, null);
+            player.lookAtBlock(t.at(1, 0, 1));
+            await t.wait(10);
+            player.interactWithBlock(t.at(1, 0, 1), Direction.North);
+        },
+        "breaks gold": async (player) => {
+            t.set(1, 0, 1, M + "gold_block");
+            arm(player, new ItemStack("minecraft:netherite_pickaxe"), null);
+            player.lookAtBlock(t.at(1, 0, 1));
+            await t.wait(10);
+            player.breakBlock(t.at(1, 0, 1), Direction.North);
+            await t.until(() => t.block(1, 0, 1).typeId === M + "air", 60, "the gold is broken");
+        },
+        // Without gold for a moment
+        "is hit by one of them": async (player, [first]) => {
+            first.removeEffect("slowness");
+            first.removeEffect("weakness");
+            dress(player, undefined);
+            await t.until(() => lossOf(player) > 0, 200, "a blow");
+            first.addEffect("slowness", 20000, { amplifier: 250, showParticles: false });
+            dress(player, "minecraft:golden_boots");
+        },
+        "does nothing": async () => {},
+    };
+    let bad = "";
+    for (const hunts of [true, false]) for (const [name, act] of Object.entries(deeds)) {
+        // For a while they are angry with whoever did something like that
+        const player = await fighter(t);
+        dress(player, "minecraft:golden_boots");
+        const hoglin = hunts ? still(t, "hoglin", 6, 4) : undefined, row = [2.5, 3.5, 4.5].map((z) => still(t, "piglin", 0, z));
+        start = system.currentTick;
+        told.length = 0;
+        for (const mob of row) {
+            mob.runCommand("replaceitem entity @s slot.weapon.mainhand 0 air");
+            // They aren't hungry right after they came
+            mob.triggerEvent("attack_cooldown_complete_event");
+        }
+        const targets = () => row.map((mob) => mob.target?.typeId.slice(M.length));
+        for (let i = 0; i < 100 && hunts && targets().includes(undefined); i++) await t.wait(1);
+        await t.wait(10);
+        const before = targets();
+        told.push("|");
+        await act(player, row);
+        for (let i = 0; i < 60 && name !== "does nothing" && targets().some((target) => target !== "player"); i++) await t.wait(1);
+        const after = targets();
+        t.set(1, 0, 1, M + "air");
+        shown.length = 0;
+        await dash(t, player, { ticks: 12 });
+        const lost = row.map((mob) => mob.isValid ? lossOf(mob) : 16), isCut = name !== "does nothing", cuts = row.map((mob) => isShown(player, mob));
+        t.log(`somebody with gold ${name}${hunts ? " while they hunt" : ""}:`, "they are after", before, "and then after", after, "lost", lost, "shown", cuts, "events", told.join(", "));
+        if (lost.some((n) => isCut ? n < 6 : n > 0) || cuts.some((is) => is !== isCut)) bad += `${name}${hunts ? " while they hunt" : ""}: ${lost}. `;
+        for (const mob of [hoglin, ...row]) if (mob?.isValid) mob.remove();
+        player.disconnect();
+        await t.wait(5);
+    }
+    t.equal(bad, "", "whom it cuts");
+}, { ticks: 3000, dimension: "nether" });
+
+test("piglin brutes", async (t) => {
+    const player = await fighter(t), told = [];
+    const listener = world.afterEvents.dataDrivenEntityTrigger.subscribe(({ eventId }) => void told.push(eventId), { entityTypes: [M + "piglin_brute"] });
+    t.cleanup.push(() => world.afterEvents.dataDrivenEntityTrigger.unsubscribe(listener));
+    let bad = "";
+    for (const isAfter of [false, true]) {
+        const brute = still(t, "piglin_brute", 0, 4);
+        brute.runCommand("replaceitem entity @s slot.weapon.mainhand 0 air");
+        let waited = 0;
+        while (isAfter && waited < 300 && brute.target?.id !== player.id) {
+            await t.wait(1);
+            waited++;
+        }
+        const before = brute.target?.typeId;
+        shown.length = 0;
+        await dash(t, player, { ticks: 12 });
+        t.log("a brute", isAfter ? "that attacks" : "that has just come", "after", waited, "it is after", before, "the player", lossOf(player), "it lost", lossOf(brute), "shown", isShown(player, brute), "events", told.splice(0).join(", "));
+        if (isAfter && !before) bad += "it doesn't attack. ";
+        if (lossOf(brute) < 6 || !isShown(player, brute)) bad += `${isAfter ? "one that attacks" : "one that has just come"}: ${lossOf(brute)}. `;
+        brute.remove();
+        await t.wait(5);
+    }
+    t.equal(bad, "", "which brutes it cuts");
+}, { dimension: "nether" });
+
 test("out of a jump", async (t) => {
-    const wall = (type, y = 0) => (x) => t.fill(x - 2, y, 4, x + 2, y, 4, type);
+    const wall = (type, y = 0, top = y) => (x) => t.fill(x - 2, y, 4, x + 2, top, 4, type);
     /** So that one starts high up, with nothing below the way. */
     const gap = (build) => (x) => {
         t.fill(x - 2, 0, -2, x + 2, 2, 1, M + "stone");
@@ -1656,7 +1749,7 @@ test("out of a jump", async (t) => {
         ["two blocks", 0, (x) => t.fill(x - 2, 0, 4, x + 2, 1, 4, M + "stone")], ["one block", 0, (x) => t.fill(x - 2, 0, 4, x + 2, 0, 14, M + "stone"), 1],
         ["stairs", 0, (x) => { for (let i = 0; i < 4; i++) { t.fill(x - 2, i, 3 + i, x + 2, i, 3 + i, M + "oak_stairs", { weirdo_direction: 2 }); t.fill(x - 2, i, 4 + i, x + 2, i, 14, M + "stone"); } }, 4],
         ["a fence behind a gap", 3, gap(wall(M + "oak_fence", 3))], ["a stone wall behind a gap", 3, gap(wall(M + "cobblestone_wall", 3))], ["a gate behind a gap", 3, gap(wall(M + "fence_gate", 3))],
-        ["one block behind a gap", 3, gap((x) => t.fill(x - 2, 0, 4, x + 2, 3, 14, M + "stone")), 4],
+        ["one block behind a gap", 3, gap((x) => t.fill(x - 2, 0, 4, x + 2, 3, 14, M + "stone")), 4], ["two blocks behind a gap", 3, gap(wall(M + "stone", 3, 4))],
     ];
     const placeOf = (i) => -35 + 5 * i, players = [];
     for (let i = 0; i < lanes.length; i++) {
@@ -1684,8 +1777,6 @@ test("out of a jump", async (t) => {
             const [name, , , end] = lanes[i], at = t.relative(player.location), far = round(at.z - from);
             ends.get(name).push(`${high[i]}: ${far}/${round(at.y)}`);
             // Whoever is still in the air after it flies on a little
-            // Behind a gap a step is too high for whoever had as good as landed before it
-            if (name === "one block behind a gap" && high[i] < 0.4) return;
             const isRight = end === undefined ? at.z < 4.5 && far > 2 && at.y < lanes[i][1] + 0.05 : far > 6.5 && far < 9 && Math.abs(at.y - end) < 0.05;
             if (!isRight || isInside(t, player)) bad.push(`${name} ${early} ticks after the jump, ${high[i]} high: ${far} far, ${round(at.y)} high`);
         });
@@ -1768,31 +1859,54 @@ test("why there is no dash", async (t) => {
 }, { ticks: 400 });
 
 test("looting of a katana that is put away", async (t) => {
-    const player = await fighter(t), found = {}, lucky = { looting: 3 };
-    for (const [name, main, off, away] of /** @type {[string, any, any, boolean][]} */ ([["in the main hand", lucky, {}, false], ["in the main hand, put away", lucky, {}, true], ["in the other hand, put away", {}, lucky, true]])) {
-        player.runCommand("clear @s rotten_flesh");
+    const players = [], found = {}, lucky = { looting: 3 }, dropped = new Map();
+    for (const x of [-12, 0, 12]) players.push(await fighter(t, { x }));
+    /** Where husks died, and when. */
+    const dead = [], listeners = [
+        world.afterEvents.entityDie.subscribe(({ deadEntity }) => void dead.push({ at: deadEntity.location, tick: system.currentTick }), { entityTypes: [`${M}husk`] }),
+        world.afterEvents.entitySpawn.subscribe(({ entity }) => {
+            if (!entity.isValid || entity.typeId !== `${M}item` || entity.getComponent(`${M}item`).itemStack.typeId !== `${M}rotten_flesh`) return;
+            const [last] = dead.filter(({ at }) => levelAway(at, entity.location) < 1).map(({ tick }) => system.currentTick - tick).sort((a, b) => a - b);
+            dropped.set(last, (dropped.get(last) ?? 0) + 1);
+        }),
+    ];
+    t.cleanup.push(() => {
+        world.afterEvents.entityDie.unsubscribe(listeners[0]);
+        world.afterEvents.entitySpawn.unsubscribe(listeners[1]);
+    });
+    const isDead = (husk) => !husk.isValid || healthOf(husk).currentValue <= 0;
+    /** Name, the two katanas, and what the hands do at which moment. @type {[string, any, any, ("bleeding" | "dead")?, ((player: any) => void)?][]} */
+    const ways = [
+        ["in the main hand", lucky, {}], ["in the main hand, put away", lucky, {}, "bleeding", (player) => arm(player, null, handOf(player, Offhand))], ["in the other hand, put away", {}, lucky, "bleeding", (player) => arm(player, handOf(player), null)],
+        ["put away after they died", lucky, {}, "dead", (player) => arm(player, null, null)], ["taken into the hand after they died", {}, {}, "dead", (player) => arm(player, made(DASH, 0, lucky), made())],
+    ];
+    for (const [name, main, off, when, act = () => {}] of ways) {
+        players.forEach((player) => player.runCommand("clear @s rotten_flesh"));
         for (let i = 0; i < 12; i++) {
-            const row = Array.from({ length: 5 }, (_, j) => still(t, "husk", 0, 1 + j));
-            for (const husk of row) healthOf(husk).setCurrentValue(7);
-            await dash(t, player, { main: made(DASH, 0, main), off: made(DASH, 0, off), ticks: 24, each: (tick) => {
-                if (tick !== 9 || !away) return;
-                t.ok(row.every((husk) => husk.isValid && healthOf(husk).currentValue > 0), "some of them are dead too soon");
-                if (main === lucky) arm(player, null, handOf(player, Offhand));
-                else arm(player, handOf(player), null);
-            } });
-            t.ok(row.every((husk) => !husk.isValid || healthOf(husk).currentValue <= 0), "some of them live");
-            // The last ones haven't dropped everything yet
-            await t.wait(25);
+            await Promise.all(players.map(async (player, n) => {
+                const x = 12 * n - 12, row = Array.from({ length: 5 }, (_, j) => still(t, "husk", x, 1 + j));
+                for (const husk of row) healthOf(husk).setCurrentValue(7);
+                let isDone = false;
+                await dash(t, player, { x: x + 0.5, main: made(DASH, 0, main), off: made(DASH, 0, off), ticks: 24, each: (tick) => {
+                    if (isDone || !when || (when === "bleeding" ? tick !== 9 : !row.every(isDead))) return;
+                    if (when === "bleeding") t.ok(!row.some(isDead), "some of them are dead too soon");
+                    act(player);
+                    isDone = true;
+                } });
+                t.ok(row.every(isDead), "some of them live");
+            }));
+            dead.splice(0, dead.length - 30);
         }
         await t.wait(30);
-        found[name] = t.dropped(`${M}rotten_flesh`) + t.carried(player, `${M}rotten_flesh`);
+        found[name] = players.reduce((sum, player) => sum + t.carried(player, `${M}rotten_flesh`), t.dropped(`${M}rotten_flesh`));
         t.entities("minecraft:item").forEach((item) => item.remove());
     }
-    t.log("rotten flesh of sixty husks who bleed to death, with Looting", found);
-    // About 65 without it and 118 with it, and by chance that can be 30 less or more
-    t.ok(found["in the main hand"] > 75, "looting for who bleeds to death");
-    t.ok(found["in the main hand, put away"] < 100 && found["in the other hand, put away"] < 100, "looting of a katana that isn't there any more");
-}, { ticks: 3000 });
+    t.log("rotten flesh of 180 husks who bleed to death, with Looting", found, "how long after that it lies there", [...dropped]);
+    // About 190 without it and 350 with it
+    const most = 270;
+    for (const [name, isLucky] of Object.entries({ "in the main hand": true, "in the main hand, put away": false, "in the other hand, put away": false, "put away after they died": true, "taken into the hand after they died": false }))
+        t.ok(found[name] > most === isLucky, `looting ${name}: ${found[name]}`);
+}, { ticks: 5000 });
 
 test("friends", async (t) => {
     const player = await fighter(t), friend = await fighter(t, { x: 0, z: 3 }), husk = still(t, "husk", 0, 5), pvp = world.gameRules.pvp;
@@ -1832,8 +1946,9 @@ test("taken somewhere else in the middle of a dash", async (t) => {
         ["a command, up", command, [0.5, 8, 3.5], [0, 8]], ["a script, ahead", script, [0.5, 0, 7.2], [0, 5]], ["a script, back", script, [0.5, 0, -5.5], [0, -3]],
         ["a pearl, back", pearl, [0.5, 0, -5.5], [0, -3]], ["a pearl, ahead", pearl, [0.5, 0, 7.2], [0, 5]], ["a command in the air, ahead", command, [0.5, 6, 14.5], [0, 9], 6], ["a command in the air, back", command, [0.5, 6, -5.5], [0, -3], 6],
     ];
-    for (const [name, take, to, [x, z], y = 0] of ways) {
-        const husk = still(t, "husk", x, z), path = [];
+    /** @param {(i: number, at: any) => boolean} isDue whether they are taken away now */
+    const check = async (name, take, to, [x, z], y, isDue) => {
+        const husk = still(t, "husk", x, z, y), path = [];
         shown.length = 0;
         let taken = -1, place = { x: 0, y: 0, z: 0 };
         if (y) husk.addEffect("slow_falling", 200);
@@ -1845,16 +1960,16 @@ test("taken somewhere else in the middle of a dash", async (t) => {
         await dash(t, player, { y, wait: 12, ticks: 20, each: (i) => {
             const at = t.relative(player.location), { x: vx, y: vy, z: vz } = player.getVelocity();
             path.push(`${spot(at)} v ${spot({ x: vx, y: vy, z: vz })}`);
-            if (taken < 0 && at.z > 1.6) {
+            if (taken < 0 && isDue(i, at)) {
                 if (y) husk.teleport(t.at(x + 0.5, y, z + 0.5));
                 take(...to);
                 taken = i;
             } else if (taken >= 0 && i === taken + 2) place = at;
         } });
         const end = t.relative(player.location), { waits } = await look(t, player), drift = round(levelAway(end, place)), off = round(Math.hypot(place.x - to[0], place.z - to[2]));
-        t.log(name, "after", taken, "they get", spot(place), "and end", spot(end), "a husk in between lost", lossOf(husk), "shown", isShown(player, husk), "path", path.slice(Math.max(taken - 1, 0), taken + 8).join(", "));
+        t.log(name, "after", taken, "they get", spot(place), "and end", spot(end), "a husk in the way lost", lossOf(husk), "shown", isShown(player, husk), "path", path.slice(Math.max(taken - 1, 0), taken + 8).join(", "));
         if (taken < 0 || off > 0.8) bad += `${name}: it takes them to ${spot(place)}. `;
-        if (lossOf(husk) || isShown(player, husk)) bad += `${name}: a husk in between is cut. `;
+        if (lossOf(husk) || isShown(player, husk)) bad += `${name}: a husk in the way is cut. `;
         if (drift > 0.3 || levelAway(end, { x: to[0], z: to[2] }) > 0.8) bad += `${name}: they glide on to ${spot(end)}. `;
         if (waits < REST - 30) bad += `${name}: the recharge is ${waits}. `;
         hit(player, 1, Cause.magic);
@@ -1862,7 +1977,13 @@ test("taken somewhere else in the middle of a dash", async (t) => {
         if (!lossOf(player)) bad += `${name}: nothing hurts them any more. `;
         husk.remove();
         await t.wait(4);
-    }
+    };
+    for (const [name, take, to, husk, y = 0] of ways) await check(name, take, to, husk, y, (_, { z }) => z > 1.6);
+    // And while the blades still cross. There a husk stands where the dash would go on from there
+    for (const tick of [0, 1]) for (const [name, take, to, husk, y = 0] of /** @type {typeof ways} */ ([
+        ["a command, back", command, [0.5, 0, -9.5], [0, -7]], ["a command, far ahead", command, [0.5, 0, 9.5], [0, 12]], ["a command, aside", command, [7.5, 0, 2.5], [7, 5]], ["a script, ahead", script, [0.5, 0, 5.5], [0, 8]],
+        ["a pearl, back", pearl, [0.5, 0, -9.5], [0, -7]], ["a pearl, aside", pearl, [4.5, 0, 0.5], [4, 3]], ["a command in the air, ahead", command, [0.5, 6, 9.5], [0, 12], 6],
+    ])) await check(`${name}, ${tick} ticks after the blades began to cross`, take, to, husk, y, (i) => i === tick);
     // To another dimension. Without anybody else here the husk would be gone then
     await fighter(t, { x: 12, z: 12 });
     const husk = still(t, "husk", 0, 5);
@@ -1875,7 +1996,63 @@ test("taken somewhere else in the middle of a dash", async (t) => {
     t.log("another dimension", { dashes, guards, waits }, player.dimension.id, spot(player.location), "a husk lost", lossOf(husk));
     if (dashes || guards || waits < REST - 30 || lossOf(husk) || levelAway(player.location, { x: 30.5, z: 0.5 }) > 0.5) bad += "another dimension. ";
     t.equal(bad, "", "whoever is taken away");
-}, { ticks: 1500 });
+}, { ticks: 2400 });
+
+test("running, jumping and falling while the blades cross", async (t) => {
+    const player = await fighter(t);
+    /** How they move when they use the katanas. @type {[string, () => Promise<any>][]} */
+    const ways = [
+        ["running", async () => {
+            player.addEffect("speed", 100, { amplifier: 4, showParticles: false });
+            player.isSprinting = true;
+            player.moveRelative(0, 1, 1);
+            await t.wait(10);
+        }],
+        ["jumping while running", async () => {
+            player.addEffect("speed", 100, { amplifier: 4, showParticles: false });
+            player.isSprinting = true;
+            player.moveRelative(0, 1, 1);
+            await t.wait(10);
+            player.jump();
+            await t.wait(1);
+        }],
+        ...[9, 30, 90].map((high) => /** @type {[string, () => Promise<any>]} */ ([`landing from ${high} blocks`, async () => {
+            player.teleport(t.at(0.5, high, -19.5), { rotation: { x: 0, y: 0 } });
+            await t.wait(3);
+            // So that they land right after the next tick
+            await t.until(() => t.relative(player.location).y < -1.9 * player.getVelocity().y, 200, "the way down");
+        }])),
+        ["flung to the side", async () => {
+            player.applyImpulse({ x: 2.5, y: 0.3, z: 0 });
+            await t.wait(1);
+        }],
+    ];
+    let bad = "";
+    for (const [name, act] of ways) {
+        rest(player, 0);
+        arm(player);
+        hungerOf(player).setCurrentValue(20);
+        healthOf(player).resetToMaxValue();
+        player.teleport(t.at(0.5, 0, -19.5), { rotation: { x: 0, y: 0 } });
+        await t.wait(12);
+        await act();
+        const path = [], from = t.relative(player.location);
+        player.useItemInSlot(0);
+        for (let i = 0; i < 14; i++) {
+            const at = t.relative(player.location);
+            path.push(at);
+            await t.wait(1);
+            if (i === 2) player.stopMoving();
+        }
+        player.isSprinting = false;
+        player.removeEffect("speed");
+        const far = path.at(-1).z - path[2].z;
+        t.log(name, "it goes", round(far), "far, from", spot(from), "path", path.slice(0, 9).map(spot).join(", "), "lost", lossOf(player));
+        if (far < 6.3) bad += `${name}: ${round(far)}. `;
+        if (name.startsWith("landing") && lossOf(player)) bad += `${name}: it hurts. `;
+    }
+    t.equal(bad, "", "how far it goes");
+}, { ticks: 900 });
 
 test("a message goes when it begins", async (t) => {
     const player = await fighter(t), says = async () => (await look(t, player)).says;
