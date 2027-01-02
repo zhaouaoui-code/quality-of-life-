@@ -1119,9 +1119,9 @@ public class PlaythroughTest implements FabricClientGameTest {
 		return water;
 	}
 
-	/** In a straight line from one side of the tree to the other, as close to the trunk as there is a way. */
+	/** In a straight line from one side of the tree to the other, as close to the trunk as there is a way. Some trees only leave one at the edge of their roots, and a boat has to turn between them. */
 	private void rowBetweenRoots() {
-		Integer lane = onServer(level -> Stream.of(1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6).filter(x ->
+		Integer lane = onServer(level -> Stream.of(1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6, -7, 7, -8, 8, -9).filter(x ->
 				BlockPos.betweenClosedStream(x, FLOOR - 1, -12, x + 1, FLOOR + 1, 12).allMatch(pos -> level.getBlockState(pos).is(Blocks.LILY_PAD) || level.getBlockState(pos).getCollisionShape(level, pos).isEmpty())).findFirst().orElse(null));
 		check(lane != null, "There is no way for a boat");
 		// A boat breaks lily pads, which would fly through the picture.
