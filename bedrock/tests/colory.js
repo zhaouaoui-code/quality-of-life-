@@ -281,7 +281,7 @@ test("a jock from a Colory fights like any other while it is hit all the time", 
     }
     const [ours, usual] = fights.map(({ hits }) => hits);
     t.log("hits in 20 seconds", ours, "and", usual, "by an ordinary one; without a target for", lost, "ticks");
-    t.ok(usual > 8 && ours >= usual * 0.75, `it only hit ${ours} times, an ordinary one ${usual} times`);
+    t.ok(usual > 12 && ours >= usual - 4, `it only hit ${ours} times, an ordinary one ${usual} times`);
     t.ok(lost < 20, `it had nobody to fight for ${lost} ticks`);
 }, { ticks: 4000 });
 
