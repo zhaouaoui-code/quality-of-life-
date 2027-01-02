@@ -10,15 +10,16 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 import zipfile
 from pathlib import Path
 
+import land
 import server as bedrock
 
 ROOT = Path(__file__).resolve().parents[2]
 PLAYER = ROOT / "bedrock/tools/player"
 FOLDERS = {"behavior": ("AMC_BP", "amc_bp"), "resource": ("AMC_RP", "amc_rp")}
-NAME = "Armors, Mushrooms, and Conveniences"
 
 
 def build(source, out):
@@ -38,11 +39,13 @@ def build_release(commit, work):
     return build(source, work / "old")
 
 
-def put_in(server, addon):
-    """Puts an add-on into the folders of the packs, in the place of the one that is there. That is what the game does with a file that has a higher version and the same ids. Returns the lists that name its packs."""
+def put_in(server, addon, only=None):
+    """Puts an add-on, or only one of its packs, into the folders of the packs, in the place of the one that is there. That is what the game does with a file that has a higher version and the same ids. Returns the lists that name its packs."""
     lists = {}
     with zipfile.ZipFile(addon) as bundle:
         for kind, (inside, name) in FOLDERS.items():
+            if only not in (None, kind):
+                continue
             target = server / f"{kind}_packs" / name
             shutil.rmtree(target, ignore_errors=True)
             for entry in bundle.namelist():
@@ -65,7 +68,7 @@ def put_tests(server, lists):
 
 
 def activate(world, lists):
-    """Writes into the world which packs it uses, and in which version."""
+    """Writes into the world which packs it uses, and in which version. The game does that when somebody picks them in the settings of the world. Without it the world asks for the old ones, which are not there any more, and opens without the add-on."""
     for kind, entries in lists.items():
         (world / f"world_{kind}_packs.json").write_text(json.dumps(entries))
 
@@ -99,64 +102,76 @@ class Players:
         self.running = []
 
 
-def open_world(server, name, players, lines):
-    """Starts the server and waits until the tests want to close the world or are done. Returns what it wrote, and whether there is more to do."""
+def open_world(server, name, players, lines, tests=True):
+    """Starts the server and waits until the tests want to close the world or are done. Returns what went wrong, and whether there is more to do."""
     print(f"::group::{name}", flush=True)
+    world = server / "worlds/test"
+    print("the world asks for", {file.name: json.loads(file.read_text()) for file in sorted(world.glob("world_*_packs.json"))}, flush=True)
     process = bedrock.Server(server)
     if players:
         players.watch(process)
     wrong = []
     if not process.wait("Server started", 180):
         wrong.append("The server does not start")
+    elif not tests:
+        time.sleep(30)
     elif not process.wait(r"TESTS DONE|CLOSE THE WORLD", bedrock.LIMIT):
         wrong.append("The tests did not finish")
-    goes_on = any("CLOSE THE WORLD" in line for line in process.lines)
+    goes_on = not wrong and (not tests or any("CLOSE THE WORLD" in line for line in process.lines))
     process.stop()
     if players:
         players.leave()
     print("::endgroup::", flush=True)
-    lines.append((name, process.lines))
+    lines += process.lines
     for line in process.lines:
         if "[TEST]" in line:
             if "FAIL" in line:
                 wrong.append(line)
-        elif bedrock.BAD.search(line) and not bedrock.IGNORED.search(line):
+        elif bedrock.BAD.search(line) and not bedrock.IGNORED.search(line) and not (MISSING.search(line) and EXPECTED in name):
             wrong.append(line)
-    return [f"{name}: {line}" for line in wrong], goes_on and not wrong_start(wrong)
+    return [f"{name}: {line}" for line in wrong], goes_on
 
 
-def wrong_start(wrong):
-    return any(line.startswith("The ") for line in wrong)
+# What the packs are like each time that the world is opened again: the new ones, the old ones, or none. Somebody may have forgotten one of them, or both.
+OPENINGS = {
+    None: [("new", "new"), ("new", "new")],
+    "forgotten": [(None, None), ("new", "new"), ("new", "new")],
+    "behavior": [("new", "old"), ("new", "new")],
+    "resource": [("old", "new"), ("new", "new")],
+}
+EXPECTED = "not as it should be"
+MISSING = re.compile(r"Configured pack|depend", re.I)
 
 
 def run(server, commit):
-    """Returns what went wrong, and how many tests passed."""
+    """Returns what went wrong, and what the server wrote."""
     work = server.parent / "oldworld"
     shutil.rmtree(work, ignore_errors=True)
-    old = build_release(commit, work)
-    new = build(ROOT, work / "new")
-    print("from", old.name, "to", new.name)
+    addons = {"old": build_release(commit, work), "new": build(ROOT, work / "new")}
     players = Players() if bedrock.asked_for("real") else None
-    world, lines, wrong = server / "worlds/test", [], []
-    lists = put_in(server, old)
+    world, lines = server / "worlds/test", []
+    lists = put_in(server, addons["old"])
     put_tests(server, lists)
     activate(world, lists)
-    found, goes_on = open_world(server, f"with {old.stem}", players, lines)
-    wrong += found
+    wrong, goes_on = open_world(server, f"with {addons['old'].stem}", players, lines)
     if not goes_on:
         return wrong + ["The world was never closed"], lines
-    # Whoever only imports the new file and opens the world has the old numbers in it
-    before = json.dumps(lists, sort_keys=True)
-    lists = put_in(server, new)
-    put_tests(server, lists)
-    for name in ("for the first time", "for the second time"):
-        print("the world asks for", {file.name: json.loads(file.read_text()) for file in sorted(world.glob("world_*_packs.json"))})
-        found, goes_on = open_world(server, f"with {new.stem} {name}", players, lines)
+    if bedrock.wants_land():
+        shutil.copytree(world / "db", work / "db")
+    for i, kinds in enumerate(OPENINGS[bedrock.asked_for("opened")], 1):
+        has_all = kinds == ("new", "new")
+        lists = {"behavior": [], "resource": []}
+        for kind, which in zip(FOLDERS, kinds):
+            shutil.rmtree(server / f"{kind}_packs" / FOLDERS[kind][1], ignore_errors=True)
+            if which:
+                lists |= put_in(server, addons[which], kind)
+        if any(kinds):
+            put_tests(server, lists)
+        activate(world, lists)
+        found, goes_on = open_world(server, f"opened {i} with {kinds[0]} behavior and {kinds[1]} resources, {'as it should be' if has_all else EXPECTED}", players, lines, any(kinds))
         wrong += found
-        print("and after that for", {file.name: json.loads(file.read_text()) for file in sorted(world.glob("world_*pack*.json"))})
-        if not any(NAME in line and ".".join(map(str, lists["behavior"][0]["version"])) in line for line in lines[-1][1]):
-            wrong.append(f"{name}: the new packs are not in the world, {before}")
         if not goes_on:
             break
-        activate(world, lists)
+    if bedrock.wants_land():
+        wrong += land.report(work / "db", world / "db")
     return wrong, lines

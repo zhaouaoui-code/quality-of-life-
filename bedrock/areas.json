@@ -51,5 +51,9 @@
   "leaving": ["blocks"],
   "restart": [],
   "play": [],
-  "oldworld": []
+  "oldworld": [],
+  "oldworldforgotten": [],
+  "oldworldbehavior": [],
+  "oldworldresource": [],
+  "oldland": []
 }

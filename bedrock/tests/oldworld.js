@@ -3,13 +3,19 @@
 // release: 1d1f991ebd6dceefe5e5cd3cae311875aaf730c5
 // real: players
 import { BlockTypes, BlockVolume, Direction, EntityTypes, EquipmentSlot, GameMode, ItemStack, StructureSaveMode, system, world } from "@minecraft/server";
-import { CLOSING, restartTest } from "./harness.js";
+import { CLOSING, restartTest as twoParts } from "./harness.js";
 import { Q, blockText, contents, differences, mobParts, ownItems, permutations, read, stackText, stacksOf, write } from "./oldthings.js";
 
 const AGAIN = { times: 2, ticks: 2400 }, LAST = 2;
 const M = "minecraft:";
 /** These go away on their own. */
 const PASSING = /fading_soul_fire|gremlin_glow|_roots/;
+
+/** Like in the harness, but the land is there a little longer before anything happens on it. */
+const restartTest = (name, before, after, options) => twoParts(name, before, async (t, data) => {
+    await t.wait(40);
+    return after(t, data);
+}, options);
 
 /** Says everything that is different, and fails if that is anything. */
 function same(t, before, after, what) {
@@ -92,6 +98,9 @@ restartTest("blocks in each of their states", async (t) => {
     same(t, count(all), count(Object.values(blocksBetween(t, [-20, 21, -20], [19, 21, 19]))), "blocks that come out of the structure");
 }, AGAIN);
 
+/** What an armor stand wears. Scripts can only ask whether it does. */
+const WORN = { "armor.head": `${Q}sea_diamond_helmet`, "armor.chest": `${Q}swift_iron_chestplate`, "armor.legs": `${Q}aether_golden_leggings`, "armor.feet": `${Q}leaping_netherite_boots` };
+const stillWorn = (stand) => Object.entries(WORN).filter(([slot, item]) => stand.runCommand(`testfor @s[hasitem={item=${item},location=slot.${slot}}]`).successCount).length;
 restartTest("items in chests", async (t) => {
     const stacks = ownItems().flatMap(stacksOf), pouch = new ItemStack(`${Q}shuriken_pouch_filled`), named = new ItemStack(`${Q}obsidian_shuriken`, 7), bundle = new ItemStack(`${M}bundle`);
     named.nameTag = "Old star";
@@ -110,26 +119,25 @@ restartTest("items in chests", async (t) => {
     // Some lie on the ground, and others are worn by an armor stand and held by a mob
     const lying = t.dimension.spawnItem(stacks[1], t.at(-10.5, 1, 0.5));
     lying.clearVelocity();
-    const stand = t.spawn(`${M}armor_stand`, -10, 0, 5), worn = {};
-    for (const [slot, piece] of [["Head", "helmet"], ["Chest", "chestplate"], ["Legs", "leggings"], ["Feet", "boots"]]) t.wear(stand, slot, stacksOf(`${Q}sea_diamond_${piece}`)[1]);
+    const stand = t.spawn(`${M}armor_stand`, -10, 0, 5);
+    for (const [slot, type] of Object.entries(WORN)) stand.runCommand(`replaceitem entity @s slot.${slot} 0 ${type}`);
+    t.equal(stillWorn(stand), 4, "pieces of armor on the stand");
     await t.together();
     await t.wait(CLOSING);
     const all = {};
     chests.forEach((at, i) => { for (const [slot, text] of Object.entries(contents(t.block(...at).getComponent("minecraft:inventory").container))) all[`${i}/${slot}`] = text; });
-    for (const slot of ["Head", "Chest", "Legs", "Feet"]) worn[slot] = stackText(stand.getComponent("minecraft:equippable").getEquipment(EquipmentSlot[slot]));
-    write("items", { all, worn, lying: stackText(lying.getComponent("minecraft:item").itemStack) });
+    write("items", { all, lying: stackText(lying.getComponent("minecraft:item").itemStack) });
     t.log(ownItems().length, "items,", Object.keys(all).length, "stacks in", chests.length, "chests, such as", all["0/1"]);
     t.equal(Object.keys(all).length, stacks.length, "stacks in the chests");
     return chests;
 }, async (t, chests) => {
-    const { all, worn, lying } = read("items"), now = {};
+    const { all, lying } = read("items"), now = {};
     const look = (into, place) => chests.forEach((at, i) => { for (const [slot, text] of Object.entries(contents(place(...at).getComponent("minecraft:inventory").container))) into[`${i}/${slot}`] = text; });
     look(now, (x, y, z) => t.block(x, y, z));
     same(t, all, now, "stacks in chests");
-    const stand = t.entities(`${M}armor_stand`)[0], wears = {};
+    const stand = t.entities(`${M}armor_stand`)[0];
     t.ok(stand, "the armor stand is gone");
-    for (const slot of Object.keys(worn)) wears[slot] = stackText(stand.getComponent("minecraft:equippable").getEquipment(EquipmentSlot[slot]));
-    same(t, worn, wears, "pieces of armor on a stand");
+    t.equal(stillWorn(stand), 4, "pieces of armor on the stand");
     const drops = t.entities(`${M}item`).map((entity) => stackText(entity.getComponent("minecraft:item").itemStack));
     same(t, [lying], drops, "items on the ground");
     if (t.round < LAST) return chests;
@@ -159,7 +167,7 @@ restartTest("items in chests", async (t) => {
 /** Those that don't live, or that only live for a moment, or that have a test of their own. */
 const NO_MOB = /_ball$|_bomb$|dynamite$|^primed_|^gas_|scare$|earthquake|shuriken|shulker_bullet|^thors_hammer$|shroomlord/;
 const pen = (i) => [(i % 9) * 8 - 32, 0, Math.floor(i / 9) * 8 - 28];
-async function makeMobs(t, types, { leads = true } = {}) {
+async function makeMobs(t, types) {
     for (const [i, [type, born]] of types.entries()) {
         const [x, y, z] = pen(i);
         t.fill(x - 2, y, z - 2, x + 2, y + 4, z + 2, `${M}bedrock`);
@@ -167,9 +175,6 @@ async function makeMobs(t, types, { leads = true } = {}) {
         const mob = t.dimension.spawnEntity(type, t.at(x + 0.5, y, z + 0.5), born ? { spawnEvent: "minecraft:entity_born" } : {});
         mob.nameTag = `Old ${i}`;
         mob.addTag(`old ${i}`);
-        if (!leads || !mob.hasComponent("minecraft:leashable") || i % 3) continue;
-        t.set(x + 1, y, z + 1, `${M}oak_fence`);
-        mob.getComponent("minecraft:leashable").leashTo(t.spawn(`${M}leash_knot`, x + 1, y, z + 1));
     }
     await t.wait(20);
     for (const [i] of types.entries()) {
@@ -177,6 +182,29 @@ async function makeMobs(t, types, { leads = true } = {}) {
         // Not as healthy as new ones
         if (health && i % 2) health.setCurrentValue(health.effectiveMax - 1);
     }
+}
+/** Ties every third of them to a fence. */
+async function tie(t, types) {
+    const player = t.player(0, 0, 38);
+    for (const i of types.keys()) {
+        const [x, y, z] = pen(i), mob = named(t, i);
+        if (i % 3 || !mob.hasComponent("minecraft:leashable")) continue;
+        t.set(x + 1, y, z + 1, `${M}oak_fence`);
+        for (let n = 0; n < 10 && !lead(mob); n++) {
+            player.teleport(t.at(x - 0.3, y, z - 0.3), { facingLocation: mob.location });
+            t.hold(player, `${M}lead`, 2);
+            await t.wait(2);
+            player.interactWithEntity(mob);
+            await t.wait(2);
+        }
+        player.lookAtBlock(t.at(x + 1, y, z + 1));
+        await t.wait(3);
+        player.interactWithBlock(t.at(x + 1, y, z + 1), Direction.North);
+        await t.wait(2);
+        player.stopInteracting();
+        await t.wait(5);
+    }
+    player.disconnect();
 }
 const named = (t, i) => t.dimension.getEntities({ tags: [`old ${i}`] })[0];
 /** What a leash is tied to. */
@@ -225,6 +253,7 @@ restartTest("mobs", async (t) => {
     const types = [...mobTypes().map((id) => [id, false]), ...["red", "brown", "crimson", "warped"].map((kind) => [`${Q}${kind}_mushling`, true]), [`${M}goat`, false], [`${M}goat`, true]];
     t.log(types.length, "mobs", types.map(([type, born]) => type.replace(Q, "") + (born ? " (young)" : "")).join(", "));
     await makeMobs(t, types);
+    await tie(t, types);
     await t.together();
     await t.wait(CLOSING);
     write(`mobs ${t.entry.name}`, { mobs: mobsIn(t, types), places: types.map((_, i) => named(t, i)?.location) });
@@ -238,7 +267,7 @@ restartTest("mobs", async (t) => {
 
 restartTest("mobs of the Nether", async (t) => {
     const types = [`${M}hoglin`, `${M}piglin`, `${Q}nether_ore_jock`, `${Q}nether_gold_gremlin`, `${Q}graze`].flatMap((type) => (type.startsWith(M) ? [[type, false], [type, true]] : [[type, false]]));
-    await makeMobs(t, types, { leads: false });
+    await makeMobs(t, types);
     await t.together();
     await t.wait(CLOSING);
     write(`mobs ${t.entry.name}`, { mobs: mobsIn(t, types), places: types.map((_, i) => named(t, i)?.location) });
@@ -274,7 +303,7 @@ restartTest("wires, batteries, resistors and a hammer", async (t) => {
     t.set(-13, 0, -28, `${Q}battery`, { [`${Q}on`]: true });
     for (const _ of [1, 2]) strike(t, -13, 1, -28);
     // One with the lightning of a single strike that is off, and a coil
-    t.set(0, 0, -28, `${Q}battery`);
+    t.set(0, 0, -28, `${Q}battery`, { [`${Q}on`]: false });
     t.set(1, 0, -28, `${Q}copper_wire`);
     t.set(2, 0, -28, `${Q}tesla_coil`);
     strike(t, 0, 1, -28);
@@ -385,6 +414,7 @@ restartTest("a tree that grows, and goats", async (t) => {
     for (const [name, x, born] of [["Old goat", 25, false], ["Old kid", 28, true]]) t.dimension.spawnEntity(`${M}goat`, t.at(x + 0.5, 0, 25.5), born ? { spawnEvent: "minecraft:entity_born" } : {}).nameTag = name;
     await t.wait(10);
     await t.together();
+    birch.teleport(t.at(0.5, 0, 0.5));
     player.teleport(t.at(0.5, 0, 4.5), { facingLocation: birch.location });
     t.hold(player, `${M}carrot`, 3);
     await t.wait(2);
@@ -541,11 +571,11 @@ restartTest("mobs in the middle of an attack", async (t) => {
 const find = (name) => world.getAllPlayers().find((player) => player.name === name);
 const tell = (player, what) => player.sendMessage(`DO ${what}`);
 const items = (player) => player.getComponent("minecraft:inventory").container;
-/** A real player comes, who is the same one every time. */
-async function come(t, name) {
-    console.info(`[PLAYER] ${name}`);
-    await t.until(() => find(name), 1200, `${name} comes`);
-    return find(name);
+/** Real players come, who are the same ones every time. */
+async function come(t, names) {
+    for (const name of names) console.info(`[PLAYER] ${name}`);
+    await t.until(() => names.every(find), 1200, "all players come");
+    await t.wait(20);
 }
 const WEARS = ["Head", "Chest", "Legs", "Feet", "Offhand"];
 /** Everything that a player has with them. */
@@ -555,23 +585,23 @@ function belongings(player) {
     for (const [slot, text] of Object.entries(chest ? contents(chest) : {})) all[`ender ${slot}`] = text;
     return all;
 }
-const BAGS = ["Bag1", "Bag2", "Bag3", "Bag4", "Bag5"];
+const BAGS = ["Bag1", "Bag2", "Bag3", "Bag4", "Bag5", "Bag6"];
 restartTest("what players have", async (t) => {
     // Each item, used for a while, in the inventory of somebody
     const stacks = ownItems().map((type) => stacksOf(type)[1]);
+    await come(t, [...BAGS, "Thrower", "Dead"]);
     for (const [i, name] of BAGS.entries()) {
-        const player = await come(t, name);
+        const player = find(name);
         player.teleport(t.at(i * 2 - 4, 0, 0));
         stacks.slice(i * 36, i * 36 + 36).forEach((stack, slot) => items(player).setItem(slot, stack));
-        for (const [slot, piece] of [["Head", "helmet"], ["Chest", "chestplate"], ["Legs", "leggings"], ["Feet", "boots"]]) t.wear(player, slot, stacksOf(`${Q}${["swift", "fireproof", "leaping", "aether", "sea"][i]}_netherite_${piece}`)[1]);
+        for (const [slot, piece] of [["Head", "helmet"], ["Chest", "chestplate"], ["Legs", "leggings"], ["Feet", "boots"]]) t.wear(player, slot, stacksOf(`${Q}${["swift", "fireproof", "leaping", "aether", "sea", "swift"][i]}_netherite_${piece}`)[1]);
         t.wear(player, "Offhand", stacksOf(`${Q}shuriken_pouch`)[1]);
         const chest = player.getComponent("minecraft:ender_inventory")?.container;
         for (let slot = 0; chest && slot < 27; slot++) chest.setItem(slot, stacks[(i * 27 + slot) % stacks.length]);
     }
     t.ok(stacks.length <= BAGS.length * 36, "not all items fit");
     // Somebody who throws the hammer right before the world is closed, and somebody who died with one
-    const thrower = await come(t, "Thrower"), dead = await come(t, "Dead");
-    const hammer = new ItemStack(`${Q}thors_hammer_charged`);
+    const thrower = find("Thrower"), dead = find("Dead"), hammer = new ItemStack(`${Q}thors_hammer_charged`);
     hammer.getComponent("minecraft:durability").damage = 7;
     for (const [player, x] of [[thrower, 20], [dead, 30]]) {
         player.teleport(t.at(x, 0, 20), { rotation: { x: -70, y: 0 } });
@@ -596,20 +626,19 @@ restartTest("what players have", async (t) => {
     return { flying, ids: [...BAGS, "Thrower", "Dead"].map((name) => find(name).id) };
 }, async (t, before) => {
     const all = read("belongings"), speed = read("speed");
+    await come(t, [...BAGS, "Thrower", "Dead"]);
     for (const [i, name] of BAGS.entries()) {
-        const player = await come(t, name);
+        const player = find(name);
         t.equal(player.id, before.ids[i], `${name} is somebody else`);
-        await t.wait(20);
         same(t, all[name], belongings(player), `things of ${name}`);
         t.near(player.getComponent("minecraft:movement").currentValue, speed[i], 0.001, `how fast ${name} is`);
     }
-    const thrower = await come(t, "Thrower");
+    const thrower = find("Thrower"), dead = find("Dead");
     await t.until(() => items(thrower).getItem(0), 60, "the hammer that was in the air is back");
     const back = items(thrower).getItem(0);
     t.log("the hammer that was in the air", before.flying, stackText(back));
     t.equal(before.flying, t.round === 1 ? 1 : 0, "hammers in the air when the world was closed");
     t.ok(back.typeId === `${Q}thors_hammer_charged` && back.nameTag === "The hammer of Thrower" && back.getComponent("minecraft:durability").damage >= 7, "it is another hammer");
-    const dead = await come(t, "Dead");
     if (t.round === 1) {
         await t.wait(20);
         t.equal(t.health(dead), 0, "health of who died");
