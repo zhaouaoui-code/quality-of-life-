@@ -44,6 +44,11 @@ class Reader {
         }
     }
 
+    /** Whether a box is a section with the same block everywhere. Of all its blocks the game lists only one then. @param {Box} box */
+    isSame(box) {
+        return box.wide === SECTION && this.dimension.getBlocks(this.volume(box), {}, true).getCapacity() === 1;
+    }
+
     /** @param {import("@minecraft/server").ListBlockVolume} blocks @param {number} kind */
     set(blocks, kind) {
         const { land } = this, { cells, from } = land;
@@ -53,7 +58,7 @@ class Reader {
     /** Marks all blocks of some types. @param {Box} box @param {BlockFilter} filter @param {number} kind @returns {Generator<void, void, void>} */
     * mark(box, filter, kind) {
         const blocks = this.dimension.getBlocks(this.volume(box), filter, true), count = blocks.getCapacity();
-        if (count === box.wide * box.high * box.deep) this.fill(box, kind);
+        if (count === box.wide * box.high * box.deep || count === 1 && this.isSame(box)) this.fill(box, kind);
         else if (count > FEW * box.wide * box.deep && box.wide > SMALLEST) for (const part of cut(box)) yield* this.mark(part, filter, kind);
         else if (count) this.set(blocks, kind);
         yield;
@@ -62,7 +67,7 @@ class Reader {
     /** Marks where there is air and where there isn't. What nobody knows may be called air too. @param {Box} box @param {number} air @param {number} solid @param {BlockFilter} unknown air, and what nobody knows @returns {Generator<void, void, void>} */
     * markAir(box, air, solid, unknown) {
         const size = box.wide * box.high * box.deep, blocks = this.dimension.getBlocks(this.volume(box), NO_AIR, true), count = blocks.getCapacity();
-        if (!count || count === size) this.fill(box, count ? solid : air);
+        if (!count || count === size || count === 1 && this.isSame(box)) this.fill(box, count ? solid : air);
         else if (Math.min(count, size - count) > FEW * box.wide * box.deep && box.wide > SMALLEST) for (const part of cut(box)) yield* this.markAir(part, air, solid, unknown);
         else {
             // Nobody can ask for air: where there is water in some block of a section, the game calls all of its blocks air too
@@ -80,7 +85,6 @@ class Reader {
  * @param {{air: number, rock: number, strange: number, rocks: string[], kinds: [kind: number, types: string[]][]}} names what is rock, everything else that is natural, in this order, and how the rest is called
  */
 export function* readCells(dimension, land, { air, rock, strange, rocks, kinds }) {
-    const ofType = new Map([...rocks.map((type) => /** @type {[string, number]} */ ([type, rock])), ...kinds.flatMap(([kind, types]) => types.map((type) => /** @type {[string, number]} */ ([type, kind]))), ["minecraft:air", air]]);
     const reader = new Reader(dimension, land), plain = { excludeTypes: [...rocks, "minecraft:air"] }, known = [...rocks, ...kinds.flatMap(([, types]) => types)], natural = { excludeTypes: [...known, "minecraft:air"] }, unknown = { excludeTypes: known };
     for (let x = 0; x < land.wide; x += SECTION) {
         for (let z = 0; z < land.deep; z += SECTION) {
@@ -88,21 +92,6 @@ export function* readCells(dimension, land, { air, rock, strange, rocks, kinds }
                 // The game has sections of its own, and doesn't look at those that are empty
                 next = Math.min(land.high, (Math.floor((land.from.y + low) / SECTION) + 1) * SECTION - land.from.y);
                 const box = { x, y: low, z, wide: SECTION, high: next - low, deep: SECTION }, volume = reader.volume(box);
-                {
-                    const first = dimension.containsBlock(volume, NO_AIR, true), count = dimension.getBlocks(volume, NO_AIR, true).getCapacity(), size = 256 * box.high, kind = dimension.getBlock(volume.from)?.typeId;
-                    if (kind !== "minecraft:air" && count < 256) {
-                        /** @type {Record<string, number>} */
-                        const types = {};
-                        for (const at of volume.getBlockLocationIterator()) { const type = dimension.getBlock(at)?.typeId ?? "nothing"; types[type] = (types[type] ?? 0) + 1; }
-                        console.info(`[CHECK] ${JSON.stringify({ volume: [volume.from, volume.to], first, count, size, kind, types, plain: dimension.containsBlock(volume, plain, true), stone: dimension.getBlocks(volume, { includeTypes: ["minecraft:stone"] }, true).getCapacity(), air: dimension.getBlocks(volume, { includeTypes: ["minecraft:air"] }, true).getCapacity(), unknown: dimension.getBlocks(volume, unknown, true).getCapacity(), again: [dimension.containsBlock(volume, NO_AIR, true), dimension.getBlocks(volume, NO_AIR, true).getCapacity(), dimension.getBlocks(volume, {}, true).getCapacity()] })}`);
-                    }
-                }
-                // In a section that is the same everywhere the game finds nothing at all, whatever it is made of
-                if (!dimension.containsBlock(volume, NO_AIR, true)) {
-                    reader.fill(box, ofType.get(dimension.getBlock(volume.from)?.typeId ?? "") ?? strange);
-                    yield;
-                    continue;
-                }
                 yield* reader.markAir(box, air, rock, unknown);
                 if (!dimension.containsBlock(volume, plain, true)) continue;
                 for (const [kind, includeTypes] of kinds) if (dimension.containsBlock(volume, { includeTypes }, true)) yield* reader.mark(box, { includeTypes }, kind);
