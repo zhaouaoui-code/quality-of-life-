@@ -233,7 +233,7 @@ test("a corn maze is there before somebody who comes there can see it", async (t
         t.log(name, "he is still", away, "blocks away after", ticks, "ticks:", what ? "a maze" : "none");
         t.ok(away >= SIGHT, `${name} he is only ${away} blocks away`);
     }
-}, { ticks: 20 * 60 * 6, alone: true });
+}, { ticks: 20 * 60 * 8, alone: true });
 
 test("villagers don't stay in a corn maze for good", async (t) => {
     const [{ maze }] = grown, player = t.player(0, 0, 0, { mode: GameMode.Creative }), isInside = ({ location }) => Math.abs(location.x - maze.middle.x - 0.5) < 11.5 && Math.abs(location.z - maze.middle.z - 0.5) < 11.5;

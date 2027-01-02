@@ -121,9 +121,6 @@ test("who feeds a saplinger doesn't wait for a cave, a maze and a Colory that ar
         t.ok(!await isDone(), "the cave was done too soon");
         const beside = await feedAll(t, { x: cave.x + 1024, z: cave.z + 24 }), isBusy = !await isDone();
         t.log("ticks until a saplinger has taken its treat, while others grow", beside, isBusy ? "and the cave was still growing then" : "and the cave was done by then");
-        while (!await isDone()) await t.wait(20);
-        await t.wait(400);
-        t.log("and later", await feedAll(t, { x: cave.x + 1024, z: cave.z - 24 }));
         t.ok(isBusy, "the cave was done before all three were fed");
         t.ok(Math.max(...Object.values(beside)) <= HALF_A_SECOND, `it takes ${JSON.stringify(beside)} ticks`);
     });

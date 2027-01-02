@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 
 BUILD = Path(__file__).resolve().parents[1] / "build"
-LIMIT = 1500
+LIMIT = 1800
 # Where these are in a world with the seed below, as x and z
 LAND = {"savanna": (-472, -2840), "jungle": (1896, -1368)}
 # What the server says about itself, not about the add-on

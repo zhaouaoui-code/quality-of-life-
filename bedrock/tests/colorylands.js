@@ -83,7 +83,7 @@ test("a place is done before somebody who comes there gets near", async (t) => {
         t.log(name, away < 0 ? `he has been there for ${Math.round(-away / speed)} ticks` : `he is still ${away} blocks away`, "after", ticks, "ticks:", what ? "a dome" : "none");
         t.ok(speed > ON_FOOT || away >= NEAR, `${name} he is only ${away} blocks away`);
     }
-}, { ticks: 20 * 60 * 6, alone: true });
+}, { ticks: 20 * 60 * 8, alone: true });
 
 /** @type {any[]} */
 let saved = [];

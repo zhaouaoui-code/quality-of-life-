@@ -16,7 +16,7 @@ const SHORT = { when: 0 };
 /** How long all jobs together may work in a tick, in milliseconds. The game warns as soon as all scripts need 10 on average. What else this add-on does takes 1 to 3, and there may be other add-ons. */
 const BUDGET = 4;
 /** And how long while a player waits, or will be there in fewer ticks than this. */
-const HURRIED = 5, URGENT = 600;
+const HURRIED = 5, URGENT = 1000;
 /** They only work that long, unless a player waits, while ticks take longer than this on average: the game has more to do than it can. A single one that is late means nothing. */
 const LITTLE = 3, LATE = 60, TICK = 50, SMOOTH = 8;
 /** Who waits for something short gets it sooner: so many milliseconds more in a tick until so many are used up. So many of those come back in each tick, and until all are back the others only get little. */

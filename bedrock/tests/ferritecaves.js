@@ -148,9 +148,13 @@ export async function goThere(t, grown) {
                 if (sign === "opening") continue;
                 // Simulated players only turn to the side when they are teleported, they never look up or down
                 const eyes = player.getHeadLocation(), spike = spikeAt(cave.at).sort((a, b) => b[1] - a[1]);
-                const firstSeen = (includePassableBlocks) => spike.map(([x, y, z]) => overworld().getBlockFromRay(eyes, { x: cave.at.x + x + 0.5 - eyes.x, y: cave.at.y + y + 0.5 - eyes.y, z: cave.at.z + z + 0.5 - eyes.z }, { maxDistance: 60, includePassableBlocks })?.block.typeId);
-                const seen = { solid: firstSeen(false), any: firstSeen(true) };
                 const isSeen = (type) => type === "quality_of_life:thermite";
+                // The way to the middle of a block can run exactly along the edge of a tree, and then he sees half of it
+                const firstSeen = (includePassableBlocks) => spike.map(([x, y, z]) => {
+                    const firsts = [0.5, 0.2, 0.8].map((aside) => overworld().getBlockFromRay(eyes, { x: cave.at.x + x + aside - eyes.x, y: cave.at.y + y + 0.5 - eyes.y, z: cave.at.z + z + aside - eyes.z }, { maxDistance: 60, includePassableBlocks })?.block.typeId);
+                    return firsts.find(isSeen) ?? firsts[0];
+                });
+                const seen = { solid: firstSeen(false), any: firstSeen(true) };
                 t.log("the spike", spike.join(" | "), "what is seen first on the way to each of its blocks", seen);
                 t.ok(isSeen(seen.solid[0]), `the tip of the spike is behind ${seen.solid[0]}`);
                 t.ok(seen.any.some(isSeen), `the spike is behind ${seen.any.join()}`);

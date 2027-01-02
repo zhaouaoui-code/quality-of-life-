@@ -16,6 +16,8 @@ const PATIENCE = 2400, STUCK = 200;
 const MOST = 2;
 /** The next one leaves room for so many chunks, for a player who waits. */
 const FREE = 36;
+/** Land stays for so many ticks after something was built there. The game isn't done with light, water and what falls yet, and land that goes at that moment and comes back right away is not safe with it. */
+const REST = 40;
 /** After how many steps of a long job it looks whether anybody still needs it. */
 const OFTEN = 256;
 /** What a turn ends with that nobody needs any more. */
@@ -28,13 +30,25 @@ let asked = 0;
 /** Everything that is done with land right now. @type {Set<Turn>} */
 const turns = new Set();
 
+/** What is still loaded because something was done there a moment ago. @type {Set<string>} */
+const resting = new Set();
+
 /** Lets go of the land that nobody needs any more. @param {string} [names] how those begin that it can be */
 function letGo(names = AREA) {
-    const areas = world.tickingAreaManager, kept = [...turns].flatMap(({ areas }) => areas);
+    const areas = world.tickingAreaManager, kept = [...resting, ...[...turns].flatMap(({ areas }) => areas)];
     for (const { identifier } of areas.getAllTickingAreas()) if (identifier.startsWith(names) && !kept.includes(identifier)) areas.removeTickingArea(identifier);
 }
 // Nobody waits any more for land that was kept when the world was closed
 world.afterEvents.worldLoad.subscribe(() => letGo(OURS));
+
+/** Keeps land a little longer. @param {string[]} names */
+function rest(names) {
+    for (const name of names) resting.add(name);
+    system.runTimeout(() => {
+        for (const name of names) resting.delete(name);
+        letGo();
+    }, REST);
+}
 
 /** One thing that is done with land. */
 export class Turn {
@@ -86,7 +100,7 @@ export class Turn {
                     [name, most, since] = [`${AREA}_${asked++}`, -1, n];
                     this.areas.push(name);
                     areas.createTickingArea(name, area).catch(() => undefined);
-                } else if (turns.size === 1) return false;
+                } else if (turns.size === 1 && !resting.size) return false;
                 else if (TESTING) this.notes.push(`no room for ${x} ${z}: ${areas.chunkCount} of ${areas.maxChunkCount} chunks`);
             }
             await system.waitTicks(5);
@@ -144,6 +158,7 @@ async function start({ need, isNeeded, what, job }) {
     turns.add(turn);
     await job(turn);
     turns.delete(turn);
+    rest(turn.areas);
     if (TESTING && turn.notes.length) console.info(`[LAND] ${what ?? "land"}: ${turn.notes.join(", ")}, done after ${system.currentTick - since} ticks, ${Math.round(turn.when - system.currentTick)} before somebody needs it. ${queue.length} are waiting${turns.size ? ", and something else goes on" : ""}`);
     goOn();
 }
@@ -153,7 +168,6 @@ function goOn() {
         queue.splice(queue.indexOf(first), 1);
         start(first);
     }
-    if (!turns.size) letGo();
 }
 
 /** Does something with land as soon as it is its turn. @template T @param {(turn: Turn) => Promise<T>} job @param {Need} [need] in which tick somebody needs it, which can change until then. If it is missing he waits for it @param {() => boolean} [isNeeded] whether it still makes sense. If not, it isn't done, or not any more @param {string} [what] the same thing isn't done twice at the same time @returns {Promise<T | undefined>} */

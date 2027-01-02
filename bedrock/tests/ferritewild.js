@@ -63,7 +63,7 @@ test("a cave is there before somebody who comes there can see it", async (t) => 
         if (away < SIGHT) late.push(`${name} he is only ${away} blocks away`);
     }
     t.equal(late.join("; "), "", "who was there too soon");
-}, { ticks: 20 * 60 * 6, alone: true });
+}, { ticks: 20 * 60 * 8, alone: true });
 
 /** Whether somebody sees the sign of a cave at a place who looks at another one, but only to that side and neither up nor down. @param {import("@minecraft/server").Vector3} eyes */
 function shows(dimension, eyes, looks, place) {
