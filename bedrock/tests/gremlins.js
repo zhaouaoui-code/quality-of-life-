@@ -1029,3 +1029,41 @@ test("every block that shines is known", async (t) => {
     const nature = ["lit_deepslate_redstone_ore", "lit_redstone_ore", "fire", "soul_fire", "end_portal", "end_gateway", "glowingobsidian"];
     t.equal(unknown.map((id) => id.slice(10)).filter((id) => !nature.includes(id)).join(" "), "", "lights that the add-on does not know");
 }, { ticks: 1500 });
+
+test("TEMPORARY splash again and again", async (t) => {
+    await high(t);
+    const player = t.player(0, 0, -6);
+    await t.wait(10);
+    let hurt = [];
+    const listener = world.afterEvents.entityHurt.subscribe(({ hurtEntity, damage, damageSource: { cause } }) => hurt.push([hurtEntity.typeId.slice(-10), hurtEntity.id, damage, cause]));
+    t.cleanup.push(() => world.afterEvents.entityHurt.unsubscribe(listener));
+    let bad = 0;
+    for (let i = 0; i < 120; i++) {
+        gremlins(t).forEach((g) => g.remove());
+        const g = t.spawn(`${ID}ancient_debris_gremlin`, 4, 0, 0);
+        g.addEffect("slowness", 20000, { amplifier: 250, showParticles: false });
+        const other = t.spawn("minecraft:cow", 0, 0, 0);
+        other.addEffect("slowness", 20000, { amplifier: 250, showParticles: false });
+        await t.wait(8);
+        hurt = [];
+        player.setItem(new ItemStack(`${ID}wave_ball`, 1), 0, true);
+        await t.wait(3);
+        player.lookAtLocation(other.getAABB().center);
+        await t.wait(4);
+        player.useItemInSlot(0);
+        const way = [];
+        for (let n = 0; n < 40; n++) {
+            await t.wait(1);
+            if (n === 0) player.stopUsingItem();
+            for (const ball of t.entities(`${ID}wave_ball`)) { const { x, y, z } = t.relative(ball.location); way.push([x, y, z].map((v) => +v.toFixed(2)).join("/")); }
+            if (hurt.some(([, id]) => id === g.id)) break;
+        }
+        if (!hurt.some(([, id]) => id === g.id)) {
+            bad++;
+            t.log("MISSED", i, { way, hurt, cow: other.isValid && { at: t.relative(other.location), box: other.getAABB(), health: t.health(other) }, gremlin: g.isValid && { at: t.relative(g.location), health: t.health(g) }, player: t.relative(player.location), turn: player.getRotation(), held: player.getComponent("minecraft:inventory").container.getItem(0)?.typeId });
+        }
+        if (other.isValid) other.remove();
+        await t.wait(15);
+    }
+    t.log("MISSED altogether", bad);
+}, { ticks: 12000 });
