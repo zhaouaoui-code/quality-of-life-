@@ -232,6 +232,41 @@ public class ColoryTest {
 		});
 	}
 
+	/** In many caves the floor in front of the wall is lower than the one inside. */
+	@GameTest(maxTicks = 300)
+	public void jockSeesThoseBelow(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		ColoryPiece colory = ColoryPiece.of(build(level, new BlockPos(FAR, 70, FAR + 1200), 0, 12, false));
+		force(level, colory, true);
+
+		for (BlockPos pos : BlockPos.betweenClosed(colory.middle().offset(-AROUND, -2, -AROUND), colory.middle().offset(AROUND, -1, AROUND))) {
+			if (Vec3.atLowerCornerOf(pos.subtract(colory.middle())).dot(colory.way()) > 7.5) {
+				level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+			}
+		}
+
+		OreJock jock = Colories.jocks(level, colory).getFirst();
+		ServerPlayer player = visitor(helper, colory, 12.0);
+		helper.assertTrue(player.getY() == colory.middle().getY() - 2, "The player stands at " + player.position());
+		helper.runAtTickTime(40, () -> {
+			helper.assertTrue(jock.isResting(), "It noticed somebody behind the wall");
+			open(level, colory, 3, 3);
+		});
+		helper.onEachTick(() -> {
+			if (jock.isResting()) {
+				helper.assertTrue(helper.getTick() < 240, "It sees nobody who stands two blocks lower");
+				// In the middle it looks straight out of the hole.
+				jock.snapTo(Vec3.atBottomCenterOf(colory.middle()));
+				return;
+			}
+
+			player.discard();
+			discardAll(level, colory);
+			force(level, colory, false);
+			helper.succeed();
+		});
+	}
+
 	/** It is awake and wants to come, but the hole is too small for it. */
 	@GameTest(maxTicks = 700)
 	public void jockStaysBehindSmallHole(GameTestHelper helper) {
