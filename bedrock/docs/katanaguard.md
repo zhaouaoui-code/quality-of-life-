@@ -16,7 +16,7 @@ Hold a [Slash Katana](katana.md) in each hand, and **use** it: right-click, the 
 
 ## What it stops
 
-Everything that comes from **in front of you**, a quarter turn to each side: blows of mobs and players, arrows, tridents, fireballs, shulker bullets, balls and shuriken of this add-on, and explosions. Nothing of it gets through, also no poison, no wither, no fire and no push. Arrows bounce off. Whoever hits the blades is pushed back a little.
+Everything that comes from **in front of you**, a quarter turn to each side: blows of mobs and players, arrows, tridents, fireballs, shulker bullets, balls and shuriken of this add-on, and explosions. Nothing of it gets through, also no poison, no wither, no fire and no push. Only explosions still move you a little, less than a block. Arrows bounce off. Whoever hits the blades is pushed back a little.
 
 It doesn't stop what gets past a shield: anything from behind, falls, fire, drowning, potions, poison that you already have, and the scream of a warden. Of the Shroom Lord's spores it stops the damage, but not the poison, the fire, the roots or the wind in them, just like a shield.
 

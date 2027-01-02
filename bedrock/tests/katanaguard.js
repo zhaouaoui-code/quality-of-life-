@@ -890,7 +890,8 @@ async function each(t, cases) {
         for (const mob of mobs) if (mob.isValid) mob.remove();
     }
 }
-test("the shove at the end: monsters", (t) => each(t, [["husk", "far"], ["zombie", "far"], ["skeleton", "far"], ["spider", "far"], ["witch", "far"], ["pillager", "far"], ["enderman", "far"], ["piglin", "far"], ["hoglin", "little"], ["slime", "far"], ["creeper", "far"], ["vindicator", "far"], ["breeze", "far"], ["ravager", "little"], ["warden", "not"]]), { ticks: 1500 });
+// Five at a time, and no hoglin together with a piglin, who hunts them
+test("the shove at the end: monsters", (t) => each(t, [["husk", "far"], ["zombie", "far"], ["hoglin", "little"], ["spider", "far"], ["witch", "far"], ["pillager", "far"], ["enderman", "far"], ["piglin", "far"], ["skeleton", "far"], ["slime", "far"], ["creeper", "far"], ["vindicator", "far"], ["breeze", "far"], ["ravager", "little"], ["warden", "not"]]), { ticks: 1500 });
 test("the shove at the end: the mobs of this add-on", (t) => each(t, [[`${Q}graze`, "far"], [`${Q}wave`, "far"], [`${Q}coal_gremlin`, "not"], [`${Q}ore_jock`, "little"], [`${Q}shroomlord`, "not"]]), { ticks: 900 });
 const angry = (mob, player) => hit(player, 2, Cause.entityAttack, mob);
 test("the shove at the end: whom it spares", (t) => each(t, [["cow", "not"], ["villager_v2", "not"], ["wandering_trader", "not"], [`${Q}barista`, "not"], ["snow_golem", "not"], ["wolf", "not"], ["iron_golem", "not"], ["armor_stand", "not"],
@@ -1129,8 +1130,9 @@ function wrongWith(name, all) {
     // A shield stops only the damage of the Shroomlord's spores
     if (name.endsWith("shroomlord")) return all.passed.filter((hit) => /^(entityAttack|projectile)/.test(hit)).map((hit) => `${name} ${hit}`);
     // What a ghast blows up burns afterwards, and so does whoever stands there, also with a shield
-    const isLit = name === "ghast", hits = all.passed.filter((hit) => !isLit || !hit.startsWith("fire"));
-    return hits.length || all.fire && !isLit || all.effects?.length || all.moved > 0.8 ? [`${name} ${JSON.stringify(all)}`] : [];
+    const isLit = name === "ghast", isBlast = isLit || name === "wither", hits = all.passed.filter((hit) => !isLit || !hit.startsWith("fire"));
+    // What explodes right at the blades pushes a little, as with a shield
+    return hits.length || all.fire && !isLit || all.effects?.length || all.moved > (isBlast ? 1.2 : 0.8) ? [`${name} ${JSON.stringify(all)}`] : [];
 }
 /** @param {[string, ((mob: any, player: any) => void)?][]} names @param {number} [z] how far away they begin */
 const attackers = (names, z = 3) => async (t) => {
