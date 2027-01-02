@@ -39,6 +39,7 @@ import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
@@ -250,10 +251,12 @@ final class Fill {
 			power = power.offset(0, 0, 8);
 		}
 
-		// Lights that someone placed are remembered with the land.
-		for (int i = 0; i < 4; i++) {
+		// That someone placed the last two is remembered with the land, because they could also have grown there.
+		List<Item> lights = List.of(Items.TORCH, Items.LANTERN, Items.GLOWSTONE, Items.SHROOMLIGHT, Items.CRYING_OBSIDIAN, Items.AMETHYST_CLUSTER);
+
+		for (int i = 0; i < lights.size(); i++) {
 			move(builder, ARENA.offset(68 + i * 4, 1, 60));
-			use(builder, ARENA.offset(68 + i * 4, 0, 61), new ItemStack(List.of(Items.TORCH, Items.LANTERN, Items.GLOWSTONE, Items.SHROOMLIGHT).get(i)));
+			use(builder, ARENA.offset(68 + i * 4, 0, 61), new ItemStack(lights.get(i)));
 		}
 
 		People.leave(builder);
@@ -506,6 +509,12 @@ final class Fill {
 		}
 
 		new Snapshot(carried).write(Buckets.file());
+
+		if (Buckets.arePresent()) {
+			// The world remembers who came out of a bucket, so that nobody comes out twice.
+			Buckets.carry(player, villagers.getLast());
+		}
+
 		move(player, ARENA.offset(70, 1, 80));
 	}
 
@@ -533,5 +542,7 @@ final class Fill {
 			chunks.forEach(pos -> snapshot.addChunk(place.level(server), pos));
 			snapshot.addEntities(place.level(server), chunks);
 		}
+
+		server.getAllLevels().forEach(snapshot::addLevel);
 	}
 }

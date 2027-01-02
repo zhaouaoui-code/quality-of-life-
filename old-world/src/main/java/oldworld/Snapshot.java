@@ -13,6 +13,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import net.fabricmc.fabric.api.attachment.v1.AttachmentTarget;
+import net.fabricmc.fabric.impl.attachment.AttachmentTargetImpl;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
@@ -94,6 +95,15 @@ record Snapshot(CompoundTag all) {
 				part(ENTITIES).put(entity.getStringUUID(), save(entity));
 			}
 		}
+	}
+
+	/** What is attached to a dimension itself and not to a chunk. It is compared together with the creatures. */
+	void addLevel(ServerLevel level) {
+		TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+		((AttachmentTargetImpl) level).fabric_writeAttachmentsToNbt(output);
+		CompoundTag tag = output.buildResult();
+		tag.putString("id", level.dimension().identifier().toString());
+		part(ENTITIES).put(level.dimension().identifier().toString(), tag);
 	}
 
 	void addPlayer(String name, Player player) {

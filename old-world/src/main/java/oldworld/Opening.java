@@ -23,6 +23,7 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
@@ -493,6 +494,9 @@ final class Opening {
 		Report.check(pan.contains("gold_ingot"), "a pan with gold in it is put down", "there is " + pan);
 		owners.getFirst().setItemInHand(InteractionHand.MAIN_HAND, goods.getFirst().copy());
 		panNear(ground);
+		// As if they had blocked and dashed a moment ago.
+		attach(owners.getFirst(), "katana_guard_rest", IntTag.valueOf(250));
+		attach(owners.getFirst(), "dash_rest", IntTag.valueOf(150));
 		List<Land.Place> all = new ArrayList<>(this.places);
 		all.add(place);
 		all.addAll(this.buildings);
@@ -536,11 +540,15 @@ final class Opening {
 
 	/** As if somebody had panned there. The land remembers how much is left. */
 	private void panNear(BlockPos pos) {
-		attach(this.level.getChunkAt(pos), AttachmentRegistryImpl.get(Identifier.fromNamespaceAndPath(Goods.MOD, "river_stretch")), "{taken:17,empty:0b,clock:2950L,time:" + this.level.getGameTime() + "L}");
+		attach(this.level.getChunkAt(pos), "river_stretch", Goods.parse("{taken:17,empty:0b,clock:2950L,time:" + this.level.getGameTime() + "L}"));
 	}
 
-	private <T> void attach(AttachmentTarget target, AttachmentType<T> type, String saved) {
-		target.setAttached(type, type.persistenceCodec().parse(RegistryOps.create(NbtOps.INSTANCE, this.server.registryAccess()), Goods.parse(saved)).getOrThrow());
+	private void attach(AttachmentTarget target, String name, Tag saved) {
+		attach(target, AttachmentRegistryImpl.get(Identifier.fromNamespaceAndPath(Goods.MOD, name)), saved);
+	}
+
+	private <T> void attach(AttachmentTarget target, AttachmentType<T> type, Tag saved) {
+		target.setAttached(type, type.persistenceCodec().parse(RegistryOps.create(NbtOps.INSTANCE, this.server.registryAccess()), saved).getOrThrow());
 	}
 
 	private static Predicate<Identifier> isNew(CompoundTag known, String registry) {
@@ -563,6 +571,8 @@ final class Opening {
 		compareProgress(progress);
 
 		if (this.isNew) {
+			// Some of it was let go after the pictures.
+			this.buildings.forEach(place -> Land.hold(this.level, place.chunks()));
 			Fill.addLand(this.server, Land.read(OldWorld.FILES.resolve(NEW_PLACES)), left);
 			CompoundTag ids = Goods.describe(this.server).getCompoundOrEmpty("ids");
 			left.reportNames(ids);
