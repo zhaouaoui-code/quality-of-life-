@@ -285,6 +285,7 @@ public class MushroomHutTest {
 				shelves++;
 				helper.assertTrue(shelf.getItems().stream().noneMatch(ItemStack::isEmpty), "Not all three things are on a shelf: " + shelf.getItems() + where);
 				helper.assertTrue(shelf.getItems().stream().noneMatch(MushroomHutTest::isFromTheNether), "Something from the nether is on a shelf: " + shelf.getItems() + where);
+				helper.assertTrue(shelf.getItems().stream().noneMatch(stack -> Mushrooms.SPORES.containsValue(stack.getItem())), "Old spores are on a shelf: " + shelf.getItems() + where);
 			}
 		}
 
