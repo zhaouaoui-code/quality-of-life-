@@ -21,7 +21,6 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
@@ -108,17 +107,16 @@ public enum SaplingerType {
 		};
 	}
 
-	/** Dry for most of them, while mangroves may also stand in some still water. */
+	/** Most of them need dry ground, while mangroves may also stand in some still water. */
 	private boolean isShallow(ServerLevel level, BlockPos pos) {
-		for (int depth = 0; this == MANGROVE && depth < DEEPEST_WATER; depth++) {
-			FluidState fluid = level.getFluidState(pos.above(depth));
+		BlockPos highest = this == MANGROVE ? pos.above(DEEPEST_WATER) : pos;
+		BlockPos surface = pos;
 
-			if (!fluid.is(Fluids.WATER)) {
-				return fluid.isEmpty();
-			}
+		while (!surface.equals(highest) && level.getFluidState(surface).is(Fluids.WATER)) {
+			surface = surface.above();
 		}
 
-		return level.getFluidState(pos.above(this == MANGROVE ? DEEPEST_WATER : 0)).isEmpty();
+		return level.getFluidState(surface).isEmpty();
 	}
 
 	/** Whoever floats stands above this place. Only a mangrove grows on the ground below the water. */

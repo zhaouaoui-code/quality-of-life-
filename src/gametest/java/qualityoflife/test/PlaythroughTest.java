@@ -264,6 +264,10 @@ public class PlaythroughTest implements FabricClientGameTest {
 	}
 
 	private void saplingerSteps() {
+		// Or the game would tell about new recipes in every film.
+		command("recipe give @p *");
+		context.waitTicks(5);
+		context.runOnClient(client -> client.gui.toastManager().clear());
 		step("saplingers picture", this::photographSaplingers);
 		step("mangrove, acacia and coffee saplinger together", this::photographTogether);
 
@@ -923,8 +927,8 @@ public class PlaythroughTest implements FabricClientGameTest {
 
 		for (SaplingerType type : SaplingerType.values()) {
 			clearEntities();
-			server(level -> spawn(level, Saplingers.TYPES.get(type), new Vec3(0.0, FLOOR, 1.9), 205.0F).setNoAi(true));
-			placePlayer(0.0, 0.0, 0.0F, 30.0F);
+			server(level -> spawn(level, Saplingers.TYPES.get(type), new Vec3(0.0, FLOOR, 2.4), 205.0F).setNoAi(true));
+			placePlayer(0.0, 0.0, 0.0F, 24.0F);
 			photograph("saplinger-" + type.id());
 		}
 	}
@@ -988,12 +992,14 @@ public class PlaythroughTest implements FabricClientGameTest {
 			saplinger.snapTo(0.5, saplinger.getY(), 0.5, 180.0F, 0.0F);
 		});
 		hold(new ItemStack(Items.CARROT, 3));
+		context.getInput().lookAt(0.0F, 26.0F);
 		photograph("mangrove-saplinger-in-water");
+		context.getInput().lookAt(0.0F, 38.0F);
 		Set<BlockPos> water = onServer(PlaythroughTest::water);
 		use();
 		check(treatsLeft() == 2, "It did not take the treat in water");
-		fly(0.5, FLOOR + 10.5, -25.0, 2.0F);
-		film("growing-mangrove-tree-in-water", 80, 1);
+		fly(0.5, FLOOR + 10.5, -21.0, 4.0F);
+		film("growing-mangrove-tree-in-water", 72, 1);
 		context.waitTicks(20);
 		check(onServer(level -> !GrowingPlant.isGrowing() && level.getBlockState(new BlockPos(0, FLOOR - 2, 0)).is(Blocks.MANGROVE_ROOTS)), "Its foot is not on the ground below the water");
 		water.removeAll(onServer(PlaythroughTest::water));
@@ -1033,7 +1039,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		context.waitTicks(10);
 		context.getInput().lookAt(0.0F, 0.0F);
 		context.getInput().holdKey(options -> options.keyUp);
-		film("boat-between-the-roots", 70, 1);
+		film("boat-between-the-roots", 80, 1, level -> player().getZ() > 8.5);
 		context.getInput().releaseKey(options -> options.keyUp);
 		double end = onServer(level -> player().getZ());
 		System.out.println("PLAYTHROUGH measured: the boat went along x " + lane + " to z " + end);
