@@ -1,12 +1,16 @@
 // Keeps land loaded while something is done there: a ferrite cave grows, a Colory or a corn maze is built, or a command looks for a place for a player.
 // Only one piece of land at a time, for all of them together. Every one of them costs memory and time, and land that is asked for twice at the same moment may never come.
 import { system, world } from "@minecraft/server";
+import { hurried } from "./slowly.js";
 import { TESTING } from "./testing.js";
 
 /** The corner of a chunk. @typedef {{x: number, z: number}} Place */
 
 /** Nothing appears in front of somebody, so it waits for so many ticks until nobody looks, and not that long while others need land too. */
 const WAIT = 600, SHORT = 100;
+
+/** What somebody needs in fewer ticks than this gets more time in each of them. */
+const URGENT = 400;
 
 /** Ticks that it waits for the land, and after how many without any new chunk it asks for it again. */
 const PATIENCE = 2400, STUCK = 200;
@@ -70,16 +74,16 @@ async function goOn() {
     while (queue.length) {
         const first = queue.reduce((a, b) => (b.when < a.when ? b : a)), start = system.currentTick;
         queue.splice(queue.indexOf(first), 1);
-        await first.start();
+        await (first.when - start < URGENT ? hurried(first.start) : first.start());
         if (TESTING) console.info(`[LAND] ${notes.splice(0).join(", ") || "nothing"}, done after ${system.currentTick - start} ticks, ${first.when - system.currentTick} before somebody needs it. ${queue.length} are waiting`);
     }
     letGo();
     isBusy = false;
 }
 
-/** Does something with land that load() keeps, as soon as nobody else does. @template T @param {() => Promise<T>} job @param {number} [soon] in how many ticks somebody needs it. 0 if he waits for it @returns {Promise<T>} */
-export const inTurn = (job, soon = 0) => new Promise((done, failed) => {
-    queue.push({ when: system.currentTick + soon, start: () => job().then(done, failed) });
+/** Does something with land that load() keeps, as soon as nobody else does. @template T @param {() => Promise<T>} job @param {number} [soon] in how many ticks somebody needs it. 0 if he waits for it @param {() => boolean} [isNeeded] whether it still makes sense when it is its turn. If not, it isn't done @returns {Promise<T | undefined>} */
+export const inTurn = (job, soon = 0, isNeeded = () => true) => new Promise((done, failed) => {
+    queue.push({ when: system.currentTick + soon, start: () => (async () => (isNeeded() ? job() : undefined))().then(done, failed) });
     goOn();
 });
 
@@ -92,7 +96,7 @@ export async function untilUnseen(isWatched) {
     return true;
 }
 
-/** Keeps the land around a place loaded while something is done there. Nothing is done if it doesn't come. @param {Place & {y?: number}} at @param {() => Promise<void>} job @param {number} [half] how far to each side, in blocks @param {number} [soon] see inTurn() */
-export const stayAt = (at, job, half = 32, soon = 0) => inTurn(async () => {
+/** Keeps the land around a place loaded while something is done there. Nothing is done if it doesn't come. @param {Place & {y?: number}} at @param {() => Promise<void>} job @param {number} [half] how far to each side, in blocks @param {number} [soon] @param {() => boolean} [isNeeded] both see inTurn() */
+export const stayAt = (at, job, half = 32, soon = 0, isNeeded = undefined) => inTurn(async () => {
     if (await load({ x: Math.floor(at.x / 16) * 16, z: Math.floor(at.z / 16) * 16 }, half)) await job();
-}, soon);
+}, soon, isNeeded);

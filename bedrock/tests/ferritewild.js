@@ -144,7 +144,9 @@ test("what somebody does while a cave grows stays", async (t) => {
                 t.equal(t.health(player), 20, "health");
                 player.disconnect();
             }
-            cave = await inTheEnd(t, place, growing);
+            cave = await growing;
+            // While others wait for land it gives up after a while. Later it grows around whatever is there then, and that includes the earth
+            if (half && !cave) return;
             const now = {};
             let changed = 0;
             for (const { at, type } of mine) {

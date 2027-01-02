@@ -1,6 +1,6 @@
 // Lets the ferrite caves grow. That happens as soon as somebody comes near enough, long before he sees the place, and a little in every tick, so that nobody feels it.
 import { BlockVolume, system, world } from "@minecraft/server";
-import { isSeen, placesToCome } from "../lib/coming.js";
+import { isOnTheWay, isSeen, placesToCome } from "../lib/coming.js";
 import { biomeAt, isNewChunk } from "../lib/places.js";
 import { slowly } from "../lib/slowly.js";
 import { inTurn, load, untilUnseen } from "../lib/staying.js";
@@ -127,8 +127,8 @@ async function grow(place, seed, half) {
     return { ...(sign && { sign: mouth ? "opening" : "spike" }), at, ...(mouth && { ahead: mouth.ahead }), room: spot(room.x, room.y, room.z), middle: { x: plan.middle.x + from.x, z: plan.middle.z + from.z }, size: plan.size };
 }
 
-/** What became of the place for a cave, after it grew. @param {Place} place @param {number} [soon] in how many ticks somebody gets there. 0 if he waits for it */
-export const visited = (place, soon) => inTurn(() => visit(place), soon);
+/** What became of the place for a cave, after it grew. @param {Place} place @param {number} [soon] in how many ticks somebody gets there. 0 if he waits for it @param {() => boolean} [isNeeded] whether anybody still comes there when it is its turn */
+export const visited = (place, soon, isNeeded) => inTurn(() => visit(place), soon, isNeeded);
 
 /** Places that could not be loaded or where somebody was in the way, and when that was. @type {Map<string, number>} */
 const failed = new Map();
@@ -152,7 +152,9 @@ async function look() {
         /** @type {(Place & {soon?: number})[]} */
         const places = [...waiting, ...await slowly(placesToCome(placesAround, NEAR, SIGHT))], place = places.find(isLeft);
         if (!place) return;
-        if (await visited(place, place.soon) === undefined) failed.set(keyOf(place), system.currentTick);
+        // Those that were half done don't wait for anybody
+        const isNeeded = () => place.soon === undefined || isOnTheWay(place, NEAR);
+        if (await visited(place, place.soon, isNeeded) === undefined && isNeeded()) failed.set(keyOf(place), system.currentTick);
     }
 }
 

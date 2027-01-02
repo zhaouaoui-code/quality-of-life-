@@ -1,7 +1,7 @@
 // Lets corn mazes grow beside villages. That happens as soon as somebody comes near enough, long before he sees the place, and a little in every tick.
 import { system, world } from "@minecraft/server";
 import { Dice, mix } from "../ferrite/dice.js";
-import { isSeen, placesToCome } from "../lib/coming.js";
+import { isOnTheWay, isSeen, placesToCome } from "../lib/coming.js";
 import { biomeAt } from "../lib/places.js";
 import { slowly } from "../lib/slowly.js";
 import { stayAt, untilUnseen } from "../lib/staying.js";
@@ -86,8 +86,8 @@ async function grow(village) {
     return slowly(build(dimension, plan));
 }
 
-/** What became of a village. Its maze grows now if it hasn't yet. Undefined if the land can't be loaded, or if somebody would see it. @param {Place} village @param {number} [soon] in how many ticks somebody gets there. 0 if he waits for it @returns {Promise<Maze | null | undefined>} */
-export async function visited(village, soon) {
+/** What became of a village. Its maze grows now if it hasn't yet. Undefined if the land can't be loaded, or if somebody would see it. @param {Place} village @param {number} [soon] in how many ticks somebody gets there. 0 if he waits for it @param {() => boolean} [isNeeded] whether anybody still comes there when it is its turn @returns {Promise<Maze | null | undefined>} */
+export async function visited(village, soon, isNeeded) {
     /** @type {Maze | null | undefined} */
     let result;
     await stayAt({ ...village, y: 0 }, async () => {
@@ -97,7 +97,7 @@ export async function visited(village, soon) {
         if (grown !== undefined) remember(village, grown);
         const now = recall(village);
         result = isHalf(now) ? undefined : now;
-    }, HALF, soon);
+    }, HALF, soon, isNeeded);
     return result;
 }
 
@@ -117,7 +117,8 @@ async function look() {
             return known !== null && !isMaze(known) && system.currentTick - (failed.get(`${village.x} ${village.z}`) ?? -Infinity) >= LATER;
         });
         if (!village) return;
-        if (await visited(village, village.soon) === undefined) failed.set(`${village.x} ${village.z}`, system.currentTick);
+        const isNeeded = () => isOnTheWay(village, NEAR);
+        if (await visited(village, village.soon, isNeeded) === undefined && isNeeded()) failed.set(`${village.x} ${village.z}`, system.currentTick);
     }
 }
 

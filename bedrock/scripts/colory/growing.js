@@ -4,7 +4,7 @@ import { BlockVolume, ListBlockVolume, BlockPermutation, system, world } from "@
 import { mix } from "../ferrite/dice.js";
 import { visited as visitedFerrite } from "../ferrite/growing.js";
 import { isCave, placesAround as ferriteAround, recall as recallFerrite } from "../ferrite/places.js";
-import { placesToCome } from "../lib/coming.js";
+import { isOnTheWay, placesToCome } from "../lib/coming.js";
 import { markOfNewLand, sees } from "../lib/places.js";
 import { slowly } from "../lib/slowly.js";
 import { stayAt } from "../lib/staying.js";
@@ -61,13 +61,13 @@ function isWatched(at, beside) {
     });
 }
 
-/** What became of a place. It is built now if it hasn't been yet. Undefined if that isn't possible at the moment. @param {Place} place @param {number} [soon] in how many ticks somebody gets there. 0 if he waits for it @returns {Promise<Dome | null | undefined>} */
-export async function visited(place, soon) {
+/** What became of a place. It is built now if it hasn't been yet. Undefined if that isn't possible at the moment. @param {Place} place @param {number} [soon] in how many ticks somebody gets there. 0 if he waits for it @param {() => boolean} [isNeeded] whether anybody still comes there when it is its turn @returns {Promise<Dome | null | undefined>} */
+export async function visited(place, soon, isNeeded) {
     const before = recall(place);
     if (before !== undefined) return before;
     for (const cave of await slowly(ferriteAround(place, FERRITE))) {
         const known = recallFerrite(cave);
-        if (known !== null && !isCave(known) && await visitedFerrite(cave, soon) === undefined) return undefined;
+        if (known !== null && !isCave(known) && await visitedFerrite(cave, soon, isNeeded) === undefined) return undefined;
     }
     const number = mix(place.x, place.z, Number(BigInt.asIntN(32, BigInt(world.seed)))), shape = shapeOf(number), middle = { ...place, y: 0 };
     /** @type {Dome | null | undefined} */
@@ -79,7 +79,7 @@ export async function visited(place, soon) {
         if (result !== undefined) return;
         spot = await find(place, shape);
         if (!spot) result = finish(place, null);
-    }, WIDE / 2, soon);
+    }, WIDE / 2, soon, isNeeded);
     // Water and lava can come from farther away, and some of it is only there when the land around is there too
     if (spot) await stayAt(middle, async () => {
         result = recall(place);
@@ -191,7 +191,8 @@ async function look() {
     for (;;) {
         const place = (await slowly(placesToCome(placesAround, NEAR, DOWN, ON_FOOT))).find((place) => recall(place) === undefined && system.currentTick - (failed.get(keyOf(place)) ?? -Infinity) >= LATER);
         if (!place) return;
-        if (await visited(place, place.soon) === undefined) failed.set(keyOf(place), system.currentTick);
+        const isNeeded = () => isOnTheWay(place, NEAR, ON_FOOT);
+        if (await visited(place, place.soon, isNeeded) === undefined && isNeeded()) failed.set(keyOf(place), system.currentTick);
     }
 }
 
