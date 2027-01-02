@@ -37,6 +37,12 @@ export const CLOSING = 60;
 const PROGRESS = "before the restart";
 let ready = 0;
 
+// One of twenty is a young one in the game, which is hit at other places. Tests that want one say so.
+const ADULT = {
+    zombie: { spawnEvent: "minecraft:as_adult" }, husk: { spawnEvent: "minecraft:as_adult" },
+    zombie_pigman: { spawnEvent: "spawn_adult" }, piglin: { spawnEvent: "spawn_adult" }, hoglin: { spawnEvent: "spawn_adult" }, zoglin: { spawnEvent: "spawn_adult" },
+};
+
 export class Test {
     constructor(entry, index) {
         this.entry = entry;
@@ -80,7 +86,11 @@ export class Test {
 
     /** Spawns something in the middle of a block. */
     spawn(type, x, y, z, options) {
-        return this.dimension.spawnEntity(type, this.at(x + 0.5, y, z + 0.5), options);
+        const entity = this.dimension.spawnEntity(type, this.at(x + 0.5, y, z + 0.5), options ?? ADULT[type.replace("minecraft:", "")]);
+        if (!options && entity.hasComponent("minecraft:is_baby")) {
+            try { entity.triggerEvent("minecraft:ageable_grow_up"); } catch { /* it has to grow by itself */ }
+        }
+        return entity;
     }
 
     /** A simulated player in the middle of a block. Its name has to be new. */
