@@ -245,7 +245,7 @@ function checkMobs(t, types) {
     places.forEach((place, i) => { const at = known(t, i).location; t.ok(Math.hypot(at.x - place.x, at.z - place.z) < 4 && Math.abs(at.y - place.y) < 4, `${types[i][0]} is somewhere else`); });
 }
 /** What the game draws lots for when they come. */
-const BY_CHANCE = / (variant|mark_variant|is_baby|scale)$/;
+const BY_CHANCE = / (variant|mark_variant|is_baby|scale|rideable)$/;
 /** Whether old ones have the same parts as those that come now. */
 async function compareWithNew(t, types) {
     const news = [];
@@ -337,7 +337,8 @@ restartTest("what players have", async (t) => {
     t.log("in their ender chests", Object.keys(belongings(find(BAGS[0]))).filter((name) => name.startsWith("ender")).length, "the thrower has", contents(items(thrower)), "the dead one", contents(items(dead)));
     const inTheAir = () => t.dimension.getEntities({ type: `${Q}thors_hammer` }).length, seen = [];
     for (let i = 10; i < CLOSING; i++) {
-        if (i % 10 === 0 && !inTheAir()) tell(thrower, "use");
+        // It is back after about 40 ticks
+        if (i > 25 && i % 10 === 0 && !inTheAir()) tell(thrower, "use");
         await t.wait(1);
         seen.push(inTheAir());
     }

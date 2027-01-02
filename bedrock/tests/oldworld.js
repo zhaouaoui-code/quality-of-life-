@@ -188,6 +188,9 @@ restartTest("a tree that grows, and goats", async (t) => {
 
 restartTest("a fight with the Shroomlord", async (t) => {
     const player = t.player(0, 0, 4);
+    // He can't get out
+    t.fill(-32, 0, -32, 32, 6, 32, `${M}bedrock`);
+    t.fill(-31, 0, -31, 31, 6, 31, `${M}air`);
     for (const [x, y] of [[0, 0], [-1, 1], [1, 1]]) t.set(x, y, 0, `${M}mushroom_stem`);
     t.set(0, 1, 0, `${Q}spore_heart`);
     player.setItem(new ItemStack(`${Q}red_mushroom_cap`, 2), 0, true);
@@ -213,7 +216,7 @@ restartTest("a fight with the Shroomlord", async (t) => {
     t.equal(lords[0].nameTag, "Old boss", "his name");
     // He may have walked farther than he can see
     const player = t.player(0, 0, 9), start = t.health(player), seen = [], { x, y, z } = lords[0].location;
-    player.teleport({ x: x + 6, y, z });
+    player.teleport({ x: x + (t.relative(lords[0].location).x > 0 ? -6 : 6), y, z });
     for (let i = 0; i < 600 && player.isValid && t.health(player) >= start; i++) {
         if (i % 40 === 0) seen.push([lords[0].getProperty(`${Q}act`), player.hasTag(`${Q}shroomlord_prey`), lords[0].location, player.location].map((part) => JSON.stringify(part)).join(" "));
         await t.wait(1);
