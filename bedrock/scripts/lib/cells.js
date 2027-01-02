@@ -50,11 +50,10 @@ class Reader {
         for (const { x, y, z } of blocks.getBlockLocationIterator()) cells[land.at(x - from.x, y - from.y, z - from.z)] = kind;
     }
 
-    /** Marks all blocks of some types. A whole section has to have some of them. @param {Box} box @param {BlockFilter} filter @param {number} kind @returns {Generator<void, void, void>} */
+    /** Marks all blocks of some types. @param {Box} box @param {BlockFilter} filter @param {number} kind @returns {Generator<void, void, void>} */
     * mark(box, filter, kind) {
         const blocks = this.dimension.getBlocks(this.volume(box), filter, true), count = blocks.getCapacity();
-        // Where a whole section is the same, the game lists nothing
-        if (count === box.wide * box.high * box.deep || !count && box.wide === SECTION) this.fill(box, kind);
+        if (count === box.wide * box.high * box.deep) this.fill(box, kind);
         else if (count > FEW * box.wide * box.deep && box.wide > SMALLEST) for (const part of cut(box)) yield* this.mark(part, filter, kind);
         else if (count) this.set(blocks, kind);
         yield;
@@ -63,8 +62,7 @@ class Reader {
     /** Marks where there is air and where there isn't. @param {Box} box @param {number} air @param {number} solid @returns {Generator<void, void, void>} */
     * markAir(box, air, solid) {
         const size = box.wide * box.high * box.deep, blocks = this.dimension.getBlocks(this.volume(box), NO_AIR, true), count = blocks.getCapacity();
-        if (!count && box.wide === SECTION) this.fill(box, this.dimension.containsBlock(this.volume(box), NO_AIR, true) ? solid : air);
-        else if (!count || count === size) this.fill(box, count ? solid : air);
+        if (!count || count === size) this.fill(box, count ? solid : air);
         else if (Math.min(count, size - count) > FEW * box.wide * box.deep && box.wide > SMALLEST) for (const part of cut(box)) yield* this.markAir(part, air, solid);
         else {
             const open = count > size / 2 ? this.dimension.getBlocks(this.volume(box), AIR, true) : undefined, isReal = open?.getCapacity() === size - count;
@@ -82,6 +80,7 @@ class Reader {
  * @param {{air: number, rock: number, strange: number, rocks: string[], kinds: [kind: number, types: string[]][]}} names what is rock, everything else that is natural, in this order, and how the rest is called
  */
 export function* readCells(dimension, land, { air, rock, strange, rocks, kinds }) {
+    const ofType = new Map([...rocks.map((type) => /** @type {[string, number]} */ ([type, rock])), ...kinds.flatMap(([kind, types]) => types.map((type) => /** @type {[string, number]} */ ([type, kind]))), ["minecraft:air", air]]);
     const reader = new Reader(dimension, land), plain = { excludeTypes: [...rocks, "minecraft:air"] }, natural = { excludeTypes: [...rocks, ...kinds.flatMap(([, types]) => types), "minecraft:air"] };
     for (let x = 0; x < land.wide; x += SECTION) {
         for (let z = 0; z < land.deep; z += SECTION) {
@@ -89,6 +88,12 @@ export function* readCells(dimension, land, { air, rock, strange, rocks, kinds }
                 // The game has sections of its own, and doesn't look at those that are empty
                 next = Math.min(land.high, (Math.floor((land.from.y + low) / SECTION) + 1) * SECTION - land.from.y);
                 const box = { x, y: low, z, wide: SECTION, high: next - low, deep: SECTION }, volume = reader.volume(box);
+                // In a section that is the same everywhere the game finds nothing at all, whatever it is made of
+                if (!dimension.containsBlock(volume, NO_AIR, true)) {
+                    reader.fill(box, ofType.get(dimension.getBlock(volume.from)?.typeId ?? "") ?? strange);
+                    yield;
+                    continue;
+                }
                 yield* reader.markAir(box, air, rock);
                 if (!dimension.containsBlock(volume, plain, true)) continue;
                 for (const [kind, includeTypes] of kinds) if (dimension.containsBlock(volume, { includeTypes }, true)) yield* reader.mark(box, { includeTypes }, kind);

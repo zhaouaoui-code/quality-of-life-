@@ -19,7 +19,7 @@ function makeLists() {
         quality_of_life:ferrite quality_of_life:ferrite_cave_seed`), ...ores);
     const soils = known(...words("grass_block dirt coarse_dirt podzol mycelium mud snow")), softs = known(...words("moss_block pale_moss_block dirt_with_roots clay"));
     const iron = known("quality_of_life:iron_ferrite"), thermite = known("quality_of_life:thermite"), glow = known("quality_of_life:gremlin_glow"), plants = known(...words(`
-        short_grass tall_grass fern large_fern bush firefly_bush short_dry_grass tall_dry_grass deadbush leaf_litter pink_petals wildflowers moss_carpet pale_moss_carpet open_eyeblossom closed_eyeblossom snow_layer red_mushroom brown_mushroom sweet_berry_bush
+        short_grass tall_grass fern large_fern bush firefly_bush short_dry_grass tall_dry_grass deadbush leaf_litter pink_petals wildflowers red_shrub moss_carpet pale_moss_carpet open_eyeblossom closed_eyeblossom snow_layer red_mushroom brown_mushroom sweet_berry_bush
         dandelion golden_dandelion poppy blue_orchid allium azure_bluet red_tulip orange_tulip white_tulip pink_tulip oxeye_daisy cornflower lily_of_the_valley sunflower lilac rose_bush peony`));
     const woods = ["oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "cherry", "mangrove", "pale_oak", "poplar"];
     /** @type {[kind: number, types: string[]][]} */
@@ -29,8 +29,8 @@ function makeLists() {
         // The light of gremlins that are there already
         [AIR, glow], [SOIL, soils], [SOFT, softs], [PLANT, plants],
         [WATER, known(...words("water flowing_water ice seagrass kelp waterlily bubble_column"))], [LAVA, known("lava", "flowing_lava")],
-        [LEAVES, known(...woods.map((wood) => `${wood}_leaves`), ...words("orange_poplar_leaves red_poplar_leaves yellow_poplar_leaves azalea_leaves azalea_leaves_flowered bee_nest vine pale_hanging_moss resin_clump shelf_mushroom red_mushroom_block brown_mushroom_block"))],
-        [LOG, known(...woods.map((wood) => `${wood}_log`), "mushroom_stem", "creaking_heart")],
+        [LEAVES, known(...woods.map((wood) => `${wood}_leaves`), ...words("orange_poplar_leaves red_poplar_leaves yellow_poplar_leaves azalea_leaves azalea_leaves_flowered bee_nest vine pale_hanging_moss resin_clump shelf_mushroom red_mushroom_block brown_mushroom_block quality_of_life:coffee_leaves"))],
+        [LOG, known(...woods.map((wood) => `${wood}_log`), "mushroom_stem", "creaking_heart", "quality_of_life:coffee_log")],
         [DECOR, known(...words(`
             pointed_dripstone glow_lichen cave_vines cave_vines_body_with_berries cave_vines_head_with_berries hanging_roots spore_blossom azalea flowering_azalea big_dripleaf small_dripleaf_block
             small_amethyst_bud medium_amethyst_bud large_amethyst_bud amethyst_cluster sculk_vein sculk_sensor sculk_shrieker potent_sulfur sulfur_spike powder_snow
