@@ -34,14 +34,11 @@ def play(server, name, players, profiled=False):
         if process.wait(f"MARK. {part} begins|TESTS DONE", 300):
             begin, since = worked(process.process), time.time()
             if profiled:
-                # All that it writes down has to fit into the memory for scripts
-                process.say("script profiler start")
-                time.sleep(20)
-                process.say("script profiler stop")
-                time.sleep(10)
-                show_parts(server, part)
+                profile(process, server, part)
             if process.wait(f"MARK. {part} ends|TESTS DONE", 300):
                 work[part] = {"processor": round(worked(process.process) - begin, 1), "seconds": round(time.time() - since, 1)}
+            if profiled and part == "travel":
+                profile(process, server, "nine more come")
     process.wait("TESTS DONE", 300)
     process.stop()
     players.leave()
@@ -49,22 +46,36 @@ def play(server, name, players, profiled=False):
     return process.lines, work
 
 
+def profile(process, server, part):
+    """Lets the profiler of the game run for a while. All that it writes down has to fit into the memory for scripts."""
+    process.say("script profiler start")
+    time.sleep(20)
+    process.say("script profiler stop")
+    time.sleep(10)
+    show_parts(server, part)
+
+
 def show_parts(server, part):
     """Prints which parts of the add-on took how much time, out of what the profiler of the game wrote."""
     for file in server.rglob("*.cpuprofile"):
-        profile, sums, files = json.loads(file.read_text()), Counter(), Counter()
+        profile, sums, files, ticks = json.loads(file.read_text()), Counter(), Counter(), [Counter()]
         nodes = {node["id"]: node["callFrame"] for node in profile["nodes"]}
         for node, micros in zip(profile["samples"], profile["timeDeltas"]):
             place, name = nodes[node]["url"].split("scripts/")[-1], nodes[node]["functionName"]
             # Asking for the number of the tick takes no time. That is the last thing that happens in a tick, so the time until the next one is counted there.
             if name.endswith("currentTick") and micros > 5000:
                 place, name = "(nothing to do)", ""
+                ticks.append(Counter())
+            else:
+                ticks[-1][f"{place} {name}"] += micros / 1000
             sums[f"{place} {name}"] += micros / 1000
             files[place] += micros / 1000
         print(f"PROFILE {part}: {sum(sums.values()):.0f} ms in {file.name}")
         for list in (files, sums):
             for what, millis in list.most_common(25):
                 print(f"PROFILE   {millis:.1f} ms {what}")
+        for tick in sorted(ticks, key=lambda tick: -sum(tick.values()))[:5]:
+            print(f"PROFILE one tick of {sum(tick.values()):.0f} ms:", ", ".join(f"{what} {millis:.0f}" for what, millis in tick.most_common(8)))
         file.unlink()
 
 
