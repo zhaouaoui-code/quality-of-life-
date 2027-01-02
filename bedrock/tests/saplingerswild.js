@@ -4,7 +4,7 @@ import { BlockVolume, GameMode, system, world } from "@minecraft/server";
 import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
 import { test } from "./harness.js";
 
-const FORESTS = ["forest", "flower_forest", "birch_forest", "taiga", "mega_taiga", "jungle", "roofed_forest", "cherry_grove", "pale_garden", "dappled_forest", "extreme_hills_plus_trees", "mangrove_swamp", "savanna", "savanna_plateau"];
+const FORESTS = ["forest", "flower_forest", "birch_forest", "taiga", "mega_taiga", "jungle", "bamboo_jungle", "roofed_forest", "cherry_grove", "pale_garden", "dappled_forest", "extreme_hills_plus_trees", "mangrove_swamp", "savanna", "savanna_plateau"];
 /** The land that each of them may appear on. */
 const LIVES = {
     oak: /:(forest|flower_forest|extreme_hills_plus_trees)/, birch: /:(forest|flower_forest|birch_forest)/, spruce: /taiga|:extreme_hills_plus_trees/, jungle: /jungle/, dark_oak: /:roofed_forest/, cherry: /:cherry_grove/, pale_oak: /:pale_garden/,
@@ -62,6 +62,10 @@ async function plantOf(t, dimension, saplinger, name) {
     const { x, y, z } = saplinger.location;
     const player = spawnSimulatedPlayer({ dimension, x: x + 2, y: y + 1, z }, `${name}_guest`, GameMode.Survival);
     t.cleanup.push(() => player.disconnect());
+    // Wild animals and hills hurt too, but the plant must not
+    const pains = [];
+    const pain = world.afterEvents.entityHurt.subscribe(({ damage, damageSource: { cause, damagingEntity } }) => pains.push(`${damage} ${cause} ${damagingEntity?.typeId ?? ""}`), { entities: [player] });
+    t.cleanup.push(() => world.afterEvents.entityHurt.unsubscribe(pain));
     await system.waitTicks(10);
     player.teleport({ x: saplinger.location.x + 1.5, y: saplinger.location.y + 0.2, z: saplinger.location.z });
     t.hold(player, { crimson: "minecraft:warped_fungus", warped: "minecraft:warped_fungus", chorus: "minecraft:chorus_fruit" }[kind] ?? "minecraft:carrot", 3);
@@ -75,7 +79,8 @@ async function plantOf(t, dimension, saplinger, name) {
     for (let i = 0; i < 60 && saplinger.isValid; i++) await system.waitTicks(1);
     const grows = !saplinger.isValid;
     await system.waitTicks(100);
-    t.log(name, kind, grows ? `grew ${count() - before} blocks` : "had no room", "health of the player", player.getComponent("minecraft:health").currentValue);
+    t.log(name, kind, grows ? `grew ${count() - before} blocks` : "had no room", "health of the player", player.getComponent("minecraft:health").currentValue, pains);
+    t.ok(!pains.some((one) => one.includes("suffocation")), `${name}: the player suffocates in a ${kind}`);
     if (!grows) saplinger.remove();
     player.disconnect();
 }
