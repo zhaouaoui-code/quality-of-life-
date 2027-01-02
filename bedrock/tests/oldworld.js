@@ -155,9 +155,9 @@ restartTest("a tree that grows, and goats", async (t) => {
     player.teleport(t.at(0.5, 0, 12.5));
     await t.until(() => !birch.isValid, 200, "it turns into a tree");
     await t.wait(28);
-    return places(t, 16, [`${M}birch_log`, `${M}birch_leaves`]).length;
+    return places(t, 16, [`${M}birch_log`, `${M}birch_wood`, `${M}birch_leaves`]).length;
 }, async (t, before) => {
-    const player = t.player(0, 0, 12), count = () => places(t, 16, [`${M}birch_log`, `${M}birch_leaves`]).length;
+    const player = t.player(0, 0, 12), count = () => places(t, 16, [`${M}birch_log`, `${M}birch_wood`, `${M}birch_leaves`]).length;
     if (t.round === 1) {
         let last = -1;
         for (let i = 0; i < 20 && count() !== last; i++) {
@@ -165,7 +165,7 @@ restartTest("a tree that grows, and goats", async (t) => {
             await t.wait(30);
         }
         t.log("blocks of the tree before and after", before, count());
-        t.ok(before < 600 && count() > 600, "the rest never grew");
+        t.ok(before < 600 && count() > 650, "the rest never grew");
         return count();
     }
     t.ok(Math.abs(count() - before) < 60, `the tree changed from ${before} to ${count()} blocks`);

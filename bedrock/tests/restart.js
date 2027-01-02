@@ -6,6 +6,7 @@ const Q = "quality_of_life:";
 const STAGES = `${Q}burning`;
 const places = (t, size, types, low = -1, high = 40) => [...t.dimension.getBlocks(new BlockVolume(t.at(-size, low, -size), t.at(size, high, size)), { includeTypes: types }, true).getBlockLocationIterator()];
 
+const BIRCH = ["minecraft:birch_log", "minecraft:birch_wood", "minecraft:birch_leaves"];
 restartTest("a tree that grows", async (t) => {
     const player = t.player(0, 0, 12);
     const birch = t.spawn(`${Q}birch_saplinger`, 0, 0, 0);
@@ -19,18 +20,19 @@ restartTest("a tree that grows", async (t) => {
     player.teleport(t.at(0.5, 0, 12.5));
     await t.until(() => !birch.isValid, 200, "it turns into a tree");
     await t.wait(28);
-    return places(t, 16, ["minecraft:birch_log", "minecraft:birch_leaves"]).length;
+    return places(t, 16, BIRCH).length;
 }, async (t, before) => {
     t.player(0, 0, 12);
     let last = -1, now = 0;
     for (let i = 0; i < 20 && now !== last; i++) {
         last = now;
         await t.wait(30);
-        now = places(t, 16, ["minecraft:birch_log", "minecraft:birch_leaves"]).length;
+        now = places(t, 16, BIRCH).length;
     }
     t.log("blocks before and after", before, now);
     t.ok(before < 600, "it was ready already");
-    t.ok(now > 600, "the rest never grew");
+    // The smallest of 3000 had 728
+    t.ok(now > 700, "the rest never grew");
 }, { ticks: 1000 });
 
 restartTest("a battery and its floor", async (t) => {

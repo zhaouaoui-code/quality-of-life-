@@ -336,6 +336,14 @@ test("chests in minecarts", async (t) => {
         t.ok(areEqual(count(stacks)), `${count(stacks)} in one cart`);
     }
     results.opened = sum(opened).join(" ");
+    // The game likes to fill nearly all slots, and then the empty one is the last one now and then. A hopper only brings a few things
+    for (const [stacks, slot, more] of [[26, 3, 1], [26, 25, 1], [11, 0, 1], [1, 0, 0], [3, 2, 0]]) {
+        const cart = carts()[0], box = boxOf(cart);
+        box.clearAll();
+        for (let i = 0; i < stacks; i++) box.setItem(i, new ItemStack(i === slot ? GOLDEN : "minecraft:rail"));
+        await ask(t, player, "fill", { mob: cart.id });
+        t.equal(count(stacksIn(box)).join(), `1,0,${more},0`, `${stacks} stacks in a row with a golden apple in slot ${slot}`);
+    }
     carts().forEach((cart) => cart.remove());
     t.entities("minecraft:item").forEach((item) => item.remove());
     const broken = [];
