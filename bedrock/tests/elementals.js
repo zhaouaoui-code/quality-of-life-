@@ -323,7 +323,7 @@ test("a wave ball drenches everybody around", async (t) => {
     t.equal(t.count(-8, 0, -8, 8, 4, 12, "minecraft:water") + t.count(-8, 0, -8, 8, 4, 12, "minecraft:flowing_water"), 0, "no water is left");
 });
 
-test("balls burst above the ground when they hit somebody small", async (t) => {
+test("what is thrown at somebody small bursts above the ground", async (t) => {
     watcher(t);
     /** How high the game says that the calf was hit. @type {number[]} */
     const heights = [];
@@ -331,23 +331,28 @@ test("balls burst above the ground when they hit somebody small", async (t) => {
         if (event.getEntityHit().entity?.typeId === "minecraft:cow" && flat(event.location, t.at(0, 0, 0)) < 4) heights.push(Math.round((event.location.y - t.origin.y) * 100) / 100);
     });
     t.cleanup.push(() => world.afterEvents.projectileHitEntity.unsubscribe(hits));
-    const list = hurts(t), wrong = [];
-    for (const [type, far] of [[WAVE_BALL, 4], [GRAZE_BALL, 2]]) for (let from = 1; from <= 1.6; from += 0.1) {
-        const calf = t.dimension.spawnEntity("minecraft:cow", t.at(0.5, 0, 0.5), { spawnEvent: "minecraft:entity_born" }), beside = still(t, "minecraft:husk", far, 0, 0);
+    const list = hurts(t), wrong = [], seen = [];
+    for (const [type, aside] of [[WAVE_BALL, 4], [GRAZE_BALL, 2], ["quality_of_life:dynamite", 3]]) for (let far = 5; far <= 8; far += 0.25) {
+        t.fill(-4, -3, -4, 4, -1, 4, "minecraft:stone");
+        const calf = t.dimension.spawnEntity("minecraft:cow", t.at(0.5, 0, 0.5), { spawnEvent: "minecraft:entity_born" }), beside = still(t, "minecraft:husk", aside, 0, 0);
         calf.addEffect("slowness", 20000, STUCK);
         await t.wait(5);
         list.length = heights.length = 0;
-        // So low that it comes to their feet
-        t.dimension.spawnEntity(type, t.at(0.5, from, -2)).getComponent("minecraft:projectile").shoot({ x: 0, y: -0.75, z: 1.35 });
+        // As a player throws it who aims at the middle
+        const { y } = t.relative(calf.getAABB().center), from = 1.62, long = Math.hypot(from - y, far);
+        t.dimension.spawnEntity(type, t.at(0.5, from, 0.5 - far)).getComponent("minecraft:projectile").shoot({ x: 0, y: 1.5 * (y - from) / long, z: 1.5 * far / long });
         await t.wait(20);
-        const [low] = heights;
-        t.log(type, from, "hit at", heights, list.map((hurt) => `${hurt.type} ${hurt.damage}`));
-        if (low !== undefined && !list.some((hurt) => hurt.who === beside.id)) wrong.push(`${type} at ${low}`);
+        if (heights.length) {
+            const low = `${type.slice(16)} from ${far} at ${heights[0]}`, hurt = list.filter((one) => one.who === beside.id).reduce((sum, one) => sum + one.damage, 0);
+            seen.push(`${low}: ${hurt}`);
+            if (hurt < 1) wrong.push(low);
+        }
         for (const mob of [calf, beside]) if (mob.isValid) mob.remove();
         for (const ball of t.entities(type)) ball.remove();
     }
-    t.equal(wrong.join(), "", "what reached nobody");
-}, { ticks: 800 });
+    t.log("hits", seen);
+    t.equal(wrong.join(), "", "what reached nobody beside the calf");
+}, { ticks: 1600 });
 
 test("a wave ball flies through friends and under water", async (t) => {
     t.fill(-3, -1, -3, 3, -1, 45, "minecraft:stone");
