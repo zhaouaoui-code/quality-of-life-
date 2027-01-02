@@ -132,7 +132,7 @@ final class LandAhead implements AutoCloseable {
 
 	/** What there is at a block if the land is open there. */
 	byte ifOpen(int x, int y, int z) {
-		return withFerriteCaves(x, y, z, context.heightAccessor().isOutsideBuildHeight(y) ? ColoryLand.ROCK : kind(noise.aquifer().computeSubstance(x, y, z, OPEN)));
+		return context.heightAccessor().isOutsideBuildHeight(y) ? ColoryLand.ROCK : withFerriteCaves(x, y, z, kind(noise.aquifer().computeSubstance(x, y, z, OPEN)));
 	}
 
 	private static byte kind(BlockState state) {
@@ -141,6 +141,10 @@ final class LandAhead implements AutoCloseable {
 
 	/** @param kind what is there without the ferrite caves */
 	byte withFerriteCaves(int x, int y, int z, byte kind) {
+		if (context.heightAccessor().isOutsideBuildHeight(y)) {
+			return ColoryLand.ROCK;
+		}
+
 		for (StructureStart cave : ferriteCaves) {
 			kind = FerriteLand.change(cave, x, y, z, kind);
 		}

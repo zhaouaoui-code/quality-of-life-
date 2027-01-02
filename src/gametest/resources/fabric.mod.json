@@ -36,7 +36,6 @@
 			"qualityoflife.test.HammerBoltTest",
 			"qualityoflife.test.HammerLeapTest",
 			"qualityoflife.test.HoglinRepellentTest",
-			"qualityoflife.test.BiomeFilterTest",
 			"qualityoflife.test.HutCommandTest",
 			"qualityoflife.test.GuardShoveTest",
 			"qualityoflife.test.GuardTest",
@@ -65,7 +64,9 @@
 			"qualityoflife.test.SporeChestplateTest",
 			"qualityoflife.test.ThermiteTest",
 			"qualityoflife.test.ThorsHammerTest",
-			"qualityoflife.test.OldVillagerBucketTest"
+			"qualityoflife.test.OldVillagerBucketTest",
+			"qualityoflife.test.BiomeFilterTest",
+			"qualityoflife.test.ColorySearchTest"
 		],
 		"fabric-client-gametest": [
 			"qualityoflife.test.ApplesPlaythroughTest",

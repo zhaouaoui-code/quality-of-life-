@@ -141,33 +141,11 @@ new_land() {
 	serve sites sites "$NEW" fresh
 	rm -rf "$WORK/fresh"
 
-	for round in 1 2 3; do
-		# Each time the other one begins.
-		for version in $([ $((round % 2)) = 1 ] && echo old new || echo new old); do
-			local jar=$OLD
-			[ $version = new ] && jar=$NEW
-			serve "land-$version-$round" land "$jar" "land-$version-$round"
-			rm -rf "$WORK/land-$version-$round"
-		done
+	# For one run only: where the time goes, and nothing else.
+	for round in 1 2 3 4; do
+		rm -rf "$WORK/land-watched"
+		watch land land-watched
 	done
-
-	echo "== Both versions"
-	java "$HERE/Times.java" "$FILES/times.txt"
-	rm "$FILES/times.txt"
-
-	# What the new things in the land cost: without one of them it goes faster by that.
-	for round in 1 2; do
-		# A machine gets slower after a while, so the second time the last one begins.
-		for set in $( (echo nothing; ls "$HERE/../src/main/resources/data/quality_of_life/worldgen/structure_set" | sed 's/\.json$//' | grep -v mushroom_huts) | $([ $round = 1 ] && echo cat || echo tac)); do
-			without $set "$WORK/without"
-			serve "without-$set-$round" land "$NEW" without "-Doldworld.name=without_$set"
-			rm -rf "$WORK/without"
-		done
-	done
-
-	echo "== The new version without one thing"
-	java "$HERE/Times.java" "$FILES/times.txt"
-	watch land land-watched
 }
 
 ticks() {

@@ -8,17 +8,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
-import java.util.TreeMap;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
@@ -29,19 +23,13 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelHeightAccessor;
-import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
-import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
-import net.minecraft.world.level.levelgen.NoiseSettings;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -52,7 +40,6 @@ import qualityoflife.gremlin.Gremlin;
 import qualityoflife.gremlin.GremlinSpawner;
 import qualityoflife.gremlin.GremlinType;
 import qualityoflife.gremlin.OreJock;
-import qualityoflife.mixin.StructurePalettesAccessor;
 
 /** Colories in walls that the tests build, and how the jock inside behaves. */
 public class ColoryTest {
@@ -293,46 +280,6 @@ public class ColoryTest {
 				helper.succeed();
 			}
 		});
-	}
-
-	/** The command works out several places at the same time, and then many of them ask the same templates. */
-	@GameTest
-	public void templatesAnswerManyAtOnce(GameTestHelper helper) {
-		ServerLevel level = helper.getLevel();
-		CompoundTag saved = level.getStructureTemplateManager().getOrCreate(Identifier.withDefaultNamespace("village/plains/houses/plains_temple_3")).save(new CompoundTag());
-		List<Block> blocks = BuiltInRegistries.BLOCK.stream().toList();
-
-		for (int i = 0; i < 40; i++) {
-			StructureTemplate template = new StructureTemplate();
-			template.load(level.registryAccess().lookupOrThrow(Registries.BLOCK), saved);
-			StructureTemplate.Palette palette = ((StructurePalettesAccessor) template).qualityOfLife$getPalettes().getFirst();
-			int found = blocks.parallelStream().mapToInt(block -> palette.blocks(block).size()).sum();
-			helper.assertTrue(found == palette.blocks().size() && found > 0, "Of " + palette.blocks().size() + " blocks " + found + " were found");
-		}
-
-		helper.succeed();
-	}
-
-	/** Worlds can be higher or lower, or look quite different, and the game asks for Colories in all of them. */
-	@GameTest(maxTicks = 100)
-	public void looksForThemInAllKindsOfWorlds(GameTestHelper helper) {
-		ServerLevel level = helper.getLevel();
-		BiomeSource biomes = Structures.World.overworld(level, 3L).generator().getBiomeSource();
-		Map<String, Integer> found = new TreeMap<>();
-
-		for (ResourceKey<NoiseGeneratorSettings> key : List.of(NoiseGeneratorSettings.OVERWORLD, NoiseGeneratorSettings.LARGE_BIOMES, NoiseGeneratorSettings.AMPLIFIED, NoiseGeneratorSettings.CAVES, NoiseGeneratorSettings.FLOATING_ISLANDS)) {
-			Structures.World world = Structures.World.of(level, key, biomes, 3L);
-			NoiseSettings noise = ((NoiseBasedChunkGenerator) world.generator()).generatorSettings().value().noiseSettings();
-
-			for (LevelHeightAccessor height : List.of(LevelHeightAccessor.create(noise.minY(), noise.height()), LevelHeightAccessor.create(0, 48))) {
-				Colories.Found colories = Colories.in(new Structures.World(level, world.generator(), world.random(), world.seed(), height), 1);
-				found.put(key.identifier().getPath() + " up to " + height.getMaxY(), colories.starts().size());
-				helper.assertTrue(colories.starts().stream().map(start -> ColoryPiece.of(start).getBoundingBox()).noneMatch(box -> height.isOutsideBuildHeight(box.minY()) || height.isOutsideBuildHeight(box.maxY())), "One is partly outside of " + key.identifier());
-			}
-		}
-
-		System.out.println("PLAYTHROUGH measured: among 4 places in each kind of world there are Colories " + found);
-		helper.succeed();
 	}
 
 	/** In a large world from before the update there is a lot to read before there is one, and the command still doesn't give up. */
