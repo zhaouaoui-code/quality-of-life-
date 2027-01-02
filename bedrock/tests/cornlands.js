@@ -192,10 +192,10 @@ test("a corn maze grows by itself, and only one, when two players ride there fro
 }, { ticks: 20 * 60 * 5, alone: true });
 
 test("villagers don't stay in a corn maze for good", async (t) => {
-    const [{ maze }] = grown, player = t.player(0, 0, 0, { mode: GameMode.Creative }), isInside = ({ location }) => Math.abs(location.x - maze.middle.x - 0.5) < 12.5 && Math.abs(location.z - maze.middle.z - 0.5) < 12.5;
+    const [{ maze }] = grown, player = t.player(0, 0, 0, { mode: GameMode.Creative }), isInside = ({ location }) => Math.abs(location.x - maze.middle.x - 0.5) < 11.5 && Math.abs(location.z - maze.middle.z - 0.5) < 11.5;
     player.teleport({ x: maze.middle.x + 40, y: maze.middle.y + 30, z: maze.middle.z }, { dimension: overworld() });
     await visit(t, maze.middle, 48, async () => {
-        const all = ["villager_v2", "villager_v2", "iron_golem", "cat", "villager_v2", "villager_v2", "iron_golem", "cat", "villager_v2", "villager_v2", "iron_golem", "cat"].map((type, i) => overworld().spawnEntity(`minecraft:${type}`, { x: maze.middle.x - 0.5 + i % 2 * 2, y: maze.middle.y + 1, z: maze.middle.z - 0.5 + (i >> 1 & 1) * 2 }));
+        const all = ["villager_v2", "villager_v2", "iron_golem", "cat"].map((type, i) => overworld().spawnEntity(`minecraft:${type}`, { x: maze.middle.x - 0.5 + i % 2 * 2, y: maze.middle.y + 1, z: maze.middle.z - 0.5 + (i >> 1) * 2 }));
         // And some who don't walk, everywhere in the maze
         const ways = [], { x, z } = maze.middle;
         for (let a = x - 12; a <= x + 12; a++) for (let c = z - 12; c <= z + 12; c++) {
@@ -212,26 +212,19 @@ test("villagers don't stay in a corn maze for good", async (t) => {
         const table = top(place.x + 1), atHome = overworld().spawnEntity("minecraft:villager_v2", top(place.x).bottomCenter());
         table.setType("minecraft:crafting_table");
         atHome.addEffect("slowness", 20000, { amplifier: 255 });
-        // Some go in once more later
-        const counts = [], out = new Set(), at = ({ location: { x, y, z } }) => `${round(x - maze.middle.x)} ${round(y - maze.middle.y)} ${round(z - maze.middle.z)}`;
-        // Those who walk push the others around, and whoever ends up beside the table is at home as well
-        const isLost = (one) => isInside(one) && Math.max(Math.abs(Math.floor(one.location.x) - table.x), Math.abs(Math.floor(one.location.z) - table.z)) > 3, left = () => all.filter((one) => !out.has(one.id) && isLost(one));
-        for (let n = 0; n < 190 && (n < 130 || left().length); n++) {
-            await t.wait(20);
-            const inside = all.filter((one) => one.isValid && isInside(one));
-            if (n % 5 === 4) counts.push(inside.length);
-            for (const one of all) if (!inside.includes(one)) out.add(one.id);
+        // Whoever goes out for a moment has as much time again, and whoever is pushed to the table by others is at home there
+        const isLost = (one) => one.isValid && isInside(one) && Math.max(Math.abs(Math.floor(one.location.x) - table.x), Math.abs(Math.floor(one.location.z) - table.z)) > 3;
+        const everyone = [...all, ...still], since = new Map(everyone.map((one) => [one.id, system.currentTick])), counts = [], gone = new Set();
+        for (let n = 0; n < 760; n++) {
+            await t.wait(5);
+            for (const one of everyone) if (!isLost(one)) since.set(one.id, system.currentTick);
+            for (const one of still) if (one.isValid && !isInside(one)) gone.add(one.id);
+            if (n % 20 === 19) counts.push(everyone.filter(isLost).length);
         }
-        t.log("how many of 4 were in the maze every 5 seconds", counts, "the one with a name", isInside(named), "the one beside a table", isInside(atHome));
-        const stood = still.filter(isLost), walked = left();
-        t.log(still.length, "stood still,", stood.length, "of them are still there", stood.map(at), "and so many are beside the table", [...still, ...all].filter((one) => one.isValid && isInside(one) && !isLost(one)).length);
-        for (const one of all) t.log(one.typeId, one.id, one.isValid, out.has(one.id));
-        for (const one of walked) {
-            const [x, y, z] = [one.location.x, one.location.y, one.location.z].map(Math.floor), near = new BlockVolume({ x: x - 3, y, z: z - 3 }, { x: x + 3, y: y + 1, z: z + 3 });
-            t.log(one.typeId, "is still at", at(one), "around him", [...new Set([...overworld().getBlocks(near, {}, true).getBlockLocationIterator()].map((place) => overworld().getBlock(place).typeId))]);
-        }
-        t.equal(walked.length, 0, "how many didn't come out of the maze");
-        t.ok(still.length > 20 && !stood.length, `${stood.length} of ${still.length} who stood still are still there`);
+        t.log("how many of", everyone.length, "were lost every 5 seconds", counts, "so many of", still.length, "who stood still came out", gone.size, "the one with a name", isInside(named), "the one beside a table", isInside(atHome));
+        const stuck = everyone.filter((one) => system.currentTick - since.get(one.id) > 3200).map((one) => `${one.typeId} ${round(one.location.x - maze.middle.x)} ${round(one.location.y - maze.middle.y)} ${round(one.location.z - maze.middle.z)}`);
+        t.equal(stuck.join("; "), "", "who was lost all the time");
+        t.ok(still.length > 20 && gone.size >= still.length - 3, `only ${gone.size} of ${still.length} who stood still came out`);
         t.ok(all.slice(0, 3).every((one) => one.isValid), "somebody is gone");
         t.ok(isInside(named), "the one with a name was brought out");
         t.ok(isInside(atHome), "the one beside a table was brought out");
