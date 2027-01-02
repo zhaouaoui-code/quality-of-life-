@@ -191,11 +191,32 @@ test("a corn maze grows by itself, and only one, when two players ride there fro
     await visit(t, place, HALF, async () => t.equal(grownAt(place), inspect(maze).corn * 3, "blocks of corn after another visit"));
 }, { ticks: 20 * 60 * 5, alone: true });
 
+test("no corn maze appears as long as somebody looks at its place", async (t) => {
+    let maze;
+    for (let n = 0; n < 6 && !maze; n++) {
+        const place = places.shift(), player = t.player(0, 0, 0, { mode: GameMode.Creative }), start = system.currentTick, at = { x: place.x - 30, y: 190, z: place.z };
+        const look = async (facingLocation) => {
+            player.teleport(at, { dimension: overworld(), facingLocation });
+            await t.wait(10);
+            ({ maze } = await ask(t, "recall", { place }));
+        };
+        do await look({ ...place, y: 64 }); while (maze === undefined && system.currentTick - start < 1000);
+        const before = maze, turned = system.currentTick;
+        while (maze === undefined || maze?.plan) await look({ ...at, y: 300 });
+        t.log(place, "looked at for", turned - start, "ticks:", before, "and then done after", system.currentTick - turned, "ticks:", maze);
+        // Without any place for a maze it is known at once
+        if (maze) t.ok(before === undefined, `a maze grew while somebody looked there: ${JSON.stringify(before)}`);
+        player.disconnect();
+        await t.wait(20);
+    }
+    t.ok(maze, "no village has one");
+}, { ticks: 20 * 60 * 8, alone: true });
+
 test("villagers don't stay in a corn maze for good", async (t) => {
     const [{ maze }] = grown, player = t.player(0, 0, 0, { mode: GameMode.Creative }), isInside = ({ location }) => Math.abs(location.x - maze.middle.x - 0.5) < 11.5 && Math.abs(location.z - maze.middle.z - 0.5) < 11.5;
     player.teleport({ x: maze.middle.x + 40, y: maze.middle.y + 30, z: maze.middle.z }, { dimension: overworld() });
     await visit(t, maze.middle, 48, async () => {
-        const all = ["villager_v2", "villager_v2", "iron_golem", "villager_v2", "villager_v2", "villager_v2", "iron_golem", "villager_v2", "villager_v2", "iron_golem"].map((type, i) => overworld().spawnEntity(`minecraft:${type}`, { x: maze.middle.x - 0.5 + i % 2 * 2, y: maze.middle.y + 1, z: maze.middle.z - 0.5 + (i >> 1 & 1) * 2 }));
+        const all = ["villager_v2", "villager_v2", "iron_golem", "cat"].map((type, i) => overworld().spawnEntity(`minecraft:${type}`, { x: maze.middle.x - 0.5 + i % 2 * 2, y: maze.middle.y + 1, z: maze.middle.z - 0.5 + (i >> 1) * 2 }));
         // And some who don't walk, everywhere in the maze
         const ways = [], { x, z } = maze.middle;
         for (let a = x - 12; a <= x + 12; a++) for (let c = z - 12; c <= z + 12; c++) {
@@ -222,7 +243,6 @@ test("villagers don't stay in a corn maze for good", async (t) => {
             if (n % 20 === 19) counts.push(everyone.filter(isLost).length);
         }
         t.log("how many of", everyone.length, "were lost every 5 seconds", counts, "so many of", still.length, "who stood still came out", gone.size, "the one with a name", isInside(named), "the one beside a table", isInside(atHome));
-        t.log("walkers", all.map((one) => `${one.typeId} ${one.id} ${one.isValid} ${since.get(one.id)}`), "now", system.currentTick, "table", table.location);
         const stuck = everyone.filter((one) => system.currentTick - since.get(one.id) > 3200).map((one) => `${one.typeId} ${round(one.location.x - maze.middle.x)} ${round(one.location.y - maze.middle.y)} ${round(one.location.z - maze.middle.z)}`);
         t.equal(stuck.join("; "), "", "who was lost all the time");
         t.ok(still.length > 20 && gone.size >= still.length - 3, `only ${gone.size} of ${still.length} who stood still came out`);

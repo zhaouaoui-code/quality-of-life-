@@ -120,9 +120,7 @@ async function look() {
             return known !== null && !isMaze(known) && system.currentTick - (failed.get(`${village.x} ${village.z}`) ?? -Infinity) >= LATER;
         });
         if (!village) return;
-        const key = `${village.x} ${village.z}`, start = system.currentTick, result = await visited(village, village.soon);
-        console.info(`[LOST] village ${key} took ${system.currentTick - start} until ${system.currentTick}: ${result && "maze"} ${result === undefined}`);
-        if (result === undefined) failed.set(key, system.currentTick);
+        if (await visited(village, village.soon) === undefined) failed.set(`${village.x} ${village.z}`, system.currentTick);
     }
 }
 

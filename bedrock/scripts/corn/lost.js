@@ -69,10 +69,7 @@ function bringOut(one, maze) {
 }
 
 /** Looks who is in the mazes near players. */
-let lastRound = 0;
 export function* findLost() {
-    if (system.currentTick - lastRound > 100) console.info(`[LOST] a round at ${system.currentTick} after ${system.currentTick - lastRound}`);
-    lastRound = system.currentTick;
     const places = new Map();
     for (const player of world.getDimension("overworld").getPlayers()) for (const place of yield* villagesAround(player.location, NEAR)) places.set(`${place.x} ${place.z}`, place);
     const seen = new Set();
@@ -83,17 +80,11 @@ export function* findLost() {
             const since = inside.get(one.id) ?? system.currentTick;
             inside.set(one.id, since);
             seen.add(one.id);
-            if (system.currentTick - since >= LONG) console.info(`[LOST] ${one.typeId} ${one.id} due at ${system.currentTick} since ${since} watched ${isWatched(one.dimension, one.location)} ${isWatched(one.dimension, maze.feet)} lost ${isLost(maze, one)} at ${JSON.stringify(one.location)}`);
             if (system.currentTick - since < LONG || isWatched(one.dimension, one.location) || isWatched(one.dimension, maze.feet) || !isLost(maze, one)) continue;
             // If he goes in again at once, he has as much time as before
             if (bringOut(one, maze)) inside.delete(one.id);
-            console.info(`[LOST] ${one.id} now at ${JSON.stringify(one.location)} ${inside.has(one.id)}`);
         }
         yield;
     }
-    for (const id of inside.keys()) if (!seen.has(id)) {
-        const one = world.getEntity(id);
-        console.info(`[LOST] forgot ${id} ${one?.typeId} at ${JSON.stringify(one?.location)} since ${inside.get(id)} tick ${system.currentTick}`);
-        inside.delete(id);
-    }
+    for (const id of inside.keys()) if (!seen.has(id)) inside.delete(id);
 }
