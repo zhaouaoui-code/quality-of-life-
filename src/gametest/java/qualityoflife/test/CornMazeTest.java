@@ -478,6 +478,47 @@ public class CornMazeTest {
 		}).thenSucceed();
 	}
 
+	// TRIAL
+	@GameTest(maxTicks = 4000, environment = QualityOfLifeTests.DAY)
+	public void trialWhoGetsStuck(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		List<CornMazePiece> mazes = new ArrayList<>();
+		Map<Mob, CornMazePiece> home = new LinkedHashMap<>();
+
+		for (int i = 0; i < 20; i++) {
+			BlockPos ground = Structures.surface(level, 61000 + 160 * i, 61005);
+			CornMazePiece maze = build(level, ground, Direction.from2DDataValue(i), i < 12 ? 7L : i, new byte[SIZE * SIZE], List.of());
+			mazes.add(maze);
+			ChunkPos.rangeClosed(ChunkPos.containing(ground), 2).forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), true));
+			home.put(put(level, EntityTypes.VILLAGER, maze.at(Mazes.HALF + 1, Mazes.HALF + 1).above()), maze);
+			home.put(put(level, EntityTypes.VILLAGER, maze.at(Mazes.HALF - 1, Mazes.HALF + 1).above()), maze);
+			home.put(put(level, EntityTypes.VILLAGER, maze.at(Mazes.HALF + 1, Mazes.HALF - 1).above()), maze);
+			home.put(put(level, EntityTypes.IRON_GOLEM, maze.at(Mazes.HALF, Mazes.HALF + 1).above()), maze);
+			home.put(put(level, EntityTypes.CAT, maze.at(Mazes.HALF - 1, Mazes.HALF - 1).above()), maze);
+		}
+
+		helper.onEachTick(() -> {
+			long tick = helper.getTick();
+			home.entrySet().removeIf(entry -> !Mazes.corn(entry.getValue()).isInside(entry.getKey().blockPosition()));
+
+			if (tick == 300 || tick == 1000 || tick >= 2200 && tick <= 2230 && tick % 5 == 0 || tick == 3000 || tick == 3900) {
+				home.forEach((mob, maze) -> {
+					Vec3 at = mob.position().subtract(Vec3.atBottomCenterOf(maze.middle()));
+					net.minecraft.world.level.pathfinder.Path path = mob.getNavigation().getPath();
+					System.out.println(String.format("TRIAL %d %s %s in %d at %.2f %.2f %.2f moves %s path %s target %s walks %s", tick, mob.getType().toShortString(), mob.getId(), mazes.indexOf(maze), at.x, at.y, at.z, mob.getDeltaMovement(),
+							path == null ? null : path.getNextNodeIndex() + "/" + path.getNodeCount() + " to " + path.getTarget().subtract(maze.middle()).toShortString() + (path.canReach() ? "" : " not reached") + (path.isDone() ? " done" : ""),
+							mob.getTarget(), mob instanceof Villager villager ? villager.getBrain().getMemory(MemoryModuleType.WALK_TARGET).map(target -> target.getTarget().currentBlockPosition().subtract(maze.middle()).toShortString()) + " cant " + villager.getBrain().getMemory(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE) + " home " + villager.getBrain().getMemory(MemoryModuleType.HOME) + " job " + villager.getBrain().getMemory(MemoryModuleType.POTENTIAL_JOB_SITE) + villager.getBrain().getMemory(MemoryModuleType.JOB_SITE) : null));
+				});
+			}
+		});
+		helper.runAfterDelay(3950, () -> {
+			System.out.println("TRIAL left " + home.size() + " in " + Set.copyOf(home.values()).size() + " mazes of " + mazes.size());
+			home.keySet().forEach(Mob::discard);
+			mazes.forEach(maze -> ChunkPos.rangeClosed(ChunkPos.containing(maze.middle()), 2).forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false)));
+			helper.succeed();
+		});
+	}
+
 	/** They find the work that somebody has put there before they are led out, or they take the barrel, to which the lecterns are a step. */
 	@GameTest(maxTicks = 1300, environment = QualityOfLifeTests.DAY)
 	public void whoFindsWorkThereStays(GameTestHelper helper) {
