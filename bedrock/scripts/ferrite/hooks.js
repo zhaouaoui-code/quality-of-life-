@@ -2,7 +2,7 @@
 import { system } from "@minecraft/server";
 import { TESTING } from "../lib/testing.js";
 import { slowly, visited } from "./growing.js";
-import { isHalf, kindOf, placesAround, recall, remember } from "./places.js";
+import { forget, isHalf, kindOf, placesAround, recall, remember } from "./places.js";
 import { depthOf } from "./way.js";
 
 /** Caves that were seen while they were half done. @type {Map<string, import("./places.js").Half>} */
@@ -23,6 +23,7 @@ async function answerTo({ what, from, far, first = 0, place, cave, feet }) {
         return { count: all.length, places: all.slice(first, first + 30).map((place) => [place.x, place.z, kindOf(place).biomes[0]]) };
     }
     if (what === "depth") return { depth: depthOf(cave, feet) };
+    if (what === "forget") forget(place);
     // As if the world was closed when a cave was written, but before that was remembered
     const half = halves.get(`${place.x} ${place.z}`);
     if (what === "undo" && half) remember(place, half);

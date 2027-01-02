@@ -1,6 +1,6 @@
 // Ferrite caves below real cherry groves. The world of these tests is a normal one, and everything here was made by the game and grown by the scripts.
 // world: normal
-import { BlockVolume, GameMode, system, world } from "@minecraft/server";
+import { BlockPermutation, BlockVolume, GameMode, system, world } from "@minecraft/server";
 import { findPlaces, findSeed, goThere, growCaves, HALF, isCave, look, recall, SEED, spikeAt, visited } from "./ferritecaves.js";
 import { ask, inBox, overworld, visit } from "./ferriteland.js";
 import { restartTest, test } from "./harness.js";
@@ -130,6 +130,39 @@ test("land that is older than the add-on stays as it is", async (t) => {
     t.log("place", place, "cave", cave);
     t.equal(cave, null, "what is there");
 }, { ticks: 4000, alone: true });
+
+test("no cave digs into older land from the land beside it", async (t) => {
+    const all = places.slice(PLACES).reverse();
+    for (let n = 0; n < 8; n++) {
+        const place = await findNew(t, all), half = HALF[2];
+        const isDone = await visit(t, place, half, async (dimension) => {
+            await t.wait(200);
+            const seed = findSeed(place), corner = { x: place.x - 48, z: place.z + 32 }, mark = { x: corner.x + 8, y: -64, z: corner.z + 8 };
+            if (!seed) return void await visited(t, place);
+            const ferrite = () => {
+                let count = 0;
+                for (let x = place.x - half; x < place.x + half; x += 32) for (let z = place.z - half; z < place.z + half; z += 32) count += inBox({ x, y: Math.max(-60, seed.y - 52), z }, { x: x + 31, y: seed.y + 30, z: z + 31 }, ["ferrite", "iron_ferrite", "thermite"].map((name) => `quality_of_life:${name}`)).length;
+                return count;
+            };
+            t.equal(ferrite(), 0, "blocks of a cave before it");
+            t.equal(dimension.getBlock(mark).permutation.getState("infiniburn_bit"), true, "the mark of new land");
+            // One single chunk beside it was there before
+            dimension.setBlockType(mark, "minecraft:bedrock");
+            t.equal(dimension.getBlock(mark).permutation.getState("infiniburn_bit"), false, "the mark of older land");
+            t.equal(await visited(t, place), null, "what is there");
+            t.equal(ferrite(), 0, "blocks of a cave beside older land");
+            // And it was only for that chunk
+            dimension.setBlockPermutation(mark, BlockPermutation.resolve("minecraft:bedrock", { infiniburn_bit: true }));
+            dimension.setBlockType(seed, SEED);
+            await ask(t, "forget", { place });
+            const cave = await visited(t, place), blocks = ferrite();
+            t.log("place", place, "in new land there would be", cave, blocks);
+            return cave !== null && blocks > 500;
+        });
+        if (isDone) return;
+    }
+    throw new Error("no cave grows in new land either");
+}, { ticks: 12000, alone: true });
 
 restartTest("a cave goes on growing after the world was closed", async (t) => {
     const place = await findNew(t);

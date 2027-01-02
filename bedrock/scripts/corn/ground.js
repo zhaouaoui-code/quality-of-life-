@@ -1,4 +1,6 @@
 // What the land around a village is like: how high its ground is, and where houses, water and trees are.
+import { isNewChunk } from "../lib/places.js";
+
 /** @typedef {import("@minecraft/server").Dimension} Dimension */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
 /** @typedef {{x: number, z: number}} Place */
@@ -31,8 +33,6 @@ const DEEP = 20;
 /** What is in a column. Snow, sand and rock count as water, because there is no maze either. */
 export const FREE = 0, WET = 1, BUILT = 2, TREE = 3;
 const CHUNK = 16;
-/** The bedrock that is put into new land (gen/corn.py), and where in its chunk. Nothing else looks for it, and nobody can take it away. */
-const MARK = { x: 8, y: -64, z: 8 };
 /** How near the houses are, for columns that are farther than this. */
 export const FAR = 999;
 
@@ -76,7 +76,7 @@ export class Ground {
         const { dimension, from, size } = this, houses = [];
         for (let x = from.x; x < from.x + size; x += CHUNK) {
             for (let z = from.z; z < from.z + size; z += CHUNK) {
-                const isNew = dimension.getBlock({ x: x + MARK.x, y: MARK.y, z: z + MARK.z })?.permutation.getState("infiniburn_bit") === true ? 1 : 0;
+                const isNew = isNewChunk(dimension, x, z) ? 1 : 0;
                 for (let a = x; a < x + CHUNK; a++) {
                     for (let c = z; c < z + CHUNK; c++) {
                         const column = this.at(a, c);

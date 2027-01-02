@@ -91,6 +91,9 @@ export const isCave = (what) => Boolean(what && "room" in what);
 /** @param {Cave | Half | null | undefined} what @returns {what is Half} */
 export const isHalf = (what) => Boolean(what && "plan" in what);
 
+/** As if nobody had been there yet. Only for tests. @param {Place} place */
+export const forget = (place) => world.setDynamicProperty(nameOf(place));
+
 /** All caves that were not finished when the world was closed. @returns {Place[]} */
 export const unfinished = () => world.getDynamicPropertyIds().filter((id) => id.startsWith("quality_of_life:ferrite_cave_") && String(world.getDynamicProperty(id)).includes('"plan"')).map((id) => {
     const [x, z] = id.slice("quality_of_life:ferrite_cave_".length).split("_").map(Number);

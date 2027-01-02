@@ -1,6 +1,6 @@
 // Lets the ferrite caves grow. That happens as soon as somebody comes near enough, long before he sees the place, and a little in every tick, so that nobody feels it.
 import { BlockVolume, system, world } from "@minecraft/server";
-import { biomeAt } from "../lib/places.js";
+import { biomeAt, isNewChunk } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { digCave } from "./cave.js";
 import { Dice, mix } from "./dice.js";
@@ -29,6 +29,8 @@ const BOTTOM = -60, TOP = 319;
 const TOO_NEAR = 12, WAIT = 600;
 /** And never so near to somebody that he could fall into it or get stuck. */
 const IN_THE_WAY = 5;
+/** Ticks until new land has its mark for certain. The game puts it there last of all. */
+const MARKED = 100;
 const AREA = "quality_of_life_ferrite";
 
 const overworld = () => world.getDimension("overworld");
@@ -116,6 +118,16 @@ async function visit(place) {
     }
 }
 
+/** Whether all land around a place was made with this add-on. Somebody may have built in older land, also right beside new land, so no cave reaches into it. @param {Place} place @param {number} half */
+async function isAllNew({ x, z }, half) {
+    const old = () => {
+        for (let a = x - half; a < x + half; a += 16) for (let c = z - half; c < z + half; c += 16) if (!isNewChunk(overworld(), a, c)) return true;
+        return false;
+    };
+    for (let n = 0; n < MARKED && old(); n += 10) await system.waitTicks(10);
+    return !old();
+}
+
 /** Marks what belongs to the grove, or to the garden. @param {Land} land @param {number} high @param {string} biome */
 function* findGrove(land, high, biome) {
     const { from, grove, wide, deep } = land, dimension = overworld();
@@ -133,6 +145,7 @@ async function grow(place, seed, half) {
     const dimension = overworld(), kind = kindOf(place), number = half?.number ?? mix(place.x, place.z, Number(BigInt.asIntN(32, BigInt(world.seed))));
     const wide = half?.plan.half ?? SIZES[sizeOf(new Dice(number))].half;
     if (!await load(place, wide)) return undefined;
+    if (!await isAllNew(place, wide)) return null;
     let highest = seed.y;
     for (let x = place.x - wide; x < place.x + wide; x += 4) for (let z = place.z - wide; z < place.z + wide; z += 4) highest = Math.max(highest, dimension.getTopmostBlock({ x, z })?.y ?? 0);
     const low = half?.plan.low ?? Math.max(BOTTOM, seed.y - DOWN), from = { x: place.x - wide, y: low, z: place.z - wide };
